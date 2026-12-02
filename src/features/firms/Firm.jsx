@@ -17,6 +17,7 @@ import {
   GhostButton,
   ScreenTitle,
   SkeletonRows,
+  SurfaceCard,
 } from "../../components/ui.jsx";
 import { asset } from "../../lib/asset";
 
@@ -37,6 +38,7 @@ function access(firm, user) {
   };
 }
 
+/** Firm page: anyone can read it; owners and reviewers also get the controls `can` allows. */
 export default function Firm() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -83,7 +85,13 @@ export default function Firm() {
             {firm.rejection_reason}
           </p>
         )}
-        <h1 className="text-2xl font-black">{firm.name}</h1>
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-black">{firm.name}</h1>
+          <p className="text-sm text-muted truncate">
+            <span className="font-bold text-ink">{firm.category?.name}</span>
+            {firm.address ? ` · ${firm.address}` : ""}
+          </p>
+        </div>
 
         <div className="grid grid-cols-3 gap-2.5">
           <Tile
@@ -112,12 +120,14 @@ export default function Firm() {
           />
         </div>
 
-        <hr className="border-line" />
-        <div className="space-y-2.5">
-          <Info icon="place" value={firm.address} />
-          <Info icon="clock" value={firm.working_hours} />
-          <Info icon="phoneAndroid" value={firm.phone} ltr />
-        </div>
+        {/* Contact details in one card, as in the designs. A missing value is left out, not shown as "—". */}
+        {(firm.address?.trim() || firm.working_hours?.trim() || firm.phone?.trim()) && (
+          <SurfaceCard className="p-3 space-y-2.5">
+            <Info icon="place" value={firm.address} />
+            <Info icon="clock" value={firm.working_hours} />
+            <Info icon="phoneAndroid" value={firm.phone} ltr />
+          </SurfaceCard>
+        )}
 
         {firm.description?.trim() && (
           <>
@@ -156,6 +166,7 @@ export default function Firm() {
   );
 }
 
+/** Owner / super-admin actions, kept apart so a failed request shows its error under the buttons. */
 function ManageControls({ firm, can, onEdit, onChanged, onDeleted }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -224,6 +235,7 @@ function ManageControls({ firm, can, onEdit, onChanged, onDeleted }) {
   );
 }
 
+/** Round button drawn over the header photo, dark enough to read on any part of the image. */
 function Overlay({ onClick, label, icon }) {
   return (
     <button
@@ -236,7 +248,10 @@ function Overlay({ onClick, label, icon }) {
   );
 }
 
-/** Call / WhatsApp / map tile in its own colour; grey and inert when the firm has no such data. */
+/**
+ * Call / WhatsApp / map tile. The tile is neutral like every card in the designs; only the icon keeps
+ * its own colour so the three actions stay recognisable. Grey and inert when the firm has no such data.
+ */
 function Tile({ icon, label, href, onClick, color, dark }) {
   const isDark = document.documentElement.classList.contains("dark");
   const c = isDark ? dark : color;
@@ -253,8 +268,7 @@ function Tile({ icon, label, href, onClick, color, dark }) {
       onClick={onClick}
       target={href.startsWith("http") ? "_blank" : undefined}
       rel="noreferrer"
-      className="flex flex-col items-center gap-1 rounded-xl border py-3 text-sm font-bold active:opacity-70"
-      style={{ background: `${c}${isDark ? "29" : "1A"}`, borderColor: `${c}59` }}
+      className="flex flex-col items-center gap-1 rounded-xl border border-line bg-surface py-3 text-sm font-bold active:bg-surface2"
     >
       <span style={{ color: c }}>
         <Icon name={icon} />
@@ -264,11 +278,13 @@ function Tile({ icon, label, href, onClick, color, dark }) {
   );
 }
 
+/** One contact detail; renders nothing when the firm has no such value. */
 function Info({ icon, value, ltr }) {
+  if (!value?.trim()) return null;
   return (
     <div className="flex items-center gap-2.5">
       <Icon name={icon} size={20} className="text-goldInk" />
-      <span dir={ltr && value ? "ltr" : undefined}>{value?.trim() || "—"}</span>
+      <span dir={ltr ? "ltr" : undefined}>{value.trim()}</span>
     </div>
   );
 }

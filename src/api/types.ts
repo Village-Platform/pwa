@@ -127,14 +127,6 @@ export interface AppNotification {
   created_at: string;
 }
 
-export interface Topic {
-  key: string;
-  name?: string;
-  title?: string;
-  description?: string | null;
-  subscribed?: boolean;
-}
-
 export interface SubscriptionPlan {
   id: number;
   name: string;

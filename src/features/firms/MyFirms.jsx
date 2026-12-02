@@ -6,7 +6,7 @@ import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import PagedList from "../../components/PagedList.jsx";
-import { Badge, FirmRow, ScreenTitle } from "../../components/ui.jsx";
+import { Badge, IconTile, ScreenTitle, SurfaceCard } from "../../components/ui.jsx";
 
 /** The owner's own firms, pending and suspended ones included, each with its status. */
 export default function MyFirms() {
@@ -28,17 +28,48 @@ export default function MyFirms() {
           skeletons={[3, 1]}
           empty={S.noMyFirms}
           className="px-4 pt-4 space-y-2.5"
-          renderItem={(f) => (
-            <div key={f.id} className="space-y-1">
-              <Badge tone={firmStatusTone(f.status)}>{firmStatusLabel(f, S)}</Badge>
-              <FirmRow firm={f} onClick={() => nav(`/firms/${f.id}`)} />
-              {f.status !== "active" && f.rejection_reason && (
-                <p className="text-sm text-bad px-1">{f.rejection_reason}</p>
-              )}
-            </div>
-          )}
+          renderItem={(f) => <MyFirmCard key={f.id} firm={f} onClick={() => nav(`/firms/${f.id}`)} />}
         />
       </PullToRefresh>
     </div>
+  );
+}
+
+/**
+ * One of the owner's firms, as in the designs: icon, name and category with the status badge at the
+ * end, then a short note on what the status means for them (red when the firm was rejected).
+ */
+function MyFirmCard({ firm, onClick }) {
+  const rejected = firm.status === "suspended" && !!firm.rejection_reason;
+  const note = rejected ? (
+    <>
+      <span className="font-bold">{S.rejectReason}: </span>
+      <span>{firm.rejection_reason}</span>
+    </>
+  ) : firm.status === "pending" ? (
+    S.firmReviewNote
+  ) : firm.status === "suspended" ? (
+    S.myFirmNoteSuspended
+  ) : (
+    S.myFirmNoteActive
+  );
+  return (
+    <button onClick={onClick} className="w-full text-start">
+      <SurfaceCard className="p-3 active:bg-surface2">
+        <div className="flex items-center gap-3">
+          <IconTile url={firm.category?.icon_url} size={42} />
+          <div className="flex-1 min-w-0">
+            <p className="font-bold truncate">{firm.name}</p>
+            <p className="text-sm text-muted truncate">{firm.category?.name}</p>
+          </div>
+          <Badge tone={firmStatusTone(firm.status)}>{firmStatusLabel(firm, S)}</Badge>
+        </div>
+        <p
+          className={`mt-2.5 rounded-lg px-3 py-2 text-sm ${rejected ? "bg-bad/10 text-bad" : "bg-surface2 text-muted"}`}
+        >
+          {note}
+        </p>
+      </SurfaceCard>
+    </button>
   );
 }

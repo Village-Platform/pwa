@@ -14,7 +14,7 @@ import { useModal } from "../lib/useModal";
 export function ScreenTitle({ title, back = true, action }) {
   const nav = useNavigate();
   return (
-    <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe border-b border-line">
+    <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
       <div className="flex items-center gap-2 h-14 px-2">
         {back && (
           <button
@@ -25,7 +25,7 @@ export function ScreenTitle({ title, back = true, action }) {
             <Icon name="back" />
           </button>
         )}
-        <h1 className={`flex-1 text-lg font-bold truncate ${back ? "" : "px-2"}`}>{title}</h1>
+        <h1 className={`flex-1 text-xl font-black truncate ${back ? "" : "px-2"}`}>{title}</h1>
         {action}
       </div>
     </header>
@@ -67,7 +67,7 @@ export function DangerButton({ children, className = "", ...props }) {
 
 export function SurfaceCard({ children, className = "", ...props }) {
   return (
-    <div {...props} className={`rounded-2xl bg-surface border border-line ${className}`}>
+    <div {...props} className={`rounded-xl bg-surface border border-line ${className}`}>
       {children}
     </div>
   );
@@ -86,16 +86,18 @@ export function SectionHeader({ title, onSeeAll }) {
   );
 }
 
-// Tones as in Android's BadgeTone.
+// Tones as in Android's BadgeTone and the screen designs; colours only from the tokens.
 const TONES = {
-  green: "text-goldInk bg-gold/15",
-  gold: "text-[#9A6700] bg-[#D4A72C]/20 dark:text-[#E3B341]",
-  red: "text-bad bg-bad/15",
+  green: "text-ok bg-ok/10",
+  gold: "text-goldInk bg-gold/20",
+  red: "text-bad bg-bad/10",
   gray: "text-muted bg-surface2",
 };
 export function Badge({ children, tone = "green", icon }) {
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-bold rounded-full px-2 py-0.5 ${TONES[tone]}`}>
+    <span
+      className={`inline-flex items-center gap-1 text-xs font-semibold rounded-full px-2 py-0.5 whitespace-nowrap ${TONES[tone]}`}
+    >
       {icon && <Icon name={icon} size={14} />}
       {children}
     </span>
@@ -145,14 +147,14 @@ export function IconTile({ url, size = 48 }) {
   const src = assetUrl(url);
   return (
     <div
-      className="rounded-xl bg-surface2 grid place-items-center overflow-hidden shrink-0"
+      className="rounded-xl bg-brand/10 grid place-items-center overflow-hidden shrink-0"
       style={{ width: size, height: size }}
     >
       <img
         src={src || asset("brand/mark_green.png")}
         alt=""
         loading="lazy"
-        className={src ? "w-full h-full object-cover" : "w-2/3 h-2/3 object-contain dark:hidden"}
+        className={src ? "w-full h-full object-contain p-1" : "w-2/3 h-2/3 object-contain dark:hidden"}
         onError={(e) => (e.currentTarget.src = asset("brand/mark_green.png"))}
       />
       {!src && (
@@ -170,11 +172,10 @@ export function FirmRow({ firm, onClick }) {
         <div className="flex-1 min-w-0">
           <p className="font-bold truncate">{firm.name}</p>
           <p className="text-sm text-muted truncate">
-            {firm.category?.name}
+            <span className="font-bold text-ink">{firm.category?.name}</span>
             {firm.address ? ` · ${firm.address}` : ""}
           </p>
         </div>
-        <Icon name="chevron" className="text-muted" />
       </SurfaceCard>
     </button>
   );
@@ -183,13 +184,16 @@ export function FirmRow({ firm, onClick }) {
 export function NewsRow({ article, onClick, relative }) {
   return (
     <button onClick={onClick} className="w-full text-start">
-      <SurfaceCard className="p-4 active:bg-surface2">
-        <div className="flex items-center gap-2 mb-1">
+      <SurfaceCard className="p-3 active:bg-surface2">
+        <div className="flex items-center gap-3">
+          <IconTile size={50} />
+          <p className="flex-1 min-w-0 font-bold leading-snug line-clamp-2">{article.title}</p>
+        </div>
+        {article.body?.trim() && <p className="text-sm text-muted mt-2 line-clamp-2">{article.body}</p>}
+        <div className="flex items-center gap-2 mt-2">
           <Badge tone={kindTone(article.kind)}>{S.kind[article.kind] || article.kind}</Badge>
           <span className="text-xs text-muted">{relative}</span>
         </div>
-        <p className="font-bold leading-snug">{article.title}</p>
-        <p className="text-sm text-muted mt-1 line-clamp-2">{article.body}</p>
       </SurfaceCard>
     </button>
   );
@@ -206,8 +210,8 @@ export function FilterChipsRow({ items, selected, onSelect }) {
             key={String(it.value)}
             aria-pressed={on}
             onClick={() => onSelect(it.value)}
-            className={`shrink-0 h-9 px-4 rounded-full text-sm font-semibold border ${
-              on ? "bg-ink text-page border-ink" : "bg-surface text-ink border-line"
+            className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-bold ${
+              on ? "bg-gold text-black" : "bg-surface2 text-muted"
             }`}
           >
             {it.label}
@@ -220,7 +224,10 @@ export function FilterChipsRow({ items, selected, onSelect }) {
 
 export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, readOnly }) {
   return (
-    <label className="flex items-center gap-2 h-12 rounded-full bg-surface2 px-4 text-muted" onClick={onClick}>
+    <label
+      className="flex items-center gap-2 h-12 rounded-xl bg-surface2 border border-line px-4 text-muted"
+      onClick={onClick}
+    >
       <Icon name="search" />
       <input
         type="search"
@@ -250,7 +257,7 @@ export function FormField({ label, error, ...props }) {
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         className={`w-full h-12 rounded-xl bg-surface2 px-4 text-base outline-hidden border ${
-          error ? "border-bad" : "border-transparent focus:border-gold"
+          error ? "border-bad" : "border-line focus:border-gold"
         }`}
       />
       {error && (
@@ -273,7 +280,7 @@ export function TextArea({ label, error, rows = 5, ...props }) {
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         className={`w-full rounded-xl bg-surface2 px-4 py-3 text-base outline-hidden border resize-y ${
-          error ? "border-bad" : "border-transparent focus:border-gold"
+          error ? "border-bad" : "border-line focus:border-gold"
         }`}
       />
       {error && (
@@ -288,14 +295,14 @@ export function TextArea({ label, error, rows = 5, ...props }) {
 /** Segmented control (Android Segmented). */
 export function Segmented({ options, selected, onSelect }) {
   return (
-    <div role="group" className="inline-flex rounded-xl bg-surface2 p-1 gap-1">
+    <div role="group" className="inline-flex rounded-xl bg-surface2 border border-line p-0.5 gap-0.5">
       {options.map((o) => (
         <button
           type="button"
           key={o.value}
           aria-pressed={selected === o.value}
           onClick={() => onSelect(o.value)}
-          className={`h-9 px-4 rounded-lg text-sm font-semibold ${selected === o.value ? "bg-gold text-black" : "text-ink"}`}
+          className={`h-9 px-4 rounded-lg text-sm font-bold ${selected === o.value ? "bg-gold text-black" : "text-muted"}`}
         >
           {o.label}
         </button>
@@ -326,10 +333,8 @@ export function SwitchRow({ label, checked, onChange }) {
 
 export function CheckLine({ children }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="w-6 h-6 rounded-full bg-gold/15 text-goldInk grid place-items-center shrink-0">
-        <Icon name="check" size={16} />
-      </span>
+    <div className="flex items-center gap-1.5 text-sm text-muted">
+      <Icon name="check" size={16} className="text-ok shrink-0" />
       <span>{children}</span>
     </div>
   );
@@ -338,8 +343,8 @@ export function CheckLine({ children }) {
 export function LetterAvatar({ name, size = 56 }) {
   return (
     <div
-      className="rounded-full bg-gold/20 text-goldInk grid place-items-center font-extrabold shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.4 }}
+      className="bg-gold text-black grid place-items-center font-black shrink-0"
+      style={{ width: size, height: size, fontSize: size * 0.42, borderRadius: size * 0.28 }}
     >
       {(name || "?").trim()[0]}
     </div>
@@ -348,7 +353,7 @@ export function LetterAvatar({ name, size = 56 }) {
 
 /** Confirm dialog. `danger` paints the confirm button red (delete, logout). */
 /** The backdrop and panel shared by Dialog and AlertBox: role=dialog, focus kept inside, Escape closes. */
-function Modal({ title, lead, onClose, className = "", children }) {
+export function Modal({ title, lead, onClose, className = "", children }) {
   const ref = useModal(onClose);
   const titleId = useId();
   return (

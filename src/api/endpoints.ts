@@ -5,7 +5,6 @@ import { owner } from "./owner";
 import { plans } from "./plans";
 import { config } from "./config";
 import { review } from "./review";
-import { topics } from "./topics";
 import { devices } from "./devices";
 
 // Every call the web app makes, one module per domain. Same endpoints, params and bodies as the
@@ -21,6 +20,5 @@ export const Api = {
   ...plans,
   ...config,
   ...review,
-  ...topics,
   ...devices,
 };

@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* `dark:` follows the app's own theme (the .dark class lib/theme.ts sets from the light / dark / system
+   choice), not the phone's setting. Tailwind 4's default is the media query, which showed the cream
+   logo on a white page whenever the app and the phone disagreed. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-page: rgb(var(--page));
   --color-surface: rgb(var(--surface));
@@ -13,7 +18,7 @@
   --color-ok: rgb(var(--ok));
   --color-bad: rgb(var(--bad));
 
-  --font-sans: Cairo, system-ui, sans-serif;
+  --font-sans: "Noto Sans Arabic", system-ui, sans-serif;
 }
 
 /*
@@ -34,30 +39,38 @@
   }
 }
 
+/* Noto Sans Arabic (SIL OFL), the same static files as the Android app's res/font. It has no Latin
+   letters; those fall back to the system font. */
 @layer base {
   @font-face {
-    font-family: "Cairo";
+    font-family: "Noto Sans Arabic";
     font-weight: 400;
     font-display: swap;
-    src: url("/fonts/cairo_regular.ttf") format("truetype");
+    src: url("/fonts/noto_sans_arabic_regular.ttf") format("truetype");
   }
   @font-face {
-    font-family: "Cairo";
+    font-family: "Noto Sans Arabic";
     font-weight: 600;
     font-display: swap;
-    src: url("/fonts/cairo_semibold.ttf") format("truetype");
+    src: url("/fonts/noto_sans_arabic_semibold.ttf") format("truetype");
   }
   @font-face {
-    font-family: "Cairo";
+    font-family: "Noto Sans Arabic";
     font-weight: 700;
     font-display: swap;
-    src: url("/fonts/cairo_bold.ttf") format("truetype");
+    src: url("/fonts/noto_sans_arabic_bold.ttf") format("truetype");
   }
   @font-face {
-    font-family: "Cairo";
+    font-family: "Noto Sans Arabic";
     font-weight: 800;
     font-display: swap;
-    src: url("/fonts/cairo_extrabold.ttf") format("truetype");
+    src: url("/fonts/noto_sans_arabic_extrabold.ttf") format("truetype");
+  }
+  @font-face {
+    font-family: "Noto Sans Arabic";
+    font-weight: 900;
+    font-display: swap;
+    src: url("/fonts/noto_sans_arabic_black.ttf") format("truetype");
   }
 }
 
@@ -98,7 +111,7 @@ body,
   min-height: 100%;
 }
 body {
-  font-family: "Cairo", system-ui, sans-serif;
+  font-family: "Noto Sans Arabic", system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior-y: none;
