@@ -52,7 +52,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ needs.latest.outputs.tag }}
           fetch-depth: 0 # the main check below needs the history
@@ -73,7 +73,7 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Deploying release $TAG (version $version)" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -109,9 +109,10 @@ jobs:
       # Pages has no rewrites: unknown paths (/pwa/firms/12) get 404.html, so it must be the app too.
       # .nojekyll stops Pages from ignoring files that start with "_".
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+          include-hidden-files: true # keep .nojekyll (v4+ drops dotfiles by default)
 
   deploy:
     needs: build
@@ -121,4 +122,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
