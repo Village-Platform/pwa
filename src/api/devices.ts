@@ -5,8 +5,8 @@ export interface DeviceInput {
   token: string;
   locale?: string;
   app_version?: string;
-  /** The server accepts only "android" today; "web" needs the backend change before push works. */
-  platform: "web" | "android";
+  /** The PWA is "ios" (lib/version.ts). "web" is the server's admin dashboard browsers, refused here. */
+  platform: "android" | "ios";
 }
 
 // This browser as a push device, keyed by the installation id (like the Android app's install).

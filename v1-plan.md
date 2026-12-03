@@ -26,11 +26,12 @@ Run `npm run check` before every commit.
 - [x] Firebase: initialized from `VITE_FIREBASE_*` variables (off without them)
 - [x] Analytics: screen views and key actions; errors and crashes sent as `exception` events
 - [x] FCM web push: permission, token, device registration, service worker, detach on logout
-- [ ] Turn push on: add the Firebase web app and variables, then the backend accepts `platform: web` and sends `web_push: true`
+- [ ] Turn push on: add the Firebase web app and variables, merge the backend `ios` platform, then send `web_push: true`
+- [x] Manual releases: deploy only from a published release; the tag is the version sent as `app_version`
 
 ## Blocked on the backend or a decision
 
-- Web push: the server accepts only `platform: android`; it needs `web`, a `webpush` block in FCM messages, and the `web_push` flag
+- Web push: the PWA registers as `platform: ios`; the backend branch `feat/ios-pwa-devices` accepts it. Then turn on the `web_push` flag
 - A logout endpoint that revokes the token (logout only deletes the local copy)
 - Deploy the `PATCH /me` fix; confirm CORS allows `X-Installation-Id`; confirm the topic JSON fields
 - Payment receipt upload (the receipts branch is on hold)

@@ -3,8 +3,8 @@
 interface ImportMetaEnv {
   /** API base URL. Must end with /api/v1/. */
   readonly VITE_API_URL?: string;
-  /** Git SHA of the build (set by CI). */
-  readonly VITE_APP_VERSION?: string;
+  /** Release version ("1.2.0"), or "<package.json version>-dev" outside a release. Always set by vite.config.js. */
+  readonly VITE_APP_VERSION: string;
   /** Firebase web app config (Firebase console → Project settings → Your apps). All optional. */
   readonly VITE_FIREBASE_API_KEY?: string;
   readonly VITE_FIREBASE_AUTH_DOMAIN?: string;

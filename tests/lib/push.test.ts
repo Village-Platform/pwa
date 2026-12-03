@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { session } from "@/lib/session";
+import { APP_VERSION } from "@/lib/version";
 import { json, sent, testUser } from "../helpers";
 
 const getToken = vi.fn();
@@ -59,7 +60,13 @@ describe("web push", () => {
     const { url, init } = sent(spy);
     expect(url.pathname).toMatch(/\/devices\/[^/]+$/);
     expect(init.method).toBe("PUT");
-    expect(JSON.parse(init.body as string)).toMatchObject({ token: "fcm-token-1", platform: "web", locale: "ar" });
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      token: "fcm-token-1",
+      platform: "ios",
+      locale: "ar",
+      app_version: APP_VERSION,
+    });
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+/);
     expect(pushState()).toBe("on");
   });
 
