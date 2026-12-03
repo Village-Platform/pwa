@@ -17,7 +17,7 @@ export default function MyFirms() {
       <ScreenTitle
         title={S.myFirms}
         action={
-          <button onClick={() => nav("/firms/new")} className="p-2 text-goldInk" aria-label={S.addFirm}>
+          <button onClick={() => nav("/firms/new")} className="p-2 text-brand" aria-label={S.addFirm}>
             <Icon name="plus" size={26} />
           </button>
         }

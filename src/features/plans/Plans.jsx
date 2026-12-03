@@ -37,11 +37,11 @@ export default function Plans() {
           return (
             <div
               key={p.id}
-              className={`rounded-2xl border-2 p-4 space-y-3 ${hi ? "border-gold bg-gold/10" : "border-line bg-surface"}`}
+              className={`rounded-2xl border-2 p-4 space-y-3 ${hi ? "border-primary bg-primary/10" : "border-line bg-surface"}`}
             >
               <div className="flex items-center gap-2">
-                <h2 className={`text-lg font-bold flex-1 ${hi ? "text-goldInk" : ""}`}>{p.name}</h2>
-                {hi && <Badge tone="gold">{S.mostPopular}</Badge>}
+                <h2 className={`text-lg font-bold flex-1 ${hi ? "text-brand" : ""}`}>{p.name}</h2>
+                {hi && <Badge tone="brand">{S.mostPopular}</Badge>}
               </div>
               <p>
                 <span className="text-2xl font-black">{egp(p.price_cents)}</span>

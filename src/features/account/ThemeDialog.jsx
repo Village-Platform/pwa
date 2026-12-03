@@ -28,7 +28,7 @@ export default function ThemeDialog({ onClose }) {
             role="radio"
             aria-checked={theme === o.value}
             onClick={() => setTheme(o.value)}
-            className={`h-10 rounded-lg text-sm font-bold ${theme === o.value ? "bg-gold text-black" : "text-muted"}`}
+            className={`h-10 rounded-lg text-sm font-bold ${theme === o.value ? "bg-primary text-onPrimary" : "text-muted"}`}
           >
             {o.label}
           </button>

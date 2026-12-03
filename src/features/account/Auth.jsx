@@ -73,7 +73,7 @@ export function Login() {
         </GoldButton>
         <p className="text-center text-sm">
           {S.noAccountQ}{" "}
-          <Link to="/register" replace state={location.state} className="font-bold text-goldInk">
+          <Link to="/register" replace state={location.state} className="font-bold text-brand">
             {S.createAccountLink}
           </Link>
         </p>
@@ -138,7 +138,7 @@ export function Register() {
         </GoldButton>
         <p className="text-center text-sm">
           {S.haveAccountQ}{" "}
-          <Link to="/login" replace state={location.state} className="font-bold text-goldInk">
+          <Link to="/login" replace state={location.state} className="font-bold text-brand">
             {S.login}
           </Link>
         </p>

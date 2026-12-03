@@ -37,7 +37,7 @@ export default function PushOnThisDevice() {
       <h2 className="font-bold">{S.pushTitle}</h2>
       {state === "on" ? (
         <>
-          <p className="text-sm text-goldInk font-semibold">{S.pushOn}</p>
+          <p className="text-sm text-ok font-semibold">{S.pushOn}</p>
           <GhostButton className="w-full" disabled={busy} onClick={turnOff}>
             {S.pushDisable}
           </GhostButton>

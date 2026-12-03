@@ -10,7 +10,7 @@ function apply(choice: string) {
   const dark = choice === "dark" || (choice === "system" && media.matches);
   document.documentElement.classList.toggle("dark", dark);
   document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
-    m.setAttribute("content", dark ? "#0D1117" : "#FFFFFF");
+    m.setAttribute("content", dark ? "#0D1117" : "#F6F7F5");
     m.removeAttribute("media");
   });
 }

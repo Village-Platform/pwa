@@ -119,7 +119,7 @@ function Profile({ user, onAbout, onAppearance }) {
           <p className="text-sm text-muted" dir="ltr" style={{ textAlign: "right" }}>
             {user.email || user.phone}
           </p>
-          {user.role === "super_admin" && <Badge tone="gold">{S.roleSuperAdmin}</Badge>}
+          {user.role === "super_admin" && <Badge tone="brand">{S.roleSuperAdmin}</Badge>}
         </div>
       </div>
 
@@ -195,13 +195,13 @@ function SubscriptionCard({ data, onPlans }) {
       </div>
       <div className="mt-2.5">
         {current ? (
-          <div className="rounded-[10px] bg-gold/10 p-3">
+          <div className="rounded-[10px] bg-primary/10 p-3">
             <div className="flex text-sm font-bold">
               <span className="flex-1">{S.planNamed(current.plan.name)}</span>
               <span className="font-normal">{S.daysLeft(left)}</span>
             </div>
             <div className="mt-2 h-2 rounded-full bg-line overflow-hidden">
-              <div className="h-full rounded-full bg-gold" style={{ width: `${(left / total) * 100}%` }} />
+              <div className="h-full rounded-full bg-primary" style={{ width: `${(left / total) * 100}%` }} />
             </div>
           </div>
         ) : pending ? (
@@ -223,7 +223,7 @@ function SubscriptionCard({ data, onPlans }) {
 function Row({ icon, label, onClick, href, trailing }) {
   const inner = (
     <>
-      <Icon name={icon} className="text-goldInk" />
+      <Icon name={icon} className="text-brand" />
       <span className="flex-1 font-semibold">{label}</span>
       {trailing && <span className="text-muted">{trailing}</span>}
       <Icon name="chevron" className="text-muted" />

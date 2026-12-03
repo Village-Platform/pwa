@@ -66,7 +66,7 @@ function Inbox() {
         action={
           unreadCount > 0 && (
             <button
-              className="text-sm font-bold text-goldInk px-2"
+              className="text-sm font-bold text-brand px-2"
               onClick={() => {
                 setAllRead(true);
                 Api.readAllNotifications().catch(() => {
@@ -111,7 +111,7 @@ function Inbox() {
                 key={n.id}
                 onClick={() => open(n)}
                 className={`w-full text-start rounded-[14px] border p-3 flex gap-3 ${
-                  read ? "bg-surface border-line" : "bg-gold/10 border-gold/40"
+                  read ? "bg-surface border-line" : "bg-highlight border-gold/40"
                 }`}
               >
                 <span className="w-[38px] h-[38px] rounded-full bg-surface2 grid place-items-center shrink-0">

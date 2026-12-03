@@ -36,7 +36,7 @@ export default function PullToRefresh({ onRefresh, children }) {
     <div onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
       <div className="flex justify-center overflow-hidden transition-[height] duration-150" style={{ height: pull }}>
         <div
-          className={`mt-3 w-7 h-7 rounded-full border-[3px] border-gold border-t-transparent ${busy ? "animate-spin" : ""}`}
+          className={`mt-3 w-7 h-7 rounded-full border-[3px] border-primary border-t-transparent ${busy ? "animate-spin" : ""}`}
           style={{ transform: busy ? undefined : `rotate(${pull * 4}deg)`, opacity: Math.min(pull / THRESHOLD, 1) }}
         />
       </div>

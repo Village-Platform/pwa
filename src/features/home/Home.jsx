@@ -54,7 +54,7 @@ export default function Home() {
             >
               <Icon name="bell" />
               {unread.data > 0 && (
-                <span className="absolute -top-1.5 -inset-e-1.5 w-5 h-5 rounded-full bg-bad text-white text-[10px] font-black grid place-items-center border-[1.5px] border-surface">
+                <span className="absolute -top-1.5 -inset-e-1.5 w-5 h-5 rounded-full bg-gold text-onGold text-[10px] font-black grid place-items-center border-[1.5px] border-surface">
                   {unread.data > 9 ? "9+" : unread.data}
                 </span>
               )}

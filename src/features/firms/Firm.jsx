@@ -283,7 +283,7 @@ function Info({ icon, value, ltr }) {
   if (!value?.trim()) return null;
   return (
     <div className="flex items-center gap-2.5">
-      <Icon name={icon} size={20} className="text-goldInk" />
+      <Icon name={icon} size={20} className="text-brand" />
       <span dir={ltr ? "ltr" : undefined}>{value.trim()}</span>
     </div>
   );

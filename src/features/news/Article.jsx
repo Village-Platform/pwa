@@ -27,7 +27,7 @@ export default function Article() {
             <div className="flex">
               {/* The author (while it is under review) or the super admin; the server sends `can`. */}
               {a.can?.update && (
-                <button onClick={() => nav(`/articles/${a.id}/edit`)} className="px-3 text-sm font-bold text-goldInk">
+                <button onClick={() => nav(`/articles/${a.id}/edit`)} className="px-3 text-sm font-bold text-brand">
                   {S.edit}
                 </button>
               )}

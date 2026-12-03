@@ -36,7 +36,7 @@ export function GoldButton({ children, className = "", ...props }) {
   return (
     <button
       {...props}
-      className={`h-12 rounded-xl bg-gold text-black font-bold px-5 active:opacity-80 disabled:opacity-50 ${className}`}
+      className={`h-12 rounded-xl bg-primary text-onPrimary font-bold px-5 active:opacity-80 disabled:opacity-50 ${className}`}
     >
       {children}
     </button>
@@ -78,7 +78,7 @@ export function SectionHeader({ title, onSeeAll }) {
     <div className="flex items-center justify-between px-4 mt-6 mb-2">
       <h2 className="text-base font-bold">{title}</h2>
       {onSeeAll && (
-        <button onClick={onSeeAll} className="text-sm font-semibold text-goldInk">
+        <button onClick={onSeeAll} className="text-sm font-semibold text-brand">
           {S.seeAll}
         </button>
       )}
@@ -89,7 +89,8 @@ export function SectionHeader({ title, onSeeAll }) {
 // Tones as in Android's BadgeTone and the screen designs; colours only from the tokens.
 const TONES = {
   green: "text-ok bg-ok/10",
-  gold: "text-goldInk bg-gold/20",
+  gold: "text-goldInk bg-highlight",
+  brand: "text-brand bg-brand/10",
   red: "text-bad bg-bad/10",
   gray: "text-muted bg-surface2",
 };
@@ -211,7 +212,7 @@ export function FilterChipsRow({ items, selected, onSelect }) {
             aria-pressed={on}
             onClick={() => onSelect(it.value)}
             className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-bold ${
-              on ? "bg-gold text-black" : "bg-surface2 text-muted"
+              on ? "bg-primary text-onPrimary" : "bg-surface2 text-muted"
             }`}
           >
             {it.label}
@@ -257,7 +258,7 @@ export function FormField({ label, error, ...props }) {
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         className={`w-full h-12 rounded-xl bg-surface2 px-4 text-base outline-hidden border ${
-          error ? "border-bad" : "border-line focus:border-gold"
+          error ? "border-bad" : "border-line focus:border-primary"
         }`}
       />
       {error && (
@@ -280,7 +281,7 @@ export function TextArea({ label, error, rows = 5, ...props }) {
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         className={`w-full rounded-xl bg-surface2 px-4 py-3 text-base outline-hidden border resize-y ${
-          error ? "border-bad" : "border-line focus:border-gold"
+          error ? "border-bad" : "border-line focus:border-primary"
         }`}
       />
       {error && (
@@ -302,7 +303,7 @@ export function Segmented({ options, selected, onSelect }) {
           key={o.value}
           aria-pressed={selected === o.value}
           onClick={() => onSelect(o.value)}
-          className={`h-9 px-4 rounded-lg text-sm font-bold ${selected === o.value ? "bg-gold text-black" : "text-muted"}`}
+          className={`h-9 px-4 rounded-lg text-sm font-bold ${selected === o.value ? "bg-primary text-onPrimary" : "text-muted"}`}
         >
           {o.label}
         </button>
@@ -321,7 +322,7 @@ export function SwitchRow({ label, checked, onChange }) {
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`relative w-12 h-7 rounded-full transition-colors ${checked ? "bg-gold" : "bg-line"}`}
+        className={`relative w-12 h-7 rounded-full transition-colors ${checked ? "bg-primary" : "bg-line"}`}
       >
         <span
           className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow-sm transition-all ${checked ? "inset-s-[22px]" : "inset-s-0.5"}`}
@@ -343,7 +344,7 @@ export function CheckLine({ children }) {
 export function LetterAvatar({ name, size = 56 }) {
   return (
     <div
-      className="bg-gold text-black grid place-items-center font-black shrink-0"
+      className="bg-primary text-onPrimary grid place-items-center font-black shrink-0"
       style={{ width: size, height: size, fontSize: size * 0.42, borderRadius: size * 0.28 }}
     >
       {(name || "?").trim()[0]}
