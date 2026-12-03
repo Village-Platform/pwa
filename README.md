@@ -45,11 +45,11 @@ Register a throwaway user in the app. To test plans locally, enable the flag in 
 Merging to `main` deploys nothing. The live site is always the **latest release** on the Releases page,
 and its tag is the app's version:
 
-1. Bump the version on `main` through a PR: `npm version 1.2.0 --no-git-tag-version` (semver).
-2. Releases → Draft a new release → new tag `v1.2.0`, target `main`, leave "Set as the latest release"
-   ticked and "Set as a pre-release" unticked → Publish release.
-3. `.github/workflows/deploy.yml` checks the tag (`vMAJOR.MINOR.PATCH`, equal to `package.json`, on
-   `main`), runs lint, format, types and tests, builds with `VITE_APP_VERSION=1.2.0` and publishes.
+1. Releases → Draft a new release → new tag `v1.2.0` (semver, higher than the current latest), target
+   `main`, leave "Set as the latest release" ticked and "Set as a pre-release" unticked → Publish release.
+   No version bump in `package.json` is needed: the tag is the version.
+2. `.github/workflows/deploy.yml` checks the tag (`vMAJOR.MINOR.PATCH`, on `main`), runs lint, format,
+   types and tests, builds with `VITE_APP_VERSION=1.2.0` and publishes.
 
 A release that is not the latest (a pre-release, or one published with "latest" unticked) does not
 deploy. To redeploy the latest release: Actions → Deploy to GitHub Pages → Run workflow (any branch).
