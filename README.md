@@ -42,8 +42,16 @@ Register a throwaway user in the app. To test plans locally, enable the flag in 
 
 ## Deploy (GitHub Pages)
 
-`.github/workflows/deploy.yml` builds and publishes on every push to `main`:
+`.github/workflows/deploy.yml` builds and publishes when a GitHub Release is published:
 https://village-platform.github.io/pwa/
+
+- To release: GitHub → Releases → Draft a new release, create a tag such as `v1.2.0` on `main`, publish.
+  The tag (without the `v`) becomes `VITE_APP_VERSION`, shown in About and sent as `app_version` when
+  registering for push. Pushes to `main` no longer deploy; CI still checks every pull request.
+- To redeploy a release, run the workflow by hand (Actions → Deploy → Run workflow) and pick its tag.
+  A manual run from a branch builds as `<branch>-<short sha>`.
+- The `github-pages` environment only accepts the refs listed under Settings → Environments →
+  github-pages → Deployment branches and tags: `main` and the tag pattern `v*`.
 
 - Built with `BASE_PATH=/pwa/` (a project site lives under the repo name). All public files go
   through `asset()` / `import.meta.env.BASE_URL`, and the router uses it as `basename`.
