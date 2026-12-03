@@ -52,11 +52,12 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ needs.latest.outputs.tag }}
           fetch-depth: 0 # the main check below needs the history
-      # The tag must be vMAJOR.MINOR.PATCH, match package.json, and point at a commit on main.
+      # The tag must be vMAJOR.MINOR.PATCH and point at a commit on main. The tag alone is the version
+      # (package.json is only used for local "-dev" builds), so a release needs no version-bump PR.
       - id: version
         env:
           TAG: ${{ needs.latest.outputs.tag }}
@@ -66,18 +67,13 @@ jobs:
             exit 1
           fi
           version="${TAG#v}"
-          package_version="$(node -p 'require("./package.json").version')"
-          if [ "$version" != "$package_version" ]; then
-            echo "::error::Tag $TAG does not match package.json version $package_version. Bump package.json on main first, then release from it."
-            exit 1
-          fi
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::Tag $TAG is not on main. Release only commits merged to main."
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Deploying release $TAG (version $version)" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -113,9 +109,10 @@ jobs:
       # Pages has no rewrites: unknown paths (/pwa/firms/12) get 404.html, so it must be the app too.
       # .nojekyll stops Pages from ignoring files that start with "_".
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+          include-hidden-files: true # keep .nojekyll (v4+ drops dotfiles by default)
 
   deploy:
     needs: build
@@ -125,4 +122,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
