@@ -3,6 +3,7 @@
 # A manual run from a branch builds as "<branch>-<short sha>"; run it from a tag to redeploy a release.
 # Project site: https://village-platform.github.io/pwa/  → BASE_PATH=/pwa/.
 # With a custom domain later, set the repository variable BASE_PATH to "/" (Settings → Variables).
+# The github-pages environment must allow tags v* (Settings → Environments → github-pages).
 name: Deploy to GitHub Pages
 
 on:
@@ -15,7 +16,7 @@ permissions:
   pages: write
   id-token: write
 
-# One deploy at a time; a newer push cancels the queued one, never a running deploy.
+# One deploy at a time; a newer release cancels the queued one, never a running deploy.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -23,8 +24,35 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the main check below needs the history
+      # The tag must be vMAJOR.MINOR.PATCH, match package.json, and point at a commit on main.
+      - id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
+            echo "::error::Deploys come from a release tag (vX.Y.Z). Run this workflow on a tag, not on branch '$GITHUB_REF_NAME'."
+            exit 1
+          fi
+          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$GITHUB_REF_NAME' is not vMAJOR.MINOR.PATCH (e.g. v1.2.0)."
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          package_version="$(node -p 'require("./package.json").version')"
+          if [ "$version" != "$package_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $package_version. Bump package.json on main first, then release from it."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main. Release only commits merged to main."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Deploying version $version" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -44,6 +72,8 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+        env:
+          VITE_APP_VERSION: ${{ steps.version.outputs.version }}
       - run: npm run build
         env:
           BASE_PATH: ${{ vars.BASE_PATH || '/pwa/' }}
@@ -58,6 +88,14 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_MEASUREMENT_ID: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID }}
           VITE_FIREBASE_VAPID_KEY: ${{ vars.VITE_FIREBASE_VAPID_KEY }}
+      # The version must be in the bundle, or the server would see "-dev" builds in production.
+      - run: |
+          if ! grep -rqE "[\"'\`]${VERSION//./\\.}[\"'\`]" dist/assets; then
+            echo "::error::Version $VERSION is not in the built app."
+            exit 1
+          fi
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
       # Pages has no rewrites: unknown paths (/pwa/firms/12) get 404.html, so it must be the app too.
       # .nojekyll stops Pages from ignoring files that start with "_".
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll

@@ -21,7 +21,7 @@ export default function TabBar() {
             replace
             className={({ isActive }) =>
               `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-semibold ${
-                isActive ? "text-goldInk" : "text-muted"
+                isActive ? "text-brand" : "text-muted"
               }`
             }
           >

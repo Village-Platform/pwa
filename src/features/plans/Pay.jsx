@@ -67,9 +67,9 @@ export default function Pay() {
         </>
       ) : (
         <div className="p-4 space-y-3">
-          <div className="flex items-center rounded-2xl bg-gold/15 border border-gold/40 p-4">
+          <div className="flex items-center rounded-2xl bg-primary/15 border border-primary/40 p-4">
             <div className="flex-1">
-              <p className="text-xs text-goldInk">{S.planLabel}</p>
+              <p className="text-xs text-brand">{S.planLabel}</p>
               <p className="font-bold">{`${plan.name} · ${plan.duration_days} ${S.daysUnit}`}</p>
             </div>
             <p className="text-2xl font-black">{egp(plan.price_cents)}</p>
@@ -81,7 +81,7 @@ export default function Pay() {
               return (
                 <div
                   key={pm.key}
-                  className={`rounded-2xl bg-surface p-3 ${on ? "border-2 border-gold" : "border border-line"}`}
+                  className={`rounded-2xl bg-surface p-3 ${on ? "border-2 border-primary" : "border border-line"}`}
                 >
                   {/* A real button, so the card works with the keyboard and screen readers. */}
                   <button
@@ -91,12 +91,12 @@ export default function Pay() {
                     onClick={() => setMethod(pm.key)}
                     className="w-full flex items-center gap-2 text-start"
                   >
-                    <Icon name={pm.key === "instapay" ? "bank" : "phoneAndroid"} size={20} className="text-goldInk" />
+                    <Icon name={pm.key === "instapay" ? "bank" : "phoneAndroid"} size={20} className="text-brand" />
                     <span className="flex-1 font-bold">{pm.name}</span>
                     <span
-                      className={`w-5 h-5 rounded-full border-2 grid place-items-center ${on ? "border-goldInk" : "border-muted"}`}
+                      className={`w-5 h-5 rounded-full border-2 grid place-items-center ${on ? "border-primary" : "border-muted"}`}
                     >
-                      {on && <span className="w-2.5 h-2.5 rounded-full bg-goldInk" />}
+                      {on && <span className="w-2.5 h-2.5 rounded-full bg-primary" />}
                     </span>
                   </button>
                   {on && pm.account && (
@@ -107,7 +107,7 @@ export default function Pay() {
                         </span>
                         <button
                           type="button"
-                          className="font-bold text-goldInk px-2"
+                          className="font-bold text-brand px-2"
                           onClick={() => navigator.clipboard?.writeText(pm.account).then(() => toast(S.copied))}
                         >
                           {S.copy}

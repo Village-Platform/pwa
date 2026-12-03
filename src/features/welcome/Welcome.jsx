@@ -17,11 +17,11 @@ export default function Welcome({ onDone }) {
         <p className="text-[#F4ECD9]/90 text-lg font-bold">{S.welcomeTitle}</p>
         <button
           onClick={() => finish(false)}
-          className="mt-4 h-14 w-full max-w-sm rounded-xl bg-gold text-black text-lg font-extrabold active:opacity-80"
+          className="mt-4 h-14 w-full max-w-sm rounded-xl bg-[#0E6648] text-white text-lg font-extrabold active:opacity-80"
         >
           {S.startNow}
         </button>
-        <button onClick={() => finish(true)} className="mt-2 py-2 font-bold text-gold">
+        <button onClick={() => finish(true)} className="mt-2 py-2 font-bold text-[#F4ECD9]">
           {S.haveAccountLogin}
         </button>
       </div>

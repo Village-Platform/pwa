@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { __resetGuestBackoffForTest, api, ApiError, installationId } from "@/api/client";
 import { S } from "@/lib/strings";
 import { session } from "@/lib/session";
+import { APP_VERSION } from "@/lib/version";
 import { json, sent, testUser } from "../helpers";
 
 describe("api client", () => {
@@ -28,6 +29,8 @@ describe("api client", () => {
     const { init } = sent(fetchMock, call);
     expect(init.headers.Authorization).toBe("Bearer guest-1");
     expect(init.headers["X-Installation-Id"]).toBe(installationId());
+    expect(init.headers["X-App-Platform"]).toBe("ios");
+    expect(init.headers["X-App-Version"]).toBe(APP_VERSION);
   });
 
   it("signs out when a user token gets a 401", async () => {

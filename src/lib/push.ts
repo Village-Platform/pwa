@@ -1,14 +1,15 @@
 import { Api } from "../api/endpoints";
 import { firebaseApp, firebaseConfigured, vapidKey } from "./firebase";
 import { track } from "./analytics";
+import { APP_PLATFORM, APP_VERSION } from "./version";
 
 // Web push through Firebase Cloud Messaging. The browser gets an FCM token, and the app registers it as
 // this install's device (PUT /devices/:installation_id), like the Android app does with its token.
 //
 // Requirements, all checked here: the Firebase config and VAPID key in the build, a browser with web push
 // (on iPhone only once the app is installed to the Home Screen, iOS 16.4+), the user's permission, and the
-// server's `web_push` feature flag. The flag exists because the server accepts only platform "android"
-// for devices today; it is turned on once the backend accepts "web".
+// server's `web_push` feature flag. The device is registered as platform "ios" with the release version
+// as app_version (lib/version.ts), so the server knows which build each push device runs.
 //
 // Incoming pushes are shown by the service worker (public/push-sw.js), which also routes the tap.
 
@@ -64,9 +65,9 @@ async function register(): Promise<boolean> {
   if (!token) return false;
   await Api.registerDevice({
     token,
-    platform: "web",
+    platform: APP_PLATFORM,
     locale: "ar",
-    app_version: import.meta.env.VITE_APP_VERSION || "web",
+    app_version: APP_VERSION,
   });
   return true;
 }

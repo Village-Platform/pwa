@@ -40,6 +40,24 @@ npx vite preview --outDir /tmp/aghour-local --port 4175
 Register a throwaway user in the app. To test plans locally, enable the flag in the dev database only:
 `bin/rails runner 'FeatureFlag.find_by!(key: "plans").update!(enabled: true)'`.
 
+## Releases and versions
+
+Merging to `main` deploys nothing. A deploy is a **published release** on the Releases page, and its tag
+is the app's version:
+
+1. Bump the version on `main` through a PR: `npm version 1.2.0 --no-git-tag-version` (semver).
+2. Releases → Draft a new release → new tag `v1.2.0`, target `main` → Publish release.
+3. `.github/workflows/deploy.yml` checks the tag (`vMAJOR.MINOR.PATCH`, equal to `package.json`, on
+   `main`), runs lint, format, types and tests, builds with `VITE_APP_VERSION=1.2.0` and publishes.
+
+Pre-releases do not deploy. To redeploy a release: Actions → Deploy to GitHub Pages → Run workflow →
+pick the tag. Any other build (dev server, tests, local `npm run build`) is `<package.json version>-dev`.
+
+The version (`src/lib/version.ts`) reaches the server three ways: the `X-App-Version` and
+`X-App-Platform: ios` headers on every API call (the server's per-version request metrics), `app_version`
+in `PUT devices/:installation_id` when push is registered (shown on the device in the admin dashboard),
+and the About box under Account.
+
 ## Deploy (GitHub Pages)
 
 `.github/workflows/deploy.yml` builds and publishes when a GitHub Release is published:
@@ -65,7 +83,7 @@ https://village-platform.github.io/pwa/
 ## v1 scope (same behaviour as the Android app for guests and normal users)
 
 - **Everyone:** Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
-  latest news, pull to refresh), Explore, Firm, News, Article, Notifications, Settings, install guide,
+  latest news, pull to refresh), Explore, Firm, News, Article, Notifications, appearance dialog (حسابي), install guide,
   offline reading.
 - **Guests:** Login / Register (return to the screen that asked), guest inbox via `X-Installation-Id`
   (empty until web push registers the device), Plans when the `plans` flag is on.
@@ -73,7 +91,7 @@ https://village-platform.github.io/pwa/
   Google Maps link or numbers), owner controls on the firm page, add / edit / delete an article,
   Plans → Pay → Payments (behind the `plans` flag), edit profile, change password, delete account,
   logout.
-- **Also signed in:** My articles with review status, notification topics (Settings), unread filter.
+- **Also signed in:** My articles with review status, unread filter.
 - **Reviewers (`admin`, `super_admin`):** the review queue (`/review`), and approve / reject with a
   reason on a firm or article page. The buttons show only when the server's `can.review` says so.
 
@@ -143,7 +161,7 @@ reports, and import converted modules without an extension.
   PWA's origin once deployed.
 - **Offline:** the app shell is precached; `categories`, `firms`, `articles` GETs are NetworkFirst
   (3 s timeout, 7-day cache); category icons are CacheFirst (the server versions them with `?v=`).
-- **Tokens:** colours in `src/index.css` mirror `ui/theme/Theme.kt`; Cairo font and logos are copied
+- **Tokens:** colours in `src/index.css` mirror `ui/theme/Theme.kt`; Noto Sans Arabic font and logos are copied
   from the Android app.
 - **Deep links:** `/firms/:id`, `/news/:id`, `/explore?category=:id` match the server's
   `Notifications::Destination` screens.
@@ -167,15 +185,14 @@ turning push on. Users are tagged by numeric id and role only. Errors (uncaught 
 rejections and crashes caught by the error boundary) go to Analytics as `exception` events, because
 Crashlytics has no web SDK.
 
-**Push** (`src/lib/push.ts`, `public/push-sw.js`): Settings → Notifications → "enable notifications"
+**Push** (`src/lib/push.ts`, `public/push-sw.js`): the card at the top of Notifications → "enable notifications"
 asks for permission, gets an FCM token for this browser, and registers it with
-`PUT devices/:installation_id` (`platform: "web"`). The service worker shows incoming pushes and opens the
+`PUT devices/:installation_id` (`platform: "ios"`, `app_version` = the release version). The service worker shows incoming pushes and opens the
 screen from the payload's `screen` and `id` (unknown screens open the inbox). The device is registered
 again after sign-in and sign-out, and detached from the user before logout, like the Android app.
 On iPhone, push works only once the app is added to the Home Screen (iOS 16.4+).
 
-**Backend work before push can be used:** the server accepts only `platform: "android"` today. It needs
-`"web"` added to the device platforms, and a `webpush` block (with `fcm_options.link`) in the FCM message.
-The section stays hidden until the server sends the `web_push` feature flag as `true` in `app_config`, so
-turn that flag on only after the backend change. Also check that topic subscription (legacy Instance ID
-API, removed 2027-09-29) accepts web tokens.
+**Server side:** the server accepts `"ios"` as an app platform (the server's `"web"` is its own admin
+dashboard browsers, refused on this endpoint) and sends web-push urgency high. The section stays hidden
+until the server sends the `web_push` feature flag as `true` in `app_config`. Topic subscription goes
+through the legacy Instance ID API (removed 2027-09-29), which accepts web tokens until then.

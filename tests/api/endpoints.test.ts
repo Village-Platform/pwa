@@ -11,7 +11,7 @@ beforeEach(() => {
 
 const lastCall = (spy: Parameters<typeof sent>[0]) => sent(spy);
 
-describe("review, lists and topics", () => {
+describe("review and lists", () => {
   it("rejects with a reason", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: {} }));
     await Api.rejectFirm(5, "بيانات ناقصة");
@@ -31,15 +31,6 @@ describe("review, lists and topics", () => {
     expect(lastCall(spy).url.searchParams.get("unread")).toBe("true");
     await Api.notifications({});
     expect(lastCall(spy).url.searchParams.has("unread")).toBe(false);
-  });
-
-  it("opts in and out of a topic for this install", async () => {
-    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: {} }));
-    await Api.optInTopic("news");
-    expect(lastCall(spy).url.pathname).toMatch(/\/devices\/[^/]+\/topics\/news$/);
-    expect(lastCall(spy).init.method).toBe("PUT");
-    await Api.optOutTopic("news");
-    expect(lastCall(spy).init.method).toBe("DELETE");
   });
 });
 
@@ -69,10 +60,10 @@ describe("public article feed", () => {
 describe("devices", () => {
   it("registers this install with its push token, and detaches it", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: {} }));
-    await Api.registerDevice({ token: "tok", platform: "web", locale: "ar" });
+    await Api.registerDevice({ token: "tok", platform: "ios", locale: "ar" });
     expect(lastCall(spy).init.method).toBe("PUT");
     expect(lastCall(spy).url.pathname).toMatch(/\/devices\/[^/]+$/);
-    expect(JSON.parse(lastCall(spy).init.body as string)).toEqual({ token: "tok", platform: "web", locale: "ar" });
+    expect(JSON.parse(lastCall(spy).init.body as string)).toEqual({ token: "tok", platform: "ios", locale: "ar" });
     await Api.detachDevice();
     expect(lastCall(spy).init.method).toBe("POST");
     expect(lastCall(spy).url.pathname).toMatch(/\/detach$/);

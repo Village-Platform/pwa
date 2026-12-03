@@ -37,10 +37,10 @@ export default function LocationPicker({ latitude, longitude, onChange, error })
   return (
     <div className="rounded-2xl border border-line p-3 space-y-3">
       <div className="flex items-center gap-2 font-bold">
-        <Icon name="place" className="text-goldInk" />
+        <Icon name="place" className="text-brand" />
         {S.firmLocation}
       </div>
-      <p className={`text-sm ${has ? "text-goldInk font-semibold" : "text-muted"}`}>
+      <p className={`text-sm ${has ? "text-ok font-semibold" : "text-muted"}`}>
         {has ? `${S.locationSet} (${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)})` : S.locationNotSet}
       </p>
       <GhostButton

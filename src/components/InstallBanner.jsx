@@ -39,14 +39,14 @@ export default function InstallBanner({ force = false }) {
   };
 
   return (
-    <div className="mx-4 mt-4 rounded-2xl border border-gold/50 bg-gold/10 p-4 relative">
+    <div className="mx-4 mt-4 rounded-2xl border border-primary/50 bg-primary/10 p-4 relative">
       {!force && (
         <button onClick={dismiss} className="absolute top-2 inset-e-2 p-1 text-muted" aria-label={S.installLater}>
           <Icon name="close" size={20} />
         </button>
       )}
       <div className="flex items-center gap-2 font-bold">
-        <Icon name="download" className="text-goldInk" />
+        <Icon name="download" className="text-brand" />
         {S.installTitle}
       </div>
 
@@ -88,7 +88,7 @@ export default function InstallBanner({ force = false }) {
 }
 
 const Step = ({ n }) => (
-  <span className="w-6 h-6 rounded-full bg-gold text-black text-xs font-bold grid place-items-center shrink-0">
+  <span className="w-6 h-6 rounded-full bg-primary text-onPrimary text-xs font-bold grid place-items-center shrink-0">
     {n}
   </span>
 );

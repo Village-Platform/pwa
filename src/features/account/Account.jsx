@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ThemeDialog from "./ThemeDialog.jsx";
 import { useNavigate } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { isReviewer } from "../../components/RequireReviewer.jsx";
@@ -6,6 +7,7 @@ import { useLoad } from "../../lib/hooks";
 import { detachPush } from "../../lib/push";
 import { session, useSession } from "../../lib/session";
 import { useFlag } from "../../lib/features";
+import { APP_VERSION } from "../../lib/version";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
@@ -24,16 +26,22 @@ import {
 } from "../../components/ui.jsx";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.aghourservices";
-const VERSION = import.meta.env.VITE_APP_VERSION || "web";
 
+/** حسابي: the profile or the guest sign-in prompt, plus the dialogs both share (about, appearance). */
 export default function Account() {
   const { user } = useSession();
   const [about, setAbout] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   return (
     <div className="pb-8 pt-safe">
-      {user ? <Profile user={user} onAbout={() => setAbout(true)} /> : <GuestProfile onAbout={() => setAbout(true)} />}
+      {user ? (
+        <Profile user={user} onAbout={() => setAbout(true)} onAppearance={() => setThemeOpen(true)} />
+      ) : (
+        <GuestProfile onAbout={() => setAbout(true)} onAppearance={() => setThemeOpen(true)} />
+      )}
+      {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
       {about && (
-        <AlertBox body={`${S.aboutAppBody}\n${VERSION}`} onClose={() => setAbout(false)}>
+        <AlertBox body={`${S.aboutAppBody}\n${APP_VERSION}`} onClose={() => setAbout(false)}>
           <div className="flex justify-center mb-3">
             <BrandMark className="h-24" />
           </div>
@@ -43,7 +51,8 @@ export default function Account() {
   );
 }
 
-function GuestProfile({ onAbout }) {
+/** What a guest sees: why to sign in, and the settings that work without an account. */
+function GuestProfile({ onAbout, onAppearance }) {
   const nav = useNavigate();
   return (
     <div className="px-5 pt-5 space-y-4">
@@ -66,7 +75,7 @@ function GuestProfile({ onAbout }) {
       <InstallBanner />
       <SurfaceCard className="overflow-hidden divide-y divide-line">
         <Row icon="bell" label={S.notifications} onClick={() => nav("/notifications")} />
-        <Row icon="palette" label={S.appearanceMenu} onClick={() => nav("/settings")} />
+        <Row icon="palette" label={S.appearanceMenu} onClick={onAppearance} />
         <Row icon="android" label={S.androidApp} href={PLAY_URL} />
         <Row icon="info" label={S.aboutApp} onClick={onAbout} />
       </SurfaceCard>
@@ -74,7 +83,8 @@ function GuestProfile({ onAbout }) {
   );
 }
 
-function Profile({ user, onAbout }) {
+/** Signed-in menu; reviewers and the plans flag add rows, so the list differs per user. */
+function Profile({ user, onAbout, onAppearance }) {
   const nav = useNavigate();
   const plansOn = useFlag("plans");
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -109,7 +119,7 @@ function Profile({ user, onAbout }) {
           <p className="text-sm text-muted" dir="ltr" style={{ textAlign: "right" }}>
             {user.email || user.phone}
           </p>
-          {user.role === "super_admin" && <Badge tone="gold">{S.roleSuperAdmin}</Badge>}
+          {user.role === "super_admin" && <Badge tone="brand">{S.roleSuperAdmin}</Badge>}
         </div>
       </div>
 
@@ -136,7 +146,7 @@ function Profile({ user, onAbout }) {
           {plansOn && <Row icon="card" label={S.subscriptionAndPlans} onClick={() => nav("/plans")} />}
           {plansOn && <Row icon="payments" label={S.paymentsHistory} onClick={() => nav("/payments")} />}
           <Row icon="bell" label={S.notifications} onClick={() => nav("/notifications")} />
-          <Row icon="palette" label={S.appearanceMenu} onClick={() => nav("/settings")} />
+          <Row icon="palette" label={S.appearanceMenu} onClick={onAppearance} />
           <Row icon="person" label={S.editProfile} onClick={() => nav("/edit-profile")} />
           <Row icon="lock" label={S.changePassword} onClick={() => nav("/change-password")} />
           <Row icon="android" label={S.androidApp} href={PLAY_URL} />
@@ -185,13 +195,13 @@ function SubscriptionCard({ data, onPlans }) {
       </div>
       <div className="mt-2.5">
         {current ? (
-          <div className="rounded-[10px] bg-gold/10 p-3">
+          <div className="rounded-[10px] bg-primary/10 p-3">
             <div className="flex text-sm font-bold">
               <span className="flex-1">{S.planNamed(current.plan.name)}</span>
               <span className="font-normal">{S.daysLeft(left)}</span>
             </div>
             <div className="mt-2 h-2 rounded-full bg-line overflow-hidden">
-              <div className="h-full rounded-full bg-gold" style={{ width: `${(left / total) * 100}%` }} />
+              <div className="h-full rounded-full bg-primary" style={{ width: `${(left / total) * 100}%` }} />
             </div>
           </div>
         ) : pending ? (
@@ -209,10 +219,11 @@ function SubscriptionCard({ data, onPlans }) {
   );
 }
 
+/** One menu row: a button, or an external link when `href` is set (Play Store). */
 function Row({ icon, label, onClick, href, trailing }) {
   const inner = (
     <>
-      <Icon name={icon} className="text-goldInk" />
+      <Icon name={icon} className="text-brand" />
       <span className="flex-1 font-semibold">{label}</span>
       {trailing && <span className="text-muted">{trailing}</span>}
       <Icon name="chevron" className="text-muted" />

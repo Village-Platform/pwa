@@ -61,3 +61,27 @@ describe("Account profile", () => {
     expect(await screen.findByText("7")).toBeInTheDocument();
   });
 });
+
+describe("Appearance", () => {
+  beforeEach(() => {
+    session.clear();
+    localStorage.removeItem("aghour.theme");
+    document.documentElement.classList.remove("dark");
+    vi.restoreAllMocks();
+  });
+
+  it("opens a dialog from حسابي and applies the choice at once", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: S.appearanceMenu }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: S.themeDark }));
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(localStorage.getItem("aghour.theme")).toBe("dark");
+    expect(screen.getByRole("radio", { name: S.themeDark })).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: S.ok }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});

@@ -19,7 +19,7 @@ export default function MyArticles() {
       <ScreenTitle
         title={S.myArticles}
         action={
-          <button onClick={() => nav("/articles/new")} className="p-2 text-goldInk" aria-label={S.addArticle}>
+          <button onClick={() => nav("/articles/new")} className="p-2 text-brand" aria-label={S.addArticle}>
             <Icon name="plus" size={26} />
           </button>
         }

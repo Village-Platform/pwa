@@ -3,6 +3,12 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+
+// The release workflow sets VITE_APP_VERSION from the release tag (v1.2.0 → 1.2.0). Every other build
+// says it is not a release. See src/lib/version.ts.
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
+const version = process.env.VITE_APP_VERSION || `${pkg.version}-dev`;
 
 // "/" by default. The GitHub Pages workflow builds with BASE_PATH=/pwa/ (project site); a custom
 // domain would set it back to "/".
@@ -10,6 +16,7 @@ const base = process.env.BASE_PATH || "/";
 
 export default defineConfig({
   base,
+  define: { "import.meta.env.VITE_APP_VERSION": JSON.stringify(version) },
   resolve: {
     // "@/lib/strings" = src/lib/strings. Used by the tests (tests/ mirrors src/); keep in sync with tsconfig paths.
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
@@ -37,7 +44,7 @@ export default defineConfig({
         scope: base,
         display: "standalone",
         orientation: "portrait",
-        background_color: "#FFFFFF",
+        background_color: "#F6F7F5",
         theme_color: "#0B3727",
         icons: [
           { src: `${base}icons/icon-192.png`, sizes: "192x192", type: "image/png" },
