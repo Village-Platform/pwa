@@ -1,6 +1,7 @@
-# Builds the PWA and publishes it to GitHub Pages when a GitHub Release is published (or by hand).
+# Builds the PWA and publishes the latest GitHub Release to GitHub Pages.
+# Runs when a release is published, and only deploys it if it is the latest release (not a
+# pre-release, not an older version). Run it by hand from any branch to redeploy the latest release.
 # The release tag is the app version: tag v1.2.0 builds with VITE_APP_VERSION=1.2.0.
-# Pre-releases do not deploy. To redeploy a release, run this workflow by hand on its tag.
 # Project site: https://village-platform.github.io/pwa/  → BASE_PATH=/pwa/.
 # With a custom domain later, set the repository variable BASE_PATH to "/" (Settings → Variables).
 # The github-pages environment must allow tags v* (Settings → Environments → github-pages).
@@ -22,39 +23,60 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Finds the latest release (GitHub's "Latest" badge: never a draft or a pre-release).
+  latest:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.latest.outputs.tag }}
+    steps:
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          if [ -z "$tag" ]; then
+            echo "::error::There is no published release yet. Publish one (Releases → Draft a new release)."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = release ] && [ "$EVENT_TAG" != "$tag" ]; then
+            echo "::notice::$EVENT_TAG is not the latest release ($tag), so it is not deployed."
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   build:
-    # "published" also fires for pre-releases; those stay off the live site.
-    if: ${{ !github.event.release.prerelease }}
+    needs: latest
+    if: ${{ needs.latest.outputs.tag != '' }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ needs.latest.outputs.tag }}
           fetch-depth: 0 # the main check below needs the history
       # The tag must be vMAJOR.MINOR.PATCH, match package.json, and point at a commit on main.
       - id: version
+        env:
+          TAG: ${{ needs.latest.outputs.tag }}
         run: |
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then
-            echo "::error::Deploys come from a release tag (vX.Y.Z). Run this workflow on a tag, not on branch '$GITHUB_REF_NAME'."
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$TAG' is not vMAJOR.MINOR.PATCH (e.g. v1.2.0)."
             exit 1
           fi
-          if ! [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Release tag '$GITHUB_REF_NAME' is not vMAJOR.MINOR.PATCH (e.g. v1.2.0)."
-            exit 1
-          fi
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           package_version="$(node -p 'require("./package.json").version')"
           if [ "$version" != "$package_version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $package_version. Bump package.json on main first, then release from it."
+            echo "::error::Tag $TAG does not match package.json version $package_version. Bump package.json on main first, then release from it."
             exit 1
           fi
           if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::Tag $GITHUB_REF_NAME is not on main. Release only commits merged to main."
+            echo "::error::Tag $TAG is not on main. Release only commits merged to main."
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Deploying version $version" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deploying release $TAG (version $version)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
