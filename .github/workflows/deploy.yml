@@ -1,6 +1,6 @@
 # Builds the PWA and publishes it to GitHub Pages when a GitHub Release is published (or by hand).
 # The release tag is the app version: tag v1.2.0 builds with VITE_APP_VERSION=1.2.0.
-# A manual run from a branch builds as "<branch>-<short sha>"; run it from a tag to redeploy a release.
+# Pre-releases do not deploy. To redeploy a release, run this workflow by hand on its tag.
 # Project site: https://village-platform.github.io/pwa/  → BASE_PATH=/pwa/.
 # With a custom domain later, set the repository variable BASE_PATH to "/" (Settings → Variables).
 # The github-pages environment must allow tags v* (Settings → Environments → github-pages).
@@ -23,6 +23,8 @@ concurrency:
 
 jobs:
   build:
+    # "published" also fires for pre-releases; those stay off the live site.
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -57,16 +59,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Work out the app version
-        id: version
-        run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            version="${GITHUB_REF_NAME#v}"
-          else
-            version="${GITHUB_REF_NAME}-${GITHUB_SHA::7}"
-          fi
-          echo "Building version $version"
-          echo "value=$version" >> "$GITHUB_OUTPUT"
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
@@ -78,7 +70,7 @@ jobs:
         env:
           BASE_PATH: ${{ vars.BASE_PATH || '/pwa/' }}
           VITE_API_URL: ${{ vars.VITE_API_URL || 'https://aghour.dorfsys.com/api/v1/' }}
-          VITE_APP_VERSION: ${{ steps.version.outputs.value }}
+          VITE_APP_VERSION: ${{ steps.version.outputs.version }}
           # Firebase web config (repository variables; these values are public in the built app anyway).
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
