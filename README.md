@@ -42,16 +42,18 @@ Register a throwaway user in the app. To test plans locally, enable the flag in 
 
 ## Releases and versions
 
-Merging to `main` deploys nothing. A deploy is a **published release** on the Releases page, and its tag
-is the app's version:
+Merging to `main` deploys nothing. The live site is always the **latest release** on the Releases page,
+and its tag is the app's version:
 
 1. Bump the version on `main` through a PR: `npm version 1.2.0 --no-git-tag-version` (semver).
-2. Releases → Draft a new release → new tag `v1.2.0`, target `main` → Publish release.
+2. Releases → Draft a new release → new tag `v1.2.0`, target `main`, leave "Set as the latest release"
+   ticked and "Set as a pre-release" unticked → Publish release.
 3. `.github/workflows/deploy.yml` checks the tag (`vMAJOR.MINOR.PATCH`, equal to `package.json`, on
    `main`), runs lint, format, types and tests, builds with `VITE_APP_VERSION=1.2.0` and publishes.
 
-Pre-releases do not deploy. To redeploy a release: Actions → Deploy to GitHub Pages → Run workflow →
-pick the tag. Any other build (dev server, tests, local `npm run build`) is `<package.json version>-dev`.
+A release that is not the latest (a pre-release, or one published with "latest" unticked) does not
+deploy. To redeploy the latest release: Actions → Deploy to GitHub Pages → Run workflow (any branch).
+Any other build (dev server, tests, local `npm run build`) is `<package.json version>-dev`.
 
 The version (`src/lib/version.ts`) reaches the server three ways: the `X-App-Version` and
 `X-App-Platform: ios` headers on every API call (the server's per-version request metrics), `app_version`
@@ -60,17 +62,11 @@ and the About box under Account.
 
 ## Deploy (GitHub Pages)
 
-`.github/workflows/deploy.yml` builds and publishes when a GitHub Release is published:
+`.github/workflows/deploy.yml` publishes each release (see Releases and versions above):
 https://village-platform.github.io/pwa/
 
-- To release: GitHub → Releases → Draft a new release, create a tag such as `v1.2.0` on `main`, publish.
-  The tag (without the `v`) becomes `VITE_APP_VERSION`, shown in About and sent as `app_version` when
-  registering for push. Pushes to `main` no longer deploy; CI still checks every pull request.
-- To redeploy a release, run the workflow by hand (Actions → Deploy → Run workflow) and pick its tag.
-  A manual run from a branch builds as `<branch>-<short sha>`.
-- The `github-pages` environment only accepts the refs listed under Settings → Environments →
-  github-pages → Deployment branches and tags: `main` and the tag pattern `v*`.
-
+- The `github-pages` environment (Settings → Environments) must allow tags `v*`: deploys run on the
+  release tag, not on `main`.
 - Built with `BASE_PATH=/pwa/` (a project site lives under the repo name). All public files go
   through `asset()` / `import.meta.env.BASE_URL`, and the router uses it as `basename`.
 - Pages has no rewrites, so the workflow copies `index.html` to `404.html`: a deep link such as
