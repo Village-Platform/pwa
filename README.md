@@ -77,7 +77,7 @@ https://village-platform.github.io/pwa/
 ## v1 scope (same behaviour as the Android app for guests and normal users)
 
 - **Everyone:** Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
-  latest news, pull to refresh), Explore, Firm, News, Article, Notifications, Settings, install guide,
+  latest news, pull to refresh), Explore, Firm, News, Article, Notifications, appearance dialog (حسابي), install guide,
   offline reading.
 - **Guests:** Login / Register (return to the screen that asked), guest inbox via `X-Installation-Id`
   (empty until web push registers the device), Plans when the `plans` flag is on.
@@ -85,7 +85,7 @@ https://village-platform.github.io/pwa/
   Google Maps link or numbers), owner controls on the firm page, add / edit / delete an article,
   Plans → Pay → Payments (behind the `plans` flag), edit profile, change password, delete account,
   logout.
-- **Also signed in:** My articles with review status, notification topics (Settings), unread filter.
+- **Also signed in:** My articles with review status, unread filter.
 - **Reviewers (`admin`, `super_admin`):** the review queue (`/review`), and approve / reject with a
   reason on a firm or article page. The buttons show only when the server's `can.review` says so.
 
@@ -155,7 +155,7 @@ reports, and import converted modules without an extension.
   PWA's origin once deployed.
 - **Offline:** the app shell is precached; `categories`, `firms`, `articles` GETs are NetworkFirst
   (3 s timeout, 7-day cache); category icons are CacheFirst (the server versions them with `?v=`).
-- **Tokens:** colours in `src/index.css` mirror `ui/theme/Theme.kt`; Cairo font and logos are copied
+- **Tokens:** colours in `src/index.css` mirror `ui/theme/Theme.kt`; Noto Sans Arabic font and logos are copied
   from the Android app.
 - **Deep links:** `/firms/:id`, `/news/:id`, `/explore?category=:id` match the server's
   `Notifications::Destination` screens.
@@ -179,7 +179,7 @@ turning push on. Users are tagged by numeric id and role only. Errors (uncaught 
 rejections and crashes caught by the error boundary) go to Analytics as `exception` events, because
 Crashlytics has no web SDK.
 
-**Push** (`src/lib/push.ts`, `public/push-sw.js`): Settings → Notifications → "enable notifications"
+**Push** (`src/lib/push.ts`, `public/push-sw.js`): the card at the top of Notifications → "enable notifications"
 asks for permission, gets an FCM token for this browser, and registers it with
 `PUT devices/:installation_id` (`platform: "ios"`, `app_version` = the release version). The service worker shows incoming pushes and opens the
 screen from the payload's `screen` and `id` (unknown screens open the inbox). The device is registered

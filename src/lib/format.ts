@@ -14,7 +14,7 @@ export function firmStatusLabel(
 }
 
 /** Badge colour. */
-export type Tone = "gold" | "red" | "green" | "gray";
+export type Tone = "gold" | "brand" | "red" | "green" | "gray";
 
 /** yyyy/MM/dd with Latin digits, like formatDate() in the Android app's Common.kt. */
 export function formatDate(iso: string | null | undefined) {
@@ -91,7 +91,7 @@ export function egp(cents: number) {
 export const firmStatusTone = (s: string): Tone => (s === "pending" ? "gold" : s === "suspended" ? "red" : "green");
 export const subscriptionTone = (s: string): Tone =>
   (({ current: "green", scheduled: "gold", pending: "gold", rejected: "red" }) as Record<string, Tone>)[s] || "gray";
-export const kindTone = (k: string): Tone => (k === "announcement" ? "gold" : k === "article" ? "gray" : "green");
+export const kindTone = (k: string): Tone => (k === "announcement" ? "brand" : k === "article" ? "gray" : "green");
 
 /** Icon name for a notification row, from the server's kind (Common.kt notificationIcon). */
 export function notificationIcon(kind = "") {

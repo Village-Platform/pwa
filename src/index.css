@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* `dark:` follows the app's own theme (the .dark class lib/theme.ts sets from the light / dark / system
+   choice), not the phone's setting. Tailwind 4's default is the media query, which showed the cream
+   logo on a white page whenever the app and the phone disagreed. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-page: rgb(var(--page));
   --color-surface: rgb(var(--surface));
@@ -7,13 +12,17 @@
   --color-ink: rgb(var(--ink));
   --color-muted: rgb(var(--muted));
   --color-line: rgb(var(--line));
-  --color-gold: rgb(var(--gold));
-  --color-goldInk: rgb(var(--goldInk));
+  --color-primary: rgb(var(--primary));
+  --color-onPrimary: rgb(var(--onPrimary));
   --color-brand: rgb(var(--brand));
+  --color-gold: rgb(var(--gold));
+  --color-onGold: rgb(var(--onGold) / 0.85);
+  --color-goldInk: rgb(var(--goldInk));
+  --color-highlight: rgb(var(--highlight));
   --color-ok: rgb(var(--ok));
   --color-bad: rgb(var(--bad));
 
-  --font-sans: Cairo, system-ui, sans-serif;
+  --font-sans: "Noto Sans Arabic", system-ui, sans-serif;
 }
 
 /*
@@ -34,59 +43,83 @@
   }
 }
 
+/* Noto Sans Arabic (SIL OFL), the same static files as the Android app's res/font. It has no Latin
+   letters; those fall back to the system font. */
 @layer base {
   @font-face {
-    font-family: "Cairo";
+    font-family: "Noto Sans Arabic";
     font-weight: 400;
     font-display: swap;
-    src: url("/fonts/cairo_regular.ttf") format("truetype");
+    src: url("/fonts/noto_sans_arabic_regular.ttf") format("truetype");
   }
   @font-face {
-    font-family: "Cairo";
+    font-family: "Noto Sans Arabic";
     font-weight: 600;
     font-display: swap;
-    src: url("/fonts/cairo_semibold.ttf") format("truetype");
+    src: url("/fonts/noto_sans_arabic_semibold.ttf") format("truetype");
   }
   @font-face {
-    font-family: "Cairo";
+    font-family: "Noto Sans Arabic";
     font-weight: 700;
     font-display: swap;
-    src: url("/fonts/cairo_bold.ttf") format("truetype");
+    src: url("/fonts/noto_sans_arabic_bold.ttf") format("truetype");
   }
   @font-face {
-    font-family: "Cairo";
+    font-family: "Noto Sans Arabic";
     font-weight: 800;
     font-display: swap;
-    src: url("/fonts/cairo_extrabold.ttf") format("truetype");
+    src: url("/fonts/noto_sans_arabic_extrabold.ttf") format("truetype");
+  }
+  @font-face {
+    font-family: "Noto Sans Arabic";
+    font-weight: 900;
+    font-display: swap;
+    src: url("/fonts/noto_sans_arabic_black.ttf") format("truetype");
   }
 }
 
-/* Design tokens, copied from the Android app's ui/theme/Theme.kt (LightPalette / DarkPalette).
-   Stored as "r g b" so Tailwind can add opacity (bg-gold/10). */
+/* Design tokens from the shared Aghour colour spec, the same values and roles as the Android app;
+   the backend admin's app/assets/tailwind/application.css is the reference. Stored as "r g b" so
+   Tailwind can add opacity (bg-primary/10).
+   Roles: green is action and selection (fill `primary` with `onPrimary` on it; green text or icons on
+   a surface use `brand`). Gold means "waiting for you": unread, pending review, a scheduled or expiring
+   subscription (fill `gold` with `onGold`; `goldInk` as text; `highlight` as a soft wash). Red (`bad`)
+   is errors and destructive actions only. `ok` is success. Everything else is neutral.
+   The dark theme is GitHub Dark (Primer dark default).
+   Contrast-checked text pairs: ink/muted on page, surface, surface2; onPrimary on primary; onGold on
+   gold; goldInk on surface and highlight; brand on surface. Do not pair others for text. */
 :root {
-  --page: 255 255 255;
+  --page: 246 247 245;
   --surface: 255 255 255;
-  --surface2: 245 245 245;
-  --ink: 0 0 0;
-  --muted: 82 82 82;
-  --line: 226 226 226;
-  --gold: 16 185 129; /* MintGreen #10B981 */
-  --goldInk: 4 120 87; /* #047857 */
-  --brand: 11 55 39; /* Forest #0B3727 */
+  --surface2: 240 242 239;
+  --ink: 22 27 24;
+  --muted: 90 98 93;
+  --line: 224 228 224;
+  --primary: 14 102 72;
+  --onPrimary: 255 255 255;
+  --brand: 11 87 62;
+  --gold: 196 138 52;
+  --onGold: 0 0 0;
+  --goldInk: 133 88 20;
+  --highlight: 250 243 228;
   --ok: 31 122 77;
   --bad: 179 64 47;
   color-scheme: light;
 }
 .dark {
-  --page: 13 17 23; /* #0D1117 */
-  --surface: 22 27 34; /* #161B22 */
-  --surface2: 33 38 45; /* #21262D */
-  --ink: 230 237 243; /* #E6EDF3 */
-  --muted: 139 148 158; /* #8B949E */
-  --line: 48 54 61; /* #30363D */
-  --gold: 52 211 153; /* #34D399 */
-  --goldInk: 110 231 183; /* #6EE7B7 */
-  --brand: 11 55 39;
+  --page: 13 17 23;
+  --surface: 22 27 34;
+  --surface2: 33 38 45;
+  --ink: 230 237 243;
+  --muted: 145 152 161;
+  --line: 48 54 61;
+  --primary: 35 134 54;
+  --onPrimary: 255 255 255;
+  --brand: 63 185 80;
+  --gold: 210 153 34;
+  --onGold: 0 0 0;
+  --goldInk: 227 179 65;
+  --highlight: 46 42 30;
   --ok: 63 185 80;
   --bad: 248 81 73;
   color-scheme: dark;
@@ -98,7 +131,7 @@ body,
   min-height: 100%;
 }
 body {
-  font-family: "Cairo", system-ui, sans-serif;
+  font-family: "Noto Sans Arabic", system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior-y: none;

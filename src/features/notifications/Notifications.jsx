@@ -9,6 +9,7 @@ import { notificationAction, notificationIcon, relativeTime } from "../../lib/fo
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
+import PushOnThisDevice from "../../components/PushOnThisDevice.jsx";
 import PagedList from "../../components/PagedList.jsx";
 import { toast } from "../../components/Toast.jsx";
 import { FilterChipsRow, ScreenTitle } from "../../components/ui.jsx";
@@ -20,6 +21,7 @@ export default function Notifications() {
   return <Inbox key={user?.id ?? "guest"} />;
 }
 
+/** The inbox itself, keyed by user so signing in or out starts from a clean list. */
 function Inbox() {
   const nav = useNavigate();
   const plansOn = useFlag("plans");
@@ -64,7 +66,7 @@ function Inbox() {
         action={
           unreadCount > 0 && (
             <button
-              className="text-sm font-bold text-goldInk px-2"
+              className="text-sm font-bold text-brand px-2"
               onClick={() => {
                 setAllRead(true);
                 Api.readAllNotifications().catch(() => {
@@ -78,6 +80,8 @@ function Inbox() {
           )
         }
       />
+      {/* Turning push on needs a tap (the browser asks for permission), so the switch lives here. */}
+      <PushOnThisDevice />
       <PullToRefresh
         onRefresh={() => {
           setReadIds(new Set());
@@ -107,7 +111,7 @@ function Inbox() {
                 key={n.id}
                 onClick={() => open(n)}
                 className={`w-full text-start rounded-[14px] border p-3 flex gap-3 ${
-                  read ? "bg-surface border-line" : "bg-gold/10 border-gold/40"
+                  read ? "bg-surface border-line" : "bg-highlight border-gold/40"
                 }`}
               >
                 <span className="w-[38px] h-[38px] rounded-full bg-surface2 grid place-items-center shrink-0">
