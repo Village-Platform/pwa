@@ -1,5 +1,6 @@
 import { session } from "../lib/session";
 import { S } from "../lib/strings";
+import { APP_PLATFORM, APP_VERSION } from "../lib/version";
 
 // Must end with /api/v1/ (same contract as the Android app's API_BASE_URL).
 export const API_BASE = import.meta.env.VITE_API_URL || "https://aghour.dorfsys.com/api/v1/";
@@ -94,6 +95,9 @@ async function raw<T>(
     Accept: "application/json",
     "Accept-Language": "ar",
     "X-Installation-Id": installationId(),
+    // Counted by the server per platform and version (Observability::Requests).
+    "X-App-Platform": APP_PLATFORM,
+    "X-App-Version": APP_VERSION,
   };
   // FormData (file uploads) sets its own multipart Content-Type, with the boundary.
   const multipart = typeof FormData !== "undefined" && body instanceof FormData;

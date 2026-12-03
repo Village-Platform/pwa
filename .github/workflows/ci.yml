@@ -1,4 +1,4 @@
-# Checks every pull request (the deploy workflow only runs on main): lint, format, types, tests, build.
+# Checks every pull request: lint, format, types, tests, build. Deploys happen only from a published release (deploy.yml).
 name: CI
 
 on:

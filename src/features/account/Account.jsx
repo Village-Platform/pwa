@@ -6,6 +6,7 @@ import { useLoad } from "../../lib/hooks";
 import { detachPush } from "../../lib/push";
 import { session, useSession } from "../../lib/session";
 import { useFlag } from "../../lib/features";
+import { APP_VERSION } from "../../lib/version";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
@@ -24,7 +25,6 @@ import {
 } from "../../components/ui.jsx";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.aghourservices";
-const VERSION = import.meta.env.VITE_APP_VERSION || "web";
 
 export default function Account() {
   const { user } = useSession();
@@ -33,7 +33,7 @@ export default function Account() {
     <div className="pb-8 pt-safe">
       {user ? <Profile user={user} onAbout={() => setAbout(true)} /> : <GuestProfile onAbout={() => setAbout(true)} />}
       {about && (
-        <AlertBox body={`${S.aboutAppBody}\n${VERSION}`} onClose={() => setAbout(false)}>
+        <AlertBox body={`${S.aboutAppBody}\n${APP_VERSION}`} onClose={() => setAbout(false)}>
           <div className="flex justify-center mb-3">
             <BrandMark className="h-24" />
           </div>
