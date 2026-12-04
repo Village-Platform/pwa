@@ -68,7 +68,7 @@ export default function Pay() {
       ) : (
         <div className="p-4 space-y-3">
           <div className="flex items-center rounded-2xl bg-primary/15 border border-primary/40 p-4">
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <p className="text-xs text-brand">{S.planLabel}</p>
               <p className="font-bold">{`${plan.name} · ${plan.duration_days} ${S.daysUnit}`}</p>
             </div>
@@ -102,8 +102,11 @@ export default function Pay() {
                   {on && pm.account && (
                     <div className="mt-2 rounded-[10px] bg-surface2 p-2.5 text-sm">
                       <div className="flex items-center gap-2">
-                        <span className="flex-1 font-bold">
-                          {S.transferTo} <span dir="ltr">{pm.account}</span>
+                        <span className="flex-1 min-w-0 font-bold">
+                          {S.transferTo}{" "}
+                          <span dir="ltr" className="break-all">
+                            {pm.account}
+                          </span>
                         </span>
                         <button
                           type="button"
