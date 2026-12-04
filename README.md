@@ -1,7 +1,9 @@
 # Aghour Web (PWA) — أجهور الكبرى
 
 The iPhone (and any browser) version of the Aghour village app: a Progressive Web App on the same
-Rails API as the Android app (`/api/v1/`). iPhone users install it from Safari with
+Rails API as the [Android app](https://github.com/Village-Platform/aghour-android) (`/api/v1/`).
+The API lives in the [backend repo](https://github.com/m7madmagdy/village-platform) (cloned as
+`../backend` next to this one); its README has the endpoint table, roles and error codes. iPhone users install it from Safari with
 Share → "Add to Home Screen" (the app shows a guide).
 
 Stack: React 19, React Router 7, Vite 8, Tailwind 4, `vite-plugin-pwa` (Workbox). Needs Node 22.22+, 24.15+ or 26+
@@ -30,14 +32,17 @@ A real install (WebAPK) needs a public HTTPS deploy.
 ### Against a local API (signed-in flows)
 
 ```bash
-# backend repo: Postgres in Docker on 5434, Rails on 3000
-docker compose up -d db && bin/rails db:prepare && bin/rails s -p 3000
+# backend repo (../backend): Postgres in Docker on 5434, Rails on 3000
+cd ../backend && cp -n .env.example .env
+docker compose up -d db && bin/rails db:prepare db:seed && bin/rails s -p 3000
 # this repo: a build that talks to it
 VITE_API_URL=http://localhost:3000/api/v1/ npx vite build --outDir /tmp/aghour-local --emptyOutDir
 npx vite preview --outDir /tmp/aghour-local --port 4175
 ```
 
-Register a throwaway user in the app. To test plans locally, enable the flag in the dev database only:
+Register a throwaway user in the app, or sign in as the seeded super admin (`SUPER_ADMIN_PHONE` /
+`SUPER_ADMIN_PASSWORD` in the backend's `.env`) to try the review queue. Feature flags are switched at
+`http://localhost:3000/admin/feature_flags`, or for plans in the dev database:
 `bin/rails runner 'FeatureFlag.find_by!(key: "plans").update!(enabled: true)'`.
 
 ## Releases and versions
@@ -92,7 +97,7 @@ https://village-platform.github.io/pwa/
   reason on a firm or article page. The buttons show only when the server's `can.review` says so.
 
 Not yet: super-admin category and plan editors (use the server's `/admin` dashboard). Web push is
-built but waits for the backend (see Firebase below).
+built and the server supports it; it stays hidden until the `web_push` flag is on (see Firebase below).
 
 ## Development
 
@@ -188,7 +193,9 @@ screen from the payload's `screen` and `id` (unknown screens open the inbox). Th
 again after sign-in and sign-out, and detached from the user before logout, like the Android app.
 On iPhone, push works only once the app is added to the Home Screen (iOS 16.4+).
 
-**Server side:** the server accepts `"ios"` as an app platform (the server's `"web"` is its own admin
-dashboard browsers, refused on this endpoint) and sends web-push urgency high. The section stays hidden
-until the server sends the `web_push` feature flag as `true` in `app_config`. Topic subscription goes
+**Server side:** the server accepts `"ios"` as an app platform since backend PR #226 (the server's
+`"web"` is its own admin dashboard browsers, refused on this endpoint) and sends web-push urgency high.
+The section stays hidden until `app_config` sends `web_push: true`. The server has no such flag by
+default: a super admin creates it (key `web_push`) at `/admin/feature_flags` and switches it on. The
+server also needs `FCM_SERVICE_ACCOUNT_JSON` for the same Firebase project. Topic subscription goes
 through the legacy Instance ID API (removed 2027-09-29), which accepts web tokens until then.
