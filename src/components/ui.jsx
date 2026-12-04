@@ -172,13 +172,28 @@ export function FirmRow({ firm, onClick }) {
         <IconTile url={firm.category?.icon_url} />
         <div className="flex-1 min-w-0">
           <p className="font-bold truncate">{firm.name}</p>
-          <p className="text-sm text-muted truncate">
-            <span className="font-bold text-ink">{firm.category?.name}</span>
-            {firm.address ? ` · ${firm.address}` : ""}
-          </p>
+          <FirmSubtitle firm={firm} />
         </div>
       </SurfaceCard>
     </button>
+  );
+}
+
+/** "Category · address" on one line. The address keeps its own direction (most are English from the
+    map), so a long one is cut at its end, not its start ("843V+MH4, El-Hor…", not "…6433510, Egypt"). */
+export function FirmSubtitle({ firm }) {
+  return (
+    <p className="flex min-w-0 text-sm text-muted">
+      <span className="shrink-0 max-w-[60%] truncate font-bold text-ink">{firm.category?.name}</span>
+      {firm.address && (
+        <>
+          <span className="shrink-0 whitespace-pre"> · </span>
+          <span dir="auto" className="min-w-0 truncate">
+            {firm.address}
+          </span>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -238,7 +253,7 @@ export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, r
         autoFocus={autoFocus}
         readOnly={readOnly}
         enterKeyHint="search"
-        className="flex-1 bg-transparent outline-hidden text-ink placeholder:text-muted text-base"
+        className="flex-1 min-w-0 bg-transparent outline-hidden text-ink placeholder:text-muted text-base"
       />
     </label>
   );

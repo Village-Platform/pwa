@@ -14,6 +14,7 @@ import {
   DangerButton,
   Dialog,
   ErrorBanner,
+  FirmSubtitle,
   GhostButton,
   ScreenTitle,
   SkeletonRows,
@@ -87,10 +88,7 @@ export default function Firm() {
         )}
         <div className="space-y-0.5">
           <h1 className="text-2xl font-black">{firm.name}</h1>
-          <p className="text-sm text-muted truncate">
-            <span className="font-bold text-ink">{firm.category?.name}</span>
-            {firm.address ? ` · ${firm.address}` : ""}
-          </p>
+          <FirmSubtitle firm={firm} />
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
