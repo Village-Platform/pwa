@@ -6,7 +6,7 @@ import { formatDate, kindTone } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import ReviewControls from "../../components/ReviewControls.jsx";
-import { Badge, ErrorBanner, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
+import { Badge, ErrorBanner, ScreenTitle, SkeletonRows, VerifiedBadge } from "../../components/ui.jsx";
 
 export default function Article() {
   const { id } = useParams();
@@ -48,7 +48,10 @@ export default function Article() {
             <span className="text-sm text-muted">{formatDate(a.published_at)}</span>
           </div>
           <h2 className="text-2xl font-extrabold leading-snug mt-3">{a.title}</h2>
-          <p className="text-sm text-muted mt-1">{a.author?.name}</p>
+          <div className="flex items-center gap-1.5 mt-1">
+            <p className="text-sm text-muted">{a.author?.name}</p>
+            <VerifiedBadge verified={a.author?.verified} />
+          </div>
           {/* Plain text from the API, rendered as text (never as HTML). */}
           <p className="mt-5 leading-loose whitespace-pre-line text-[17px]">{a.body}</p>
           {a.rejection_reason && a.review_status === "rejected" && (

@@ -27,6 +27,17 @@ export interface User {
   email: string | null;
   role: Role;
   created_at?: string;
+  /** Granted by a super admin only (backend #236). Missing on older API versions: treat as false. */
+  verified?: boolean;
+}
+
+/** Someone else's public card (`PublicUserSerializer.summary`): a firm's owner or an article's author. */
+export interface PublicUser {
+  id: number;
+  name: string;
+  avatar_url?: string | null;
+  /** Granted by a super admin only (backend #236). Missing on older API versions: treat as false. */
+  verified?: boolean;
 }
 
 /** Fields of `PATCH /me`. */
@@ -73,6 +84,8 @@ export interface Firm {
   status: FirmStatus;
   rejection_reason: string | null;
   owner_id: number;
+  /** The owner's public card; null for staff-owned entries, missing on older API versions. */
+  owner?: PublicUser | null;
   category: Pick<Category, "id" | "name" | "icon" | "icon_url">;
   created_at: string;
   can?: Partial<FirmCan>;
@@ -105,7 +118,7 @@ export interface Article {
   review_status: ReviewStatus;
   rejection_reason: string | null;
   created_at?: string;
-  author: { id: number; name: string };
+  author: PublicUser;
   can?: { update?: boolean; destroy?: boolean; review?: boolean };
 }
 

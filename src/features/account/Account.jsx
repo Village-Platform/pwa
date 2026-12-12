@@ -14,6 +14,7 @@ import InstallBanner from "../../components/InstallBanner.jsx";
 import {
   AlertBox,
   Badge,
+  VerifiedBadge,
   BrandMark,
   CheckLine,
   DangerButton,
@@ -115,7 +116,11 @@ function Profile({ user, onAbout, onAppearance }) {
       <div className="flex items-center gap-3 px-5 pt-3 pb-3.5 border-b border-line">
         <LetterAvatar name={user.name} />
         <div className="min-w-0 space-y-0.5">
-          <p className="font-bold text-lg truncate">{user.name}</p>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <p className="font-bold text-lg truncate">{user.name}</p>
+            {/* From GET /me (refreshed above), never from the subscription. */}
+            <VerifiedBadge verified={user.verified} />
+          </div>
           <p className="text-sm text-muted" dir="ltr" style={{ textAlign: "right" }}>
             {user.email || user.phone}
           </p>
@@ -187,11 +192,7 @@ function SubscriptionCard({ data, onPlans }) {
     <SurfaceCard className="p-4">
       <div className="flex items-center gap-2">
         <p className="font-bold flex-1 truncate">{firstFirmName || S.subscriptionAndPlans}</p>
-        {current ? (
-          <Badge icon="verified">{S.verified}</Badge>
-        ) : pending ? (
-          <Badge tone="gold">{S.underReview}</Badge>
-        ) : null}
+        {current ? <Badge>{S.subscriptionActive}</Badge> : pending ? <Badge tone="gold">{S.underReview}</Badge> : null}
       </div>
       <div className="mt-2.5">
         {current ? (
