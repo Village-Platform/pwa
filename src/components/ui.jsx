@@ -105,6 +105,18 @@ export function Badge({ children, tone = "green", icon }) {
   );
 }
 
+/**
+ * "موثّق" beside a person's name. Pass the API's `verified` flag (a super admin's grant, backend
+ * #236); `undefined` from an older API renders nothing. A subscription never makes anyone verified.
+ */
+export function VerifiedBadge({ verified }) {
+  return verified === true ? (
+    <Badge tone="brand" icon="verified">
+      {S.verified}
+    </Badge>
+  ) : null;
+}
+
 export function ErrorBanner({ error, onRetry }) {
   const action = errorAction(error);
   // Hide an action whose screen is behind a flag that is known to be off.

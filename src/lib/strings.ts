@@ -120,7 +120,9 @@ export const S = {
   paymentsHistory: "سجل المدفوعات",
   changePassword: "تغيير كلمة السر",
   deleteAccount: "حذف الحساب",
+  /** A super admin's grant (`verified` from the API), never implied by a subscription. */
   verified: "موثّق",
+  subscriptionActive: "مشترك",
   underReview: "تحت المراجعة",
   noSubscription: "مفيش اشتراك شغّال",
   subscribeNow: "اشترك دلوقتي",
