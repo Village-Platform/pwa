@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import FirmForm from "@/features/firms/FirmForm.jsx";
-import { __setFeaturesForTest } from "@/lib/features";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 
@@ -25,7 +24,7 @@ const open = () =>
       <Routes>
         <Route path="/firms/new" element={<FirmForm />} />
         <Route path="/firms/:id" element={<p>firm page</p>} />
-        <Route path="/plans" element={<p>plans page</p>} />
+        <Route path="/my-firms" element={<p>my firms page</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -39,7 +38,6 @@ async function fillAndSave() {
 describe("FirmForm", () => {
   beforeEach(() => {
     session.signIn({ token: "t", user: { id: 1, role: "firm_admin" } });
-    __setFeaturesForTest({ plans: true });
     vi.restoreAllMocks();
   });
 
@@ -61,22 +59,13 @@ describe("FirmForm", () => {
     expect(JSON.parse(post[1].body).firm).toMatchObject({ name: "صيدلية النور", category_id: 7, phone: null });
   });
 
-  it("offers the plans screen when a subscription is required", async () => {
-    mockApi(json(403, { error: { code: "subscription_required", message: "اشترك للإضافة" } }));
+  it("offers my firms when too many firms are pending", async () => {
+    mockApi(json(422, { error: { code: "too_many_pending", message: "عندك أنشطة تحت المراجعة" } }));
     open();
     await fillAndSave();
-    expect(await screen.findByText("اشترك للإضافة")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: S.viewPlans }));
-    expect(await screen.findByText("plans page")).toBeInTheDocument();
-  });
-
-  it("hides that action while the plans feature is off", async () => {
-    __setFeaturesForTest({ plans: false });
-    mockApi(json(403, { error: { code: "subscription_required", message: "اشترك للإضافة" } }));
-    open();
-    await fillAndSave();
-    await screen.findByText("اشترك للإضافة");
-    expect(screen.queryByRole("link", { name: S.viewPlans })).not.toBeInTheDocument();
+    expect(await screen.findByText("عندك أنشطة تحت المراجعة")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: S.viewMyFirms }));
+    expect(await screen.findByText("my firms page")).toBeInTheDocument();
   });
 
   it("shows server validation errors next to the field", async () => {

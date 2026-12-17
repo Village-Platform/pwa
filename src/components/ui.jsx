@@ -107,7 +107,7 @@ export function Badge({ children, tone = "green", icon }) {
 
 /**
  * "موثّق" beside a person's name. Pass the API's `verified` flag (a super admin's grant, backend
- * #236); `undefined` from an older API renders nothing. A subscription never makes anyone verified.
+ * #236); `undefined` from an older API renders nothing.
  */
 export function VerifiedBadge({ verified }) {
   return verified === true ? (

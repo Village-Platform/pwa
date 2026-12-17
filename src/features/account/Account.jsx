@@ -6,7 +6,6 @@ import { isReviewer } from "../../components/RequireReviewer.jsx";
 import { useLoad } from "../../lib/hooks";
 import { detachPush } from "../../lib/push";
 import { session, useSession } from "../../lib/session";
-import { useFlag } from "../../lib/features";
 import { APP_VERSION } from "../../lib/version";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
@@ -84,31 +83,23 @@ function GuestProfile({ onAbout, onAppearance }) {
   );
 }
 
-/** Signed-in menu; reviewers and the plans flag add rows, so the list differs per user. */
+/** Signed-in menu; reviewers get an extra row, so the list differs per user. */
 function Profile({ user, onAbout, onAppearance }) {
   const nav = useNavigate();
-  const plansOn = useFlag("plans");
   const [confirmLogout, setConfirmLogout] = useState(false);
 
-  // Each time the profile is shown: role / subscription / firms may have changed on the server.
-  // A failure shows a retry instead of zeros: "0 firms" and "Subscribe now" would be wrong for an owner
-  // with an active plan.
+  // Each time the profile is shown: role / firms may have changed on the server.
+  // A failure shows a retry instead of a wrong "0 firms".
   const profile = useLoad(async () => {
     Api.me()
       .then((r) => session.setUser(r.data))
       .catch(() => {});
-    const [firms, subs] = await Promise.all([
-      Api.myFirms({ perPage: 1 }),
-      plansOn ? Api.subscriptions({ perPage: 50 }).then((r) => r.data) : [],
-    ]);
+    const firms = await Api.myFirms({ perPage: 1 });
     return {
       firmCount: firms.meta?.total ?? firms.data.length,
       firstFirmName: firms.data[0]?.name ?? null,
-      current: subs.find((s) => s.state === "current") || null,
-      // `status` is what is stored; `state` is derived from dates and may not say "pending".
-      pending: subs.find((s) => s.status === "pending" || s.state === "pending") || null,
     };
-  }, [user.id, plansOn]);
+  }, [user.id]);
   const data = profile.data;
 
   return (
@@ -118,7 +109,7 @@ function Profile({ user, onAbout, onAppearance }) {
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 min-w-0">
             <p className="font-bold text-lg truncate">{user.name}</p>
-            {/* From GET /me (refreshed above), never from the subscription. */}
+            {/* From GET /me (refreshed above). */}
             <VerifiedBadge verified={user.verified} />
           </div>
           <p className="text-sm text-muted" dir="ltr" style={{ textAlign: "right" }}>
@@ -129,13 +120,7 @@ function Profile({ user, onAbout, onAppearance }) {
       </div>
 
       <div className="p-4 space-y-3.5">
-        {!data && profile.error ? (
-          <ErrorBanner error={profile.error} onRetry={profile.reload} />
-        ) : plansOn && !data ? (
-          <div className="h-24 rounded-2xl bg-surface2 animate-pulse" aria-label={S.loading} />
-        ) : plansOn ? (
-          <SubscriptionCard data={data} onPlans={() => nav("/plans")} />
-        ) : null}
+        {!data && profile.error && <ErrorBanner error={profile.error} onRetry={profile.reload} />}
         <InstallBanner />
         <SurfaceCard className="overflow-hidden divide-y divide-line">
           <Row
@@ -148,8 +133,6 @@ function Profile({ user, onAbout, onAppearance }) {
           <Row icon="addBusiness" label={S.addFirm} onClick={() => nav("/firms/new")} />
           <Row icon="news" label={S.myArticles} onClick={() => nav("/my-articles")} />
           <Row icon="postAdd" label={S.addArticle} onClick={() => nav("/articles/new")} />
-          {plansOn && <Row icon="card" label={S.subscriptionAndPlans} onClick={() => nav("/plans")} />}
-          {plansOn && <Row icon="payments" label={S.paymentsHistory} onClick={() => nav("/payments")} />}
           <Row icon="bell" label={S.notifications} onClick={() => nav("/notifications")} />
           <Row icon="palette" label={S.appearanceMenu} onClick={onAppearance} />
           <Row icon="person" label={S.editProfile} onClick={() => nav("/edit-profile")} />
@@ -180,43 +163,6 @@ function Profile({ user, onAbout, onAppearance }) {
         />
       )}
     </>
-  );
-}
-
-/** Current plan with days left, a pending request, or a call to subscribe (Android SubscriptionCard). */
-function SubscriptionCard({ data, onPlans }) {
-  const { current, pending, firstFirmName } = data;
-  const total = Math.max(current?.plan.duration_days || 1, 1);
-  const left = Math.min(Math.max(current?.days_left ?? 0, 0), total);
-  return (
-    <SurfaceCard className="p-4">
-      <div className="flex items-center gap-2">
-        <p className="font-bold flex-1 truncate">{firstFirmName || S.subscriptionAndPlans}</p>
-        {current ? <Badge>{S.subscriptionActive}</Badge> : pending ? <Badge tone="gold">{S.underReview}</Badge> : null}
-      </div>
-      <div className="mt-2.5">
-        {current ? (
-          <div className="rounded-[10px] bg-primary/10 p-3">
-            <div className="flex text-sm font-bold">
-              <span className="flex-1">{S.planNamed(current.plan.name)}</span>
-              <span className="font-normal">{S.daysLeft(left)}</span>
-            </div>
-            <div className="mt-2 h-2 rounded-full bg-line overflow-hidden">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${(left / total) * 100}%` }} />
-            </div>
-          </div>
-        ) : pending ? (
-          <p className="text-muted text-sm">{S.paymentSentBody}</p>
-        ) : (
-          <>
-            <p className="text-muted text-sm">{S.noSubscription}</p>
-            <GoldButton className="w-full mt-2.5" onClick={onPlans}>
-              {S.subscribeNow}
-            </GoldButton>
-          </>
-        )}
-      </div>
-    </SurfaceCard>
   );
 }
 

@@ -116,18 +116,11 @@ export const S = {
   myFirms: "نشاطي",
   addFirm: "إضافة نشاط",
   addArticle: "إضافة خبر",
-  subscriptionAndPlans: "الاشتراك والباقات",
-  paymentsHistory: "سجل المدفوعات",
   changePassword: "تغيير كلمة السر",
   deleteAccount: "حذف الحساب",
-  /** A super admin's grant (`verified` from the API), never implied by a subscription. */
+  /** A super admin's grant (`verified` from the API). */
   verified: "موثّق",
-  subscriptionActive: "مشترك",
   underReview: "تحت المراجعة",
-  noSubscription: "مفيش اشتراك شغّال",
-  subscribeNow: "اشترك دلوقتي",
-  planNamed: (n: number) => `باقة ${n}`,
-  daysLeft: (n: number) => `فاضل ${n} يوم`,
 
   // Firms (owner)
   editFirm: "تعديل النشاط",
@@ -186,44 +179,10 @@ export const S = {
   articleReviewNote: "الخبر هيظهر للكل بعد ما الإدارة تراجعه وتوافق عليه.",
   articleSentForReview: "الخبر وصل، وهو دلوقتي تحت مراجعة الإدارة وهيظهر للكل أول ما توافق عليه.",
 
-  // Plans / payments
-  plansTitle: "اختار باقتك",
-  plansSubtitle: "فعّل نشاطك وضيف بياناتك",
-  mostPopular: "الأكتر طلب",
-  subscribe: "اشترك",
-  planDuration: (n: number) => `مدة ${n} يوم`,
-  planMaxFirms: (n: number) => `لحد ${n} نشاط`,
-  planVisibility: "نشاطك يظهر لكل أهل البلد",
-  payTitle: "كمّل الدفع",
-  planLabel: "الباقة",
-  transferTo: "حوّل إلى:",
-  amount: (a: string) => `المبلغ: ${a}`,
+  // Copy to clipboard, and the action on a "too many pending firms" error
   copy: "نسخ",
   copied: "اتنسخ",
-  viewPlans: "عرض الباقات",
   viewMyFirms: "عرض أنشطتي",
-  daysUnit: "يوم",
-  paymentMethodLabel: "طريقة الدفع",
-  phonePlaceholder: "01X XXXX XXXX",
-  transferReference: "رقم العملية بعد التحويل",
-  transferReferenceHint: "الزق رقم العملية هنا",
-  payerPhone: "الرقم اللي حوّلت منه (اختياري)",
-  errorReferenceRequired: "اكتب رقم العملية.",
-  sendForReview: "ابعت للمراجعة",
-  payActivationNote: "هيتفعّل بعد ما الإدارة تتأكد إن المبلغ وصل",
-  paymentSentTitle: "طلبك اتبعت",
-  paymentSentBody: "هنراجع التحويل ونفعّل اشتراكك، وهيوصلك إشعار لما نوافق.",
-  noPayments: "مفيش مدفوعات لسه.",
-  reference: "المرجع:",
-  until: (d: string) => `لحد ${d}`,
-  subscriptionState: {
-    current: "ساري",
-    scheduled: "مجدول",
-    pending: "تحت المراجعة",
-    rejected: "مرفوض",
-    expired: "منتهي",
-  },
-  paymentMethod: { instapay: "إنستاباي", vodafone_cash: "فودافون كاش" },
 
   // Password / delete account
   newPassword: "كلمة السر الجديدة",
@@ -249,7 +208,6 @@ export const S = {
     week: "من أسبوع",
     weeks: (n: number) => `من ${n} أسابيع`,
   },
-  currency: "ج.م",
 
   notAllowed: "معندكش صلاحية تفتح الصفحة دي.",
   // Profile
