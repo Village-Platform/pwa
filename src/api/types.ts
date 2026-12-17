@@ -185,3 +185,33 @@ export interface AuthResult {
 export interface AppConfig {
   features: Record<string, boolean>;
 }
+
+// Emergency directory (GET emergency_numbers). Same shape as the backend's EmergencyNumberSerializer.
+export interface EmergencyNumberDto {
+  id: number;
+  name: string;
+  number: string;
+  alternative_number: string | null;
+  /** A key of the backend's EmergencyNumber::ICONS; anything unknown is shown as a phone. */
+  icon: string | null;
+  /** Keys of the backend's EmergencyNumber::TAGS (the filters). */
+  tags: string[];
+  show_on_home: boolean;
+  home_label: string | null;
+}
+
+export interface EmergencyCategoryDto {
+  key: string;
+  name: string;
+  numbers: EmergencyNumberDto[];
+}
+
+export interface EmergencyFilterDto {
+  key: string;
+  name: string;
+}
+
+export interface EmergencyDirectoryDto {
+  categories: EmergencyCategoryDto[];
+  filters: EmergencyFilterDto[];
+}

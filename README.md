@@ -79,8 +79,9 @@ https://village-platform.github.io/pwa/
 ## v1 scope (same behaviour as the Android app for guests and normal users)
 
 - **Everyone:** Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
-  latest news, pull to refresh), Explore, Firm, News, Article, Notifications, appearance dialog (حسابي), install guide,
-  offline reading.
+  latest news, emergency numbers card, pull to refresh), Explore, Firm, News, Article, Notifications, appearance
+  dialog (حسابي), install guide, offline reading, emergency directory (`/emergency`: works offline from a bundled
+  list and the last saved copy, search that ignores Arabic spelling differences, filters, one-tap `tel:` calls).
 - **Guests:** Login / Register (return to the screen that asked), guest inbox via `X-Installation-Id`
   (empty until web push registers the device), Plans when the `plans` flag is on.
 - **Signed in:** profile with subscription card, My firms, add / edit / delete a firm (location by GPS,

@@ -112,6 +112,19 @@ export const S = {
   featureUnavailable: "الخدمة دي مش متاحة دلوقتي.",
   unreadCount: (n: number) => `غير مقروء ${n}`,
 
+  // Emergency directory
+  emergencyNumbers: "أرقام الطوارئ",
+  emergencyAll: "كل أرقام الطوارئ",
+  emergencyTitle: "دليل الطوارئ والخدمات",
+  emergencySubtitle: "اضغط على أي رقم وهيتصل على طول",
+  emergencySearchHint: "دوّر على رقم أو جهة",
+  emergencySearchLabel: "البحث في أرقام الطوارئ",
+  emergencyNoResults: "مفيش نتايج. جرّب اسم تاني أو جزء من الرقم.",
+  emergencyCopyHint: "اضغط مطوّلًا لنسخ الرقم",
+  emergencyAlternative: "رقم بديل:",
+  emergencyCallAction: "اتصال",
+  emergencyCallLabel: (name: string, number: string) => `اتصل بـ${name}، ${number}`,
+
   // Account menu
   myFirms: "نشاطي",
   addFirm: "إضافة نشاط",

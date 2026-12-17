@@ -69,3 +69,15 @@ describe("devices", () => {
     expect(lastCall(spy).url.pathname).toMatch(/\/detach$/);
   });
 });
+
+describe("emergency directory", () => {
+  it("reads GET emergency_numbers", async () => {
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => json(200, { data: { categories: [], filters: [] } }));
+    const res = await Api.emergencyNumbers();
+    expect(lastCall(spy).url.pathname).toMatch(/\/emergency_numbers$/);
+    expect(lastCall(spy).init.method ?? "GET").toBe("GET");
+    expect(res.data.categories).toEqual([]);
+  });
+});

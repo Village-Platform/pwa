@@ -45,6 +45,13 @@ describe("route registry", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/explore?category=12");
   });
 
+  it("routes the emergency directory, public and without the tab bar", () => {
+    const r = routes.find((x) => x.path === "/emergency");
+    expect(r).toBeDefined();
+    expect(r.guards).toBeUndefined();
+    expect(TAB_PATHS).not.toContain("/emergency");
+  });
+
   it("keeps reviewer screens behind the reviewer guard", () => {
     expect(routes.find((r) => r.path === "/review").guards).toEqual(["reviewer"]);
   });
