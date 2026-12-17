@@ -2,7 +2,6 @@ import { useNavigate } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { useLoad } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
-import { useFlag } from "../../lib/features";
 import { greeting, relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
@@ -23,7 +22,6 @@ import { asset } from "../../lib/asset";
 export default function Home() {
   const nav = useNavigate();
   const { user } = useSession();
-  const plansOn = useFlag("plans");
 
   const cats = useLoad(() => Api.categories().then((r) => r.data));
   // Featured firms and news are bonus sections: the page still works if they fail.
@@ -34,9 +32,8 @@ export default function Home() {
 
   const refreshAll = () => Promise.all([cats.reload(), firms.reload(), news.reload(), unread.reload()]);
 
-  // Signed in → add a firm directly (the server answers if the plan does not allow it);
-  // guests → the plans when they are on; otherwise the banner is only artwork.
-  const onAddFirm = user ? () => nav("/firms/new") : plansOn ? () => nav("/plans") : null;
+  // Everyone goes to the new-firm form; RequireUser sends a guest to login first, then back here.
+  const onAddFirm = () => nav("/firms/new");
 
   return (
     <PullToRefresh onRefresh={refreshAll}>
@@ -93,17 +90,9 @@ export default function Home() {
         </div>
 
         <div className="px-4 mt-4">
-          {onAddFirm ? (
-            <button onClick={onAddFirm} className="block w-full" aria-label={S.addYourFirm}>
-              <img
-                src={asset("brand/cover_banner.jpg")}
-                alt=""
-                className="w-full aspect-2/1 object-cover rounded-2xl"
-              />
-            </button>
-          ) : (
+          <button onClick={onAddFirm} className="block w-full" aria-label={S.addYourFirm}>
             <img src={asset("brand/cover_banner.jpg")} alt="" className="w-full aspect-2/1 object-cover rounded-2xl" />
-          )}
+          </button>
         </div>
 
         {firms.data?.length > 0 && (

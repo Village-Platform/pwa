@@ -19,7 +19,6 @@ export type AnalyticsEvent =
   | "notification_open"
   | "firm_submit"
   | "article_submit"
-  | "subscription_request"
   | "push_enable"
   | "exception";
 

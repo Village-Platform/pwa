@@ -45,6 +45,11 @@ describe("route registry", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/explore?category=12");
   });
 
+  it("no longer ships plans or payments screens", () => {
+    const paths = routes.map((r) => r.path);
+    expect(paths.filter((p) => /plans|pay/.test(p))).toEqual([]);
+  });
+
   it("keeps reviewer screens behind the reviewer guard", () => {
     expect(routes.find((r) => r.path === "/review").guards).toEqual(["reviewer"]);
   });

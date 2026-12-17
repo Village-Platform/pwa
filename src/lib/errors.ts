@@ -21,8 +21,6 @@ export interface ErrorAction {
  */
 export function errorAction(error: unknown): ErrorAction | null {
   switch (asApiError(error)?.code) {
-    case "subscription_required":
-      return { label: S.viewPlans, to: "/plans", needs: "plans" };
     case "too_many_pending":
       return { label: S.viewMyFirms, to: "/my-firms" };
     default:

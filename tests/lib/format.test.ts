@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  egp,
   formatDate,
   notificationAction,
   normalizeDigits,
@@ -48,10 +47,6 @@ describe("relativeTime", () => {
 
 describe("format helpers", () => {
   it("formats dates with Latin digits", () => expect(formatDate("2026-03-05T10:00:00")).toBe("2026/03/05"));
-  it("formats piasters as pounds", () => {
-    expect(egp(24900)).toBe("249 ج.م");
-    expect(egp(24950)).toBe("249.50 ج.م");
-  });
   it("makes wa.me links from local numbers", () =>
     expect(whatsappUrl("01012345678")).toBe("https://wa.me/201012345678"));
   it("validates Egyptian mobile numbers", () => {
@@ -103,17 +98,26 @@ describe("notificationAction", () => {
   });
 
   it("routes known screens", () => {
-    expect(notificationAction(n({ screen: "firm", id: "12" }), { plansOn: true })).toBe("/firms/12");
-    expect(notificationAction(n({ screen: "article", id: "5" }), { plansOn: true })).toBe("/news/5");
-    expect(notificationAction(n({ screen: "category", id: "3" }), { plansOn: true })).toBe("/explore?category=3");
+    expect(notificationAction(n({ screen: "firm", id: "12" }))).toBe("/firms/12");
+    expect(notificationAction(n({ screen: "article", id: "5" }))).toBe("/news/5");
+    expect(notificationAction(n({ screen: "category", id: "3" }))).toBe("/explore?category=3");
   });
 
   it("opens the inbox for a screen it does not know", () => {
-    expect(notificationAction(n({ screen: "something_new", id: "1" }), { plansOn: true })).toBe("/notifications");
-    expect(notificationAction(n({ screen: "toString" }), { plansOn: true })).toBe("/notifications");
+    expect(notificationAction(n({ screen: "something_new", id: "1" }))).toBe("/notifications");
+    expect(notificationAction(n({ screen: "toString" }))).toBe("/notifications");
   });
 
-  it("drops plan targets while the plans feature is off", () => {
-    expect(notificationAction(n({ screen: "subscription" }), { plansOn: false })).toBeNull();
+  it("opens the inbox for the removed subscription screen and payment kinds", () => {
+    expect(notificationAction(n({ screen: "subscription" }))).toBe("/notifications");
+    expect(notificationAction(n(undefined, "subscription_expiring"))).toBe("/notifications");
+    expect(notificationAction(n(undefined, "renewal_reminder"))).toBe("/notifications");
+    expect(notificationAction(n(undefined, "payment_approved"))).toBe("/notifications");
+  });
+
+  it("guesses from the kind when there is no screen", () => {
+    expect(notificationAction(n(undefined, "firm_approved"))).toBe("/my-firms");
+    expect(notificationAction(n({ screen: "none" }, "new_article"))).toBe("/news");
+    expect(notificationAction(n(undefined, "announcement"))).toBe("/notifications");
   });
 });

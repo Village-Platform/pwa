@@ -140,43 +140,6 @@ export interface AppNotification {
   created_at: string;
 }
 
-export interface SubscriptionPlan {
-  id: number;
-  name: string;
-  description?: string | null;
-  price_cents: number;
-  duration_days: number;
-  max_firms: number;
-}
-
-export interface PaymentMethod {
-  key: string;
-  name: string;
-  account: string | null;
-}
-
-/** `status` is what is stored; `state` is derived from the dates. */
-export type SubscriptionState = "pending" | "rejected" | "scheduled" | "current" | "expired";
-
-export interface Subscription {
-  id: number;
-  status: "pending" | "active" | "rejected";
-  state: SubscriptionState;
-  plan: Pick<SubscriptionPlan, "id" | "name" | "duration_days" | "max_firms">;
-  payment_method: string;
-  amount_cents: number;
-  currency?: string;
-  transaction_reference: string;
-  payer_phone: string | null;
-  notes: string | null;
-  has_payment_screenshot: boolean;
-  days_left: number | null;
-  starts_at: string | null;
-  ends_at: string | null;
-  rejection_reason: string | null;
-  created_at: string;
-}
-
 export interface AuthResult {
   token: string;
   user: User;

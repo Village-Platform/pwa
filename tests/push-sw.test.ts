@@ -47,7 +47,7 @@ describe("push service worker", () => {
     [{ screen: "article", id: "5" }, "https://example.test/pwa/news/5"],
     [{ screen: "firm", id: "12" }, "https://example.test/pwa/firms/12"],
     [{ screen: "category", id: "3" }, "https://example.test/pwa/explore?category=3"],
-    [{ screen: "subscription" }, "https://example.test/pwa/payments"],
+    [{ screen: "subscription" }, "https://example.test/pwa/notifications"],
     [{ screen: "none" }, "https://example.test/pwa/notifications"],
     [{ screen: "something_new", id: "1" }, "https://example.test/pwa/notifications"],
   ])("a tap on %o opens %s", async (data, url) => {

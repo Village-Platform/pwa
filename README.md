@@ -37,8 +37,7 @@ VITE_API_URL=http://localhost:3000/api/v1/ npx vite build --outDir /tmp/aghour-l
 npx vite preview --outDir /tmp/aghour-local --port 4175
 ```
 
-Register a throwaway user in the app. To test plans locally, enable the flag in the dev database only:
-`bin/rails runner 'FeatureFlag.find_by!(key: "plans").update!(enabled: true)'`.
+Register a throwaway user in the app.
 
 ## Releases and versions
 
@@ -82,10 +81,10 @@ https://village-platform.github.io/pwa/
   latest news, pull to refresh), Explore, Firm, News, Article, Notifications, appearance dialog (حسابي), install guide,
   offline reading.
 - **Guests:** Login / Register (return to the screen that asked), guest inbox via `X-Installation-Id`
-  (empty until web push registers the device), Plans when the `plans` flag is on.
-- **Signed in:** profile with subscription card, My firms, add / edit / delete a firm (location by GPS,
+  (empty until web push registers the device).
+- **Signed in:** profile, My firms, add / edit / delete a firm (location by GPS,
   Google Maps link or numbers), owner controls on the firm page, add / edit / delete an article,
-  Plans → Pay → Payments (behind the `plans` flag), edit profile, change password, delete account,
+  edit profile, change password, delete account,
   logout.
 - **Also signed in:** My articles with review status, unread filter.
 - **Reviewers (`admin`, `super_admin`):** the review queue (`/review`), and approve / reject with a
@@ -134,7 +133,7 @@ reports, and import converted modules without an extension.
 ### Adding a feature
 
 1. Create `src/features/<name>/` with the screens, and a `routes.tsx` (or `.jsx`) exporting
-   `routes = [{ path, element, guards?, tab? }]`. Guards: `"user"`, `"reviewer"`, `"plans"`.
+   `routes = [{ path, element, guards?, tab? }]`. Guards: `"user"`, `"reviewer"`.
 2. Add one import and one spread in `src/routes.jsx`.
 3. New endpoints go in `src/api/<domain>.ts` (add the response types to `src/api/types.ts`) and are
    spread into `Api` in `src/api/endpoints.ts`.
@@ -176,7 +175,7 @@ own chunks.
 create a key pair under Cloud Messaging → Web Push certificates for `VITE_FIREBASE_VAPID_KEY`.
 
 **Analytics** (`src/lib/analytics.ts`): screen views, login, sign-up, search, share, contacting a firm
-(call, WhatsApp, map), opening a notification, submitting a firm or article, a subscription request and
+(call, WhatsApp, map), opening a notification, submitting a firm or article and
 turning push on. Users are tagged by numeric id and role only. Errors (uncaught errors, unhandled promise
 rejections and crashes caught by the error boundary) go to Analytics as `exception` events, because
 Crashlytics has no web SDK.

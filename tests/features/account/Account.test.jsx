@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Account from "@/features/account/Account.jsx";
-import { __setFeaturesForTest } from "@/lib/features";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
@@ -18,11 +17,6 @@ function mockServer({ firmsFail = false } = {}) {
         ? json(500, { error: { code: "server_error", message: "تعذّر التحميل" } })
         : json(200, { data: [{ id: 1, name: "صيدلية النور" }], meta: { total: 7 } });
     }
-    if (u.pathname.endsWith("/subscriptions")) {
-      return json(200, {
-        data: [{ id: 3, status: "active", state: "current", days_left: 10, plan: { name: "شهري", duration_days: 30 } }],
-      });
-    }
     throw new Error(`unexpected ${u.pathname}`);
   });
 }
@@ -37,23 +31,21 @@ const open = () =>
 describe("Account profile", () => {
   beforeEach(() => {
     session.signIn({ token: "t", user: USER });
-    __setFeaturesForTest({ plans: true });
     vi.restoreAllMocks();
   });
 
-  it("counts firms with the server's total and shows the current plan", async () => {
-    mockServer();
+  it("counts firms with the server's total and asks nothing about subscriptions", async () => {
+    const spy = mockServer();
     open();
     expect(await screen.findByText("7")).toBeInTheDocument();
-    expect(screen.getByText("صيدلية النور")).toBeInTheDocument();
-    expect(screen.queryByText(S.subscribeNow)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: new RegExp(S.myFirms) })).toBeInTheDocument();
+    expect(spy.mock.calls.some(([url]) => String(url).includes("subscription"))).toBe(false);
   });
 
-  it("shows a retry, not zero firms and a subscribe prompt, when loading fails", async () => {
+  it("shows a retry, not zero firms, when loading fails", async () => {
     const spy = mockServer({ firmsFail: true });
     open();
     expect(await screen.findByText("تعذّر التحميل")).toBeInTheDocument();
-    expect(screen.queryByText(S.subscribeNow)).not.toBeInTheDocument();
     expect(screen.queryByText("0")).not.toBeInTheDocument();
     spy.mockRestore();
     mockServer();
