@@ -167,21 +167,35 @@ export function useOnline() {
   return online;
 }
 
+export interface ShareOptions {
+  title?: string;
+  /** The text to share. A signed text (lib/shareTexts) already ends with the item's link. */
+  text?: string;
+  /** A link to share beside the text. Left out when `text` is given, since the text carries the link. */
+  url?: string;
+  /** For analytics: what is shared. */
+  contentType?: "article" | "firm";
+  id?: number | string;
+}
+
 /**
- * Shares the current page: the system share sheet when there is one, else copies text and the link.
- * `text` is optional extra lines (a firm's name, address, phone). Pass the title and text at call time.
+ * Shares through the system share sheet when there is one, else copies the text (and link) and says so.
+ * With neither `text` nor `url`, the current page's address is shared.
  */
 export function useShare() {
-  return useCallback(({ title, text }: { title?: string; text?: string } = {}) => {
-    const url = location.href;
+  return useCallback(({ title, text, url, contentType, id }: ShareOptions = {}) => {
+    // Passing the link separately as well would make apps like WhatsApp show it twice.
+    const link = url ?? (text ? undefined : location.href);
     track("share", {
       method: typeof navigator.share === "function" ? "share_sheet" : "clipboard",
       path: location.pathname,
+      content_type: contentType,
+      item_id: id,
     });
     if (navigator.share) {
-      navigator.share({ title, text, url }).catch(() => {});
+      navigator.share({ title, text, url: link }).catch(() => {});
     } else {
-      navigator.clipboard?.writeText([text, url].filter(Boolean).join("\n")).then(() => toast(S.copied));
+      navigator.clipboard?.writeText([text, link].filter(Boolean).join("\n")).then(() => toast(S.copied));
     }
   }, []);
 }

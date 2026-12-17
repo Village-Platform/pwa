@@ -27,6 +27,8 @@ export const S = {
   whatsapp: "واتساب",
   location: "الموقع",
   share: "مشاركة",
+  // share texts
+  shareSignature: "من تطبيق أجهور الكبرى", // the item's link goes on the next line (lib/shareTexts)
   address: "العنوان",
   workingHours: "مواعيد العمل",
   phone: "التليفون",
