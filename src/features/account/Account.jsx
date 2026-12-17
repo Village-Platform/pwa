@@ -11,6 +11,7 @@ import { APP_VERSION } from "../../lib/version";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
+import UserAvatar from "../../components/UserAvatar.jsx";
 import {
   AlertBox,
   Badge,
@@ -22,7 +23,6 @@ import {
   ErrorBanner,
   GhostButton,
   GoldButton,
-  LetterAvatar,
   SurfaceCard,
 } from "../../components/ui.jsx";
 
@@ -114,7 +114,7 @@ function Profile({ user, onAbout, onAppearance }) {
   return (
     <>
       <div className="flex items-center gap-3 px-5 pt-3 pb-3.5 border-b border-line">
-        <LetterAvatar name={user.name} />
+        <UserAvatar user={user} />
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 min-w-0">
             <p className="font-bold text-lg truncate">{user.name}</p>

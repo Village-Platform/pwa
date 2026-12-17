@@ -29,6 +29,8 @@ export interface User {
   created_at?: string;
   /** Granted by a super admin only (backend #236). Missing on older API versions: treat as false. */
   verified?: boolean;
+  /** The profile picture, relative to the API host (`assetUrl`). Null without one. */
+  avatar_url?: string | null;
 }
 
 /** Someone else's public card (`PublicUserSerializer.summary`): a firm's owner or an article's author. */
