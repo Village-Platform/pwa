@@ -31,7 +31,9 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      // "prompt": a new build installs and waits (no skipWaiting) until the user taps the update
+      // bar (src/lib/swUpdate.ts). "autoUpdate" reloaded the page by itself, even mid-form.
+      registerType: "prompt",
       includeAssets: ["fonts/*.ttf", "brand/*", "icons/apple-touch-icon.png", "icons/favicon-32.png"],
       manifest: {
         id: base,
@@ -53,6 +55,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // A first install takes over the open page at once, so its API reads are cached and it works offline
+        // without a reload. An update still waits: clientsClaim only runs when a worker activates, and a new
+        // build activates only after the user's tap (no skipWaiting here; never add it, nor in push-sw.js).
+        clientsClaim: true,
         // Shows Firebase Cloud Messaging pushes and routes their taps (src/lib/push.ts).
         importScripts: ["push-sw.js"],
         // App shell: every navigation gets index.html from the cache, so the app opens offline.

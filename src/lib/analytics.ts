@@ -21,6 +21,7 @@ export type AnalyticsEvent =
   | "article_submit"
   | "subscription_request"
   | "push_enable"
+  | "update_offered"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;

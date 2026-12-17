@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigate, useNavigationTy
 import { useEffect, useState } from "react";
 import TabBar from "./components/TabBar.jsx";
 import ToastHost from "./components/Toast.jsx";
+import UpdateReadyBar from "./components/UpdateReadyBar.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { useOnline } from "./lib/hooks";
 import { trackScreen } from "./lib/analytics";
@@ -59,6 +60,7 @@ function Shell() {
         </Routes>
       </ErrorBoundary>
       {showTabs && <TabBar />}
+      <UpdateReadyBar aboveTabs={showTabs} />
       <ToastHost />
     </div>
   );
