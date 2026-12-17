@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { useLoad } from "../../lib/hooks";
 import { track } from "../../lib/analytics";
@@ -18,13 +18,16 @@ import {
   TextArea,
 } from "../../components/ui.jsx";
 
-const KINDS = ["news", "announcement", "article"];
+const KINDS = ["news", "deaths"];
+/** A kind the form offers; older `article` / `announcement` posts (and anything unknown) become news. */
+const formKind = (k) => (KINDS.includes(k) ? k : "news");
 
-/** Create (/articles/new) or edit (/articles/:id/edit) a news item / announcement / article. */
+/** Create (/articles/new, optionally ?kind=deaths) or edit (/articles/:id/edit) a news or deaths post. */
 export default function ArticleForm() {
   const { id } = useParams();
   const articleId = id ? Number(id) : null;
   const nav = useNavigate();
+  const [params] = useSearchParams();
   const [reviewDialog, setReviewDialog] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState({ busy: false, error: null });
@@ -37,7 +40,7 @@ export default function ArticleForm() {
   const done = (savedId) => (articleId ? nav(-1) : nav(`/news/${savedId}`, { replace: true }));
 
   const form = useForm({
-    initial: { title: "", body: "", kind: "news", published: true, publishedAt: null },
+    initial: { title: "", body: "", kind: formKind(params.get("kind")), published: true, publishedAt: null },
     validate: (f) => {
       const errs = {};
       if (!f.title.trim()) errs.title = S.errorRequired;
@@ -68,7 +71,7 @@ export default function ArticleForm() {
     reset({
       title: loaded.title,
       body: loaded.body,
-      kind: loaded.kind,
+      kind: formKind(loaded.kind),
       published: !!loaded.published_at,
       publishedAt: loaded.published_at,
     });

@@ -106,7 +106,8 @@ export interface FirmInput {
   status?: FirmStatus;
 }
 
-export type ArticleKind = "news" | "article" | "announcement";
+/** The app writes `news` or `deaths`; older posts can still be `article` / `announcement`. */
+export type ArticleKind = "news" | "deaths" | "article" | "announcement";
 export type ReviewStatus = "pending" | "approved" | "rejected";
 
 export interface Article {

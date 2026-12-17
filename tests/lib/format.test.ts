@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   egp,
   formatDate,
+  kindLabel,
+  kindTone,
   notificationAction,
   normalizeDigits,
   parseCoordinates,
@@ -11,6 +13,7 @@ import {
   whatsappUrl,
 } from "@/lib/format";
 import type { AppNotification } from "@/api/types";
+import { S } from "@/lib/strings";
 
 describe("relativeTime", () => {
   const NOW = new Date("2026-11-27T12:00:00Z");
@@ -57,6 +60,17 @@ describe("format helpers", () => {
   it("validates Egyptian mobile numbers", () => {
     expect(validPhone("01012345678")).toBe(true);
     expect(validPhone("1012345678")).toBe(false);
+  });
+});
+
+describe("post kinds", () => {
+  it("labels deaths as وفاة and everything else as news", () => {
+    expect(kindLabel("deaths")).toBe(S.kind.deaths);
+    for (const k of ["news", "article", "announcement", ""]) expect(kindLabel(k)).toBe(S.kind.news);
+  });
+  it("tones deaths gray and everything else green", () => {
+    expect(kindTone("deaths")).toBe("gray");
+    for (const k of ["news", "article", "announcement"]) expect(kindTone(k)).toBe("green");
   });
 });
 

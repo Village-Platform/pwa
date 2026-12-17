@@ -97,8 +97,8 @@ export default function Firm() {
             label={S.call}
             href={phone && `tel:${phone}`}
             onClick={() => track("contact_firm", { method: "call", firm_id: firm.id })}
-            color="#1A7F37"
-            dark="#3FB950"
+            color="rgb(var(--brand))"
+            dark="rgb(var(--brand))"
           />
           <Tile
             icon="chat"
