@@ -119,7 +119,7 @@ function Profile({ user, onAbout, onAppearance }) {
           <div className="flex items-center gap-1.5 min-w-0">
             <p className="font-bold text-lg truncate">{user.name}</p>
             {/* From GET /me (refreshed above), never from the subscription. */}
-            <VerifiedBadge verified={user.verified} />
+            <VerifiedBadge verified={user.verified} size={22} />
           </div>
           <p className="text-sm text-muted" dir="ltr" style={{ textAlign: "right" }}>
             {user.email || user.phone}

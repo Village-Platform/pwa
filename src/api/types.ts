@@ -88,6 +88,10 @@ export interface Firm {
   owner?: PublicUser | null;
   category: Pick<Category, "id" | "name" | "icon" | "icon_url">;
   created_at: string;
+  /** Green check granted by super admins; missing on an older API = not verified. */
+  verified?: boolean;
+  /** First in its category as an ad; only on category-filtered lists. */
+  advertised?: boolean;
   can?: Partial<FirmCan>;
 }
 

@@ -6,7 +6,7 @@ import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import PagedList from "../../components/PagedList.jsx";
-import { Badge, IconTile, ScreenTitle, SurfaceCard } from "../../components/ui.jsx";
+import { Badge, FirmVerifiedBadge, IconTile, ScreenTitle, SurfaceCard } from "../../components/ui.jsx";
 
 /** The owner's own firms, pending and suspended ones included, each with its status. */
 export default function MyFirms() {
@@ -59,7 +59,10 @@ function MyFirmCard({ firm, onClick }) {
         <div className="flex items-center gap-3">
           <IconTile url={firm.category?.icon_url} size={42} />
           <div className="flex-1 min-w-0">
-            <p className="font-bold truncate">{firm.name}</p>
+            <div className="flex items-center gap-1 min-w-0">
+              <p className="font-bold truncate">{firm.name}</p>
+              <FirmVerifiedBadge verified={firm.verified} size={14} />
+            </div>
             <p className="text-sm text-muted truncate">{firm.category?.name}</p>
           </div>
           <Badge tone={firmStatusTone(firm.status)}>{firmStatusLabel(firm, S)}</Badge>

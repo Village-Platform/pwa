@@ -122,6 +122,9 @@ export const S = {
   deleteAccount: "حذف الحساب",
   /** A super admin's grant (`verified` from the API), never implied by a subscription. */
   verified: "موثّق",
+  // verified-badges-ads
+  /** On a firm the server put first in its category as an ad. */
+  adTag: "إعلان",
   subscriptionActive: "مشترك",
   underReview: "تحت المراجعة",
   noSubscription: "مفيش اشتراك شغّال",
