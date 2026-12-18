@@ -2,10 +2,14 @@ import { catalog } from "./catalog";
 import { account } from "./account";
 import { notifications } from "./notifications";
 import { owner } from "./owner";
-import { plans } from "./plans";
 import { config } from "./config";
 import { review } from "./review";
 import { devices } from "./devices";
+import { users } from "./users";
+import { emergency } from "./emergency";
+import { engagement } from "./engagement";
+import { market } from "./market";
+import { food } from "./food";
 
 // Every call the web app makes, one module per domain. Same endpoints, params and bodies as the
 // Android AghourApi.kt and its repositories: nothing new on the server, so the shipped Android app
@@ -17,8 +21,12 @@ export const Api = {
   ...account,
   ...notifications,
   ...owner,
-  ...plans,
   ...config,
   ...review,
   ...devices,
+  ...users,
+  ...emergency,
+  ...engagement,
+  ...market,
+  ...food,
 };

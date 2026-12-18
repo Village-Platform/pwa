@@ -82,8 +82,7 @@
    the backend admin's app/assets/tailwind/application.css is the reference. Stored as "r g b" so
    Tailwind can add opacity (bg-primary/10).
    Roles: green is action and selection (fill `primary` with `onPrimary` on it; green text or icons on
-   a surface use `brand`). Gold means "waiting for you": unread, pending review, a scheduled or expiring
-   subscription (fill `gold` with `onGold`; `goldInk` as text; `highlight` as a soft wash). Red (`bad`)
+   a surface use `brand`). Gold means "waiting for you": unread or pending review (fill `gold` with `onGold`; `goldInk` as text; `highlight` as a soft wash). Red (`bad`)
    is errors and destructive actions only. `ok` is success. Everything else is neutral.
    The dark theme is GitHub Dark (Primer dark default).
    Contrast-checked text pairs: ink/muted on page, surface, surface2; onPrimary on primary; onGold on

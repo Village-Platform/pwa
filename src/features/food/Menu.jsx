@@ -1,0 +1,275 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import PullToRefresh from "../../components/PullToRefresh.jsx";
+import { toast } from "../../components/Toast.jsx";
+import { Dialog, ErrorBanner, FilterChipsRow, MessageBox, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
+import { MAX_ITEMS, cartStore, itemCount, subtotalCents, useCart } from "../../lib/food/cart";
+import { useFoodFlags } from "../../lib/food/flags";
+import { initialChoice, isComplete, toLine } from "../../lib/food/itemChoice";
+import { deliveryFeeText, isSimpleItem, itemPriceText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
+import { S } from "../../lib/strings";
+import ItemSheet from "./ItemSheet.jsx";
+import { CartBar, CartButton, OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
+import { useMenu } from "./useFood";
+
+/**
+ * One restaurant's menu (Android MenuScreen). Category chips jump to their section and follow the
+ * scroll. Items can be picked only when this user may order, the restaurant takes orders now and the
+ * menu is not the offline copy; otherwise the menu is read-only, with a note saying why.
+ */
+export default function Menu() {
+  const { slug } = useParams();
+  const nav = useNavigate();
+  const load = useMenu(slug);
+  const orderingOn = useFoodFlags().ordering === true;
+  const cart = useCart();
+  const [choosing, setChoosing] = useState(null);
+  /** { name, line }: the cart holds another restaurant's items; asking before emptying it. */
+  const [confirmReplace, setConfirmReplace] = useState(null);
+
+  const { error, data, offline } = load;
+  useEffect(() => {
+    if (error && data) toast(error.message || S.genericError);
+  }, [error, data]);
+  // Fresh fees and name for a cart from this restaurant (never from the offline copy).
+  useEffect(() => {
+    if (data && !offline) cartStore.updateRestaurant(data.restaurant);
+  }, [data, offline]);
+
+  const restaurant = data?.restaurant;
+  const canOrder = !!restaurant && restaurantCanOrder(restaurant) && !offline && orderingOn;
+
+  const add = (line, replace = false) => {
+    if (!restaurant) return;
+    const result = cartStore.add(restaurant, line, replace);
+    if (result === "added") {
+      setChoosing(null);
+      toast(S.foodAdded);
+    } else if (result === "full") {
+      toast(S.foodCartFull(MAX_ITEMS));
+    } else {
+      setConfirmReplace({ name: result.otherRestaurant, line });
+    }
+  };
+  // Nothing to choose: one tap adds it. Otherwise the sheet picks the size and extras.
+  const onItem = (item) => {
+    if (!canOrder) return;
+    if (isSimpleItem(item)) add(toLine(initialChoice(item)));
+    else setChoosing(initialChoice(item));
+  };
+  const openCart = () => nav("/food/cart", { state: { fromMenu: slug } });
+  const cartHere = orderingOn && cart?.restaurantSlug === slug ? cart : null;
+
+  return (
+    <div className={cartHere ? "pb-24" : "pb-6"}>
+      <ScreenTitle
+        title={restaurant ? restaurantName(restaurant) : ""}
+        action={orderingOn && <CartButton count={itemCount(cart)} onClick={openCart} />}
+      />
+      <PullToRefresh onRefresh={load.refresh}>
+        {load.loading && !data ? (
+          <SkeletonRows />
+        ) : !data ? (
+          <ErrorBanner error={load.error} onRetry={load.reload} />
+        ) : (
+          <MenuContent
+            restaurant={data.restaurant}
+            menu={data.menu}
+            offline={offline}
+            orderingOn={orderingOn}
+            canOrder={canOrder}
+            onItem={onItem}
+          />
+        )}
+      </PullToRefresh>
+      {/* This restaurant's cart, one tap away. */}
+      {cartHere && <CartBar count={itemCount(cartHere)} totalCents={subtotalCents(cartHere)} onClick={openCart} />}
+      {choosing && (
+        <ItemSheet
+          choice={choosing}
+          onChange={setChoosing}
+          onAdd={() => isComplete(choosing) && add(toLine(choosing))}
+          onDismiss={() => setChoosing(null)}
+        />
+      )}
+      {confirmReplace && (
+        <Dialog
+          title={S.foodOtherRestaurantTitle}
+          body={S.foodOtherRestaurantBody(confirmReplace.name)}
+          confirm={S.foodOtherRestaurantConfirm}
+          onConfirm={() => {
+            setConfirmReplace(null);
+            add(confirmReplace.line, true);
+          }}
+          onCancel={() => setConfirmReplace(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, onItem }) {
+  const categories = menu.categories.filter((c) => c.items.length > 0);
+  // Browsing only: "ordering soon" in place of "closed", which would promise an order later today.
+  const note = !orderingOn ? S.foodOrderingSoonNote : !restaurantCanOrder(restaurant) ? S.foodClosedNote : null;
+  const [current, jump, headerRef, barRef] = useScrollSpy(categories);
+
+  return (
+    <>
+      {categories.length > 1 && (
+        <div
+          ref={barRef}
+          className="sticky z-10 bg-page/95 backdrop-blur-sm"
+          style={{ top: "calc(60px + env(safe-area-inset-top))" }}
+        >
+          <FilterChipsRow
+            items={categories.map((c) => ({ value: c.id, label: c.name }))}
+            selected={current}
+            onSelect={jump}
+          />
+        </div>
+      )}
+      <div className="px-4 pt-2 space-y-2">
+        <RestaurantHeader restaurant={restaurant} />
+        {offline && <OfflineBanner />}
+        {note && <p className="rounded-xl bg-highlight px-3 py-2.5 text-[13px]">{note}</p>}
+        {categories.length === 0 ? (
+          <MessageBox text={S.foodMenuEmpty} />
+        ) : (
+          categories.map((category) => (
+            <section key={category.id} aria-labelledby={`food-category-${category.id}`} className="space-y-2">
+              <h2
+                id={`food-category-${category.id}`}
+                ref={headerRef(category.id)}
+                className="text-lg font-black pt-3 pb-0.5"
+              >
+                {category.name}
+              </h2>
+              {category.items.map((item) => (
+                <MenuItemRow key={item.id} item={item} canOrder={canOrder} onClick={() => onItem(item)} />
+              ))}
+            </section>
+          ))
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * The category in view (the last header that has scrolled under the sticky bars), and a jump to one.
+ * Returns [currentId, jump(id), headerRef(id), barRef] (barRef: the sticky chips row).
+ */
+function useScrollSpy(categories) {
+  const headers = useRef(new Map());
+  const bar = useRef(null);
+  // The chip tapped last stays selected while its jump scrolls (the last sections may never reach the top).
+  const pinned = useRef(null);
+  const [current, setCurrent] = useState(categories[0]?.id ?? null);
+  const ids = categories.map((c) => c.id).join(",");
+
+  useEffect(() => {
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      if (pinned.current != null) return;
+      // A header counts as reached once it is under the sticky chips row.
+      const line = (bar.current?.getBoundingClientRect().bottom ?? 0) + 1;
+      let id = categories[0]?.id ?? null;
+      for (const c of categories) {
+        const el = headers.current.get(c.id);
+        if (el && el.getBoundingClientRect().top <= line) id = c.id;
+      }
+      setCurrent(id);
+    };
+    // A jump's smooth scroll has ended once no scroll event came for a moment: follow the scroll again.
+    let settle = 0;
+    const onScroll = () => {
+      if (pinned.current != null) {
+        clearTimeout(settle);
+        settle = setTimeout(() => {
+          // Unpin without recomputing: the jump's target stays selected until the user scrolls.
+          pinned.current = null;
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }, 200);
+      }
+      frame ||= requestAnimationFrame(update);
+    };
+    update();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      removeEventListener("scroll", onScroll);
+      clearTimeout(settle);
+      cancelAnimationFrame(frame);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `ids` stands for the categories
+  }, [ids]);
+
+  const jump = (id) => {
+    const el = headers.current.get(id);
+    if (!el) return;
+    pinned.current = id;
+    setCurrent(id);
+    // Put the header right under the sticky chips row.
+    const below = bar.current?.getBoundingClientRect().bottom ?? 0;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - below, behavior: "smooth" });
+  };
+  const headerRef = (id) => (el) => {
+    if (el) headers.current.set(id, el);
+    else headers.current.delete(id);
+  };
+  return [current, jump, headerRef, bar];
+}
+
+function RestaurantHeader({ restaurant }) {
+  return (
+    <div className="flex items-center gap-3">
+      <RestaurantLogo url={restaurant.logo_url} size={64} />
+      <div className="flex-1 min-w-0 space-y-1">
+        {restaurant.address?.trim() && (
+          <p dir="auto" className="text-[13px] text-muted">
+            {restaurant.address}
+          </p>
+        )}
+        <div className="flex items-center gap-2">
+          <OpenBadge open={restaurantCanOrder(restaurant)} />
+          <span className="text-xs text-muted">{deliveryFeeText(restaurant.delivery_fee_cents)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Name, description, price ("من …" when sizes differ) and photo. A button only while it can be ordered. */
+function MenuItemRow({ item, canOrder, onClick }) {
+  const body = (
+    <>
+      <div className="flex-1 min-w-0 space-y-1">
+        <p className="font-bold text-[15px]">{item.name}</p>
+        {item.description.trim() && <p className="text-[13px] text-muted line-clamp-2">{item.description}</p>}
+        <div className="flex items-center">
+          <span className="flex-1 font-bold text-sm">{itemPriceText(item)}</span>
+          {canOrder && <span className="font-bold text-sm text-brand">{S.foodAdd}</span>}
+        </div>
+      </div>
+      {item.photo_url?.trim() && (
+        <img
+          src={item.photo_url}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="w-[76px] h-[76px] rounded-xl object-cover bg-surface2 shrink-0"
+        />
+      )}
+    </>
+  );
+  const className = "w-full min-h-[72px] flex items-center gap-3 rounded-2xl bg-surface p-3 text-start";
+  return canOrder ? (
+    <button type="button" onClick={onClick} className={`${className} active:bg-surface2`}>
+      {body}
+    </button>
+  ) : (
+    <div className={className}>{body}</div>
+  );
+}

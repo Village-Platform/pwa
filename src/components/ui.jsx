@@ -1,31 +1,48 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
+import FavoriteButton from "./FavoriteButton";
 import { S } from "../lib/strings";
 import { ApiError, assetUrl } from "../api/client";
-import { kindTone } from "../lib/format";
+import { displayTitle, firmCover } from "../lib/format";
 import { asset } from "../lib/asset";
 import { errorAction } from "../lib/errors";
 import { useFlag } from "../lib/features";
 import { useModal } from "../lib/useModal";
+import { useSwipeToClose } from "../lib/useSwipeToClose";
 
 // Web counterparts of the Android ui/components widgets (same names where they exist there).
 
-export function ScreenTitle({ title, back = true, action }) {
+/**
+ * `subtitle` makes the bar 68px tall instead of 60px (sticky bars below it must use that height).
+ * `onBack` replaces the back button's default (history back, else Home): a form asks first.
+ * `lead`: shown at the start in place of the back button (Explore's profile avatar).
+ * @param {{ title: string, subtitle?: string, back?: boolean, action?: import("react").ReactNode, onBack?: () => void, lead?: import("react").ReactNode }} props
+ */
+export function ScreenTitle({ title, subtitle, back = true, action, onBack, lead }) {
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
-      <div className="flex items-center gap-2 h-14 px-2">
+      {/* Android ScreenTitle: a 60dp row (8 top + 48 + 4 bottom), titleLarge (22sp) in black weight. */}
+      <div className={`flex items-center gap-2 px-2 ${subtitle ? "h-[68px]" : "h-[60px]"}`}>
         {back && (
           <button
-            onClick={() => (history.length > 1 ? nav(-1) : nav("/"))}
+            onClick={onBack ?? (() => (history.length > 1 ? nav(-1) : nav("/")))}
             className="p-2 rounded-full active:bg-surface2"
             aria-label={S.back}
           >
             <Icon name="back" />
           </button>
         )}
-        <h1 className={`flex-1 text-xl font-black truncate ${back ? "" : "px-2"}`}>{title}</h1>
+        {lead && <div className="ps-2">{lead}</div>}
+        {subtitle ? (
+          <div className={`flex-1 min-w-0 ${back || lead ? "" : "px-2"}`}>
+            <h1 className="text-[22px] leading-7 font-black truncate">{title}</h1>
+            <p className="text-xs font-bold text-muted truncate">{subtitle}</p>
+          </div>
+        ) : (
+          <h1 className={`flex-1 text-[22px] leading-7 font-black truncate ${back || lead ? "" : "px-2"}`}>{title}</h1>
+        )}
         {action}
       </div>
     </header>
@@ -73,13 +90,14 @@ export function SurfaceCard({ children, className = "", ...props }) {
   );
 }
 
-export function SectionHeader({ title, onSeeAll }) {
+/** `className` replaces the default spacing (Home lays its sections out with its own gaps). */
+export function SectionHeader({ title, onSeeAll, seeAllLabel = S.seeAll, className = "px-4 mt-6 mb-2" }) {
   return (
-    <div className="flex items-center justify-between px-4 mt-6 mb-2">
+    <div className={`flex items-center justify-between ${className}`}>
       <h2 className="text-base font-bold">{title}</h2>
       {onSeeAll && (
         <button onClick={onSeeAll} className="text-sm font-semibold text-brand">
-          {S.seeAll}
+          {seeAllLabel}
         </button>
       )}
     </div>
@@ -106,15 +124,30 @@ export function Badge({ children, tone = "green", icon }) {
 }
 
 /**
- * "موثّق" beside a person's name. Pass the API's `verified` flag (a super admin's grant, backend
- * #236); `undefined` from an older API renders nothing. A subscription never makes anyone verified.
+ * The verified check beside a person's name: an icon only, gold (Android `VerifiedBadge`). Pass the
+ * API's `verified` flag (a super admin's grant, backend #236); `undefined` from an older API renders
+ * nothing.
  */
-export function VerifiedBadge({ verified }) {
+export function VerifiedBadge({ verified, size = 16 }) {
   return verified === true ? (
-    <Badge tone="brand" icon="verified">
-      {S.verified}
-    </Badge>
+    <span role="img" aria-label={S.verified} title={S.verified} className="inline-flex shrink-0 text-gold">
+      <Icon name="verified" size={size} />
+    </span>
   ) : null;
+}
+
+/** The same check beside a place's name, in brand green (Android `FirmVerifiedBadge`, `Firm.verified`). */
+export function FirmVerifiedBadge({ verified, size = 16 }) {
+  return verified === true ? (
+    <span role="img" aria-label={S.verified} title={S.verified} className="inline-flex shrink-0 text-brand">
+      <Icon name="verified" size={size} />
+    </span>
+  ) : null;
+}
+
+/** «إعلان» on a firm the server put first in its category as an ad (`Firm.advertised`, Android `AdBadge`). */
+export function AdBadge() {
+  return <Badge tone="gold">{S.adTag}</Badge>;
 }
 
 export function ErrorBanner({ error, onRetry }) {
@@ -141,8 +174,21 @@ export function ErrorBanner({ error, onRetry }) {
   );
 }
 
-export function MessageBox({ text }) {
-  return <p className="text-center text-muted py-12 px-6">{text}</p>;
+/** Empty or failed state (Android MessageBox): the faded logo mark, the message, and an optional retry. */
+export function MessageBox({ text, onRetry = undefined }) {
+  return (
+    <div className="flex flex-col items-center py-10 px-6 text-center" role={onRetry ? "alert" : undefined}>
+      <span className="opacity-25" aria-hidden="true">
+        <BrandMark className="h-[72px] w-[72px] object-contain" />
+      </span>
+      <p className="mt-3 text-sm text-muted whitespace-pre-line">{text}</p>
+      {onRetry && (
+        <GhostButton type="button" className="mt-4 w-[180px]" onClick={onRetry}>
+          {S.retry}
+        </GhostButton>
+      )}
+    </div>
+  );
 }
 
 export function SkeletonRows({ count = 5 }) {
@@ -177,17 +223,98 @@ export function IconTile({ url, size = 48 }) {
   );
 }
 
-export function FirmRow({ firm, onClick }) {
+/**
+ * A category image from the API, or the app mark when there is none or it fails (Android
+ * CategoryImage). No background of its own: the filter chips draw it bare.
+ */
+export function CategoryImage({ url, size, className = "" }) {
+  const src = assetUrl(url);
+  const [failedSrc, setFailedSrc] = useState(null);
   return (
-    <button onClick={onClick} className="w-full text-start">
-      <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
-        <IconTile url={firm.category?.icon_url} />
-        <div className="flex-1 min-w-0">
-          <p className="font-bold truncate">{firm.name}</p>
-          <FirmSubtitle firm={firm} />
-        </div>
-      </SurfaceCard>
+    <span
+      className={`grid place-items-center overflow-hidden shrink-0 ${className}`}
+      style={{ width: size, height: size }}
+    >
+      {src && failedSrc !== src ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="w-full h-full object-contain p-[8%]"
+          onError={() => setFailedSrc(src)}
+        />
+      ) : (
+        <BrandMark className="w-2/3 h-2/3 object-contain" />
+      )}
+    </span>
+  );
+}
+
+/**
+ * A photo slot (Android PhotoOrMark): the app mark on `surface2` when there is no photo, while it
+ * loads and when it fails, so a firm without photos still looks finished. `url` may be relative to
+ * the API host. Fills its parent; `markFraction` is the mark's share of the shorter side.
+ */
+export function PhotoOrMark({ url, markFraction = 0.42, className = "", onClick, label }) {
+  const src = assetUrl(url);
+  const [failedSrc, setFailedSrc] = useState(null);
+  const pct = `${Math.round(markFraction * 100)}%`;
+  const body = (
+    <>
+      <BrandMark className="object-contain" style={{ width: pct, height: pct }} />
+      {src && failedSrc !== src && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 w-full h-full object-cover"
+          onError={() => setFailedSrc(src)}
+        />
+      )}
+    </>
+  );
+  const cls = `relative grid place-items-center overflow-hidden bg-surface2 ${className}`;
+  return onClick ? (
+    <button type="button" onClick={onClick} aria-label={label} className={cls}>
+      {body}
     </button>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}
+
+/**
+ * A firm card. `favorite` adds the heart at its end (Explore and Favorites; Home's featured row has
+ * none, like Android's FirmTile). The heart is a sibling of the row's button, not inside it.
+ */
+export function FirmRow({ firm, onClick, favorite = false }) {
+  return (
+    <SurfaceCard className="flex items-center overflow-hidden">
+      <button onClick={onClick} className="flex flex-1 min-w-0 items-center gap-3 p-3 text-start active:bg-surface2">
+        <div className="size-12 shrink-0 rounded-xl overflow-hidden">
+          <PhotoOrMark url={firmCover(firm)} className="size-full" markFraction={0.6} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1 min-w-0">
+            <p className="font-bold truncate">{firm.name}</p>
+            <FirmVerifiedBadge verified={firm.verified} size={16} />
+          </div>
+          {firm.advertised ? (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <AdBadge />
+              <FirmSubtitle firm={firm} />
+            </div>
+          ) : (
+            <FirmSubtitle firm={firm} />
+          )}
+        </div>
+      </button>
+      {favorite && (
+        <div className="pe-2">
+          <FavoriteButton kind="firm" id={firm.id} server={firm.is_favorite} size={32} />
+        </div>
+      )}
+    </SurfaceCard>
   );
 }
 
@@ -215,33 +342,53 @@ export function NewsRow({ article, onClick, relative }) {
       <SurfaceCard className="p-3 active:bg-surface2">
         <div className="flex items-center gap-3">
           <IconTile size={50} />
-          <p className="flex-1 min-w-0 font-bold leading-snug line-clamp-2">{article.title}</p>
+          <p className="flex-1 min-w-0 font-bold leading-snug line-clamp-2">
+            {displayTitle(article.title, article.body)}
+          </p>
         </div>
-        {article.body?.trim() && <p className="text-sm text-muted mt-2 line-clamp-2">{article.body}</p>}
-        <div className="flex items-center gap-2 mt-2">
-          <Badge tone={kindTone(article.kind)}>{S.kind[article.kind] || article.kind}</Badge>
-          <span className="text-xs text-muted">{relative}</span>
-        </div>
+        {/* Without a title the body already leads as the title. */}
+        {article.title?.trim() && article.body?.trim() && (
+          <p className="text-sm text-muted mt-2 line-clamp-2">{article.body}</p>
+        )}
+        <p className="flex min-w-0 text-xs mt-2">
+          {article.author?.name && (
+            <>
+              <span className="min-w-0 truncate font-bold text-ink">{article.author.name}</span>
+              <span className="shrink-0 whitespace-pre text-muted"> · </span>
+            </>
+          )}
+          <span className="shrink-0 text-muted">{relative}</span>
+        </p>
       </SurfaceCard>
     </button>
   );
 }
 
-export function FilterChipsRow({ items, selected, onSelect }) {
+/** `selected` is one value, or an array of values when several chips can be on at once (Explore's
+    filter). `scrollToSelected` brings the first selected chip into view when the selection changes.
+    An item's optional `icon` (a node) leads its label, as on Explore's category chips. */
+export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = false }) {
+  const row = useRef(null);
+  const selectionKey = JSON.stringify(selected ?? null);
+  useEffect(() => {
+    if (!scrollToSelected) return;
+    row.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [scrollToSelected, selectionKey, items.length]);
   return (
-    <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 py-2">
+    <div ref={row} className="flex gap-2 overflow-x-auto no-scrollbar px-4 py-2">
       {items.map((it) => {
-        const on = it.value === selected;
+        const on = Array.isArray(selected) ? selected.includes(it.value) : it.value === selected;
         return (
           <button
             type="button"
             key={String(it.value)}
             aria-pressed={on}
             onClick={() => onSelect(it.value)}
-            className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-bold ${
+            className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-bold flex items-center gap-1.5 ${
               on ? "bg-primary text-onPrimary" : "bg-surface2 text-muted"
             }`}
           >
+            {it.icon}
             {it.label}
           </button>
         );
@@ -250,73 +397,130 @@ export function FilterChipsRow({ items, selected, onSelect }) {
   );
 }
 
-export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, readOnly }) {
+/**
+ * The design system's search field (Android SearchField / SearchPill): a 50-high pill on `surface`
+ * with a line border (primary while focused), a search icon, and a clear button once there is text.
+ * `aria-label` names the field for screen readers when the placeholder is only an example.
+ * @param {{ value?: string, onChange?: (v: string) => void, placeholder?: string, autoFocus?: boolean,
+ *   onClick?: () => void, readOnly?: boolean, "aria-label"?: string }} props
+ */
+export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, readOnly, "aria-label": ariaLabel }) {
+  const canClear = !readOnly && !!onChange && !!value;
   return (
     <label
-      className="flex items-center gap-2 h-12 rounded-xl bg-surface2 border border-line px-4 text-muted"
+      className={`flex items-center gap-2 h-[50px] rounded-full bg-surface border border-line focus-within:border-primary ps-4 ${canClear ? "pe-1" : "pe-4"} text-muted`}
       onClick={onClick}
     >
-      <Icon name="search" />
+      <Icon name="search" size={20} />
       <input
         type="search"
         value={value}
         onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder}
+        aria-label={ariaLabel}
         autoFocus={autoFocus}
         readOnly={readOnly}
         enterKeyHint="search"
-        className="flex-1 min-w-0 bg-transparent outline-hidden text-ink placeholder:text-muted text-base"
+        className="flex-1 min-w-0 bg-transparent outline-hidden text-ink placeholder:text-muted text-[15px] [&::-webkit-search-cancel-button]:appearance-none"
       />
-    </label>
-  );
-}
-
-export function FieldLabel({ children }) {
-  return <span className="block text-sm font-semibold mb-1">{children}</span>;
-}
-
-export function FormField({ label, error, ...props }) {
-  const errorId = useId();
-  return (
-    <label className="block">
-      <FieldLabel>{label}</FieldLabel>
-      <input
-        {...props}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={`w-full h-12 rounded-xl bg-surface2 px-4 text-base outline-hidden border ${
-          error ? "border-bad" : "border-line focus:border-primary"
-        }`}
-      />
-      {error && (
-        <span id={errorId} className="block text-sm text-bad mt-1">
-          {error}
-        </span>
+      {canClear && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label={S.clearSearch}
+          className="size-10 shrink-0 grid place-items-center rounded-full active:bg-surface2"
+        >
+          <Icon name="close" size={20} />
+        </button>
       )}
     </label>
   );
 }
 
-export function TextArea({ label, error, rows = 5, ...props }) {
-  const errorId = useId();
+/** Small muted label above a field (Android FieldLabel / FormField's label: labelMedium, muted). */
+export function FieldLabel({ children, htmlFor = undefined }) {
+  const className = "block text-xs font-semibold text-muted mb-1";
+  return htmlFor ? (
+    <label htmlFor={htmlFor} className={className}>
+      {children}
+    </label>
+  ) : (
+    <span className={className}>{children}</span>
+  );
+}
+
+// Android FormField's OutlinedTextField: 56 high, 12 rounded, surface2 fill, a line border that turns
+// primary (2dp) when focused and bad on an error. The text stays 16px so iOS doesn't zoom in on focus.
+const fieldBox = (error) =>
+  `w-full rounded-xl bg-surface2 text-ink text-base outline-hidden border placeholder:text-muted/60 ${
+    error
+      ? "border-bad ring-1 ring-inset ring-bad"
+      : "border-line focus:border-primary focus:ring-1 focus:ring-inset focus:ring-primary"
+  }`;
+
+function FieldError({ id, error }) {
+  if (!error) return null;
   return (
-    <label className="block">
-      <FieldLabel>{label}</FieldLabel>
+    <span id={id} className="block text-xs text-bad mt-1 px-4">
+      {error}
+    </span>
+  );
+}
+
+/**
+ * Android FormField: a muted label above the field. `type="password"` adds Android's «إظهار» / «إخفاء»
+ * text button inside the field. Placeholders are shown faded, as on Android.
+ */
+export function FormField({ label, error, type = "text", className = "", ...props }) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  const [visible, setVisible] = useState(false);
+  const password = type === "password";
+  return (
+    <div className={className}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <div className="relative">
+        <input
+          {...props}
+          id={id}
+          type={password && visible ? "text" : type}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className={`h-14 px-4 ${password ? "pe-20" : ""} ${fieldBox(error)}`}
+        />
+        {password && (
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            aria-pressed={visible}
+            className="absolute inset-y-0 inset-e-1 my-auto h-10 px-3 rounded-full text-sm font-bold text-brand active:bg-line/40"
+          >
+            {visible ? S.hidePassword : S.showPassword}
+          </button>
+        )}
+      </div>
+      <FieldError id={errorId} error={error} />
+    </div>
+  );
+}
+
+/** Android FormField(multiline): the same field, at least three lines high. */
+export function TextArea({ label, error, rows = 5, ...props }) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <textarea
         rows={rows}
         {...props}
+        id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={`w-full rounded-xl bg-surface2 px-4 py-3 text-base outline-hidden border resize-y ${
-          error ? "border-bad" : "border-line focus:border-primary"
-        }`}
+        className={`px-4 py-4 resize-y leading-relaxed ${fieldBox(error)}`}
       />
-      {error && (
-        <span id={errorId} className="block text-sm text-bad mt-1">
-          {error}
-        </span>
-      )}
-    </label>
+      <FieldError id={errorId} error={error} />
+    </div>
   );
 }
 
@@ -368,11 +572,12 @@ export function CheckLine({ children }) {
   );
 }
 
-export function LetterAvatar({ name, size = 56 }) {
+/** The first letter of a name on brand green: a rounded square, or a circle with `round`. */
+export function LetterAvatar({ name, size = 56, round = false }) {
   return (
     <div
       className="bg-primary text-onPrimary grid place-items-center font-black shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.42, borderRadius: size * 0.28 }}
+      style={{ width: size, height: size, fontSize: size * 0.42, borderRadius: round ? "50%" : size * 0.28 }}
     >
       {(name || "?").trim()[0]}
     </div>
@@ -380,21 +585,39 @@ export function LetterAvatar({ name, size = 56 }) {
 }
 
 /** Confirm dialog. `danger` paints the confirm button red (delete, logout). */
-/** The backdrop and panel shared by Dialog and AlertBox: role=dialog, focus kept inside, Escape closes. */
-export function Modal({ title, lead, onClose, className = "", children }) {
+/**
+ * The backdrop and panel shared by Dialog and AlertBox: role=dialog, focus kept inside, Escape closes.
+ * `sheet`: a bottom sheet (Android ModalBottomSheet) instead of a centred dialog: the drag handle on top
+ * and no close button, like Android. It closes with Escape, a tap on the backdrop, or (touch) a pull
+ * down. `labelledBy`: the id of the heading that names it, when it draws its own instead of `title`;
+ * such a sheet also lays out its own padding (a scrolling body with a fixed footer), while a titled
+ * sheet gets the dialog's padding.
+ */
+export function Modal({ title, lead, onClose, className = "", sheet = false, labelledBy = undefined, children }) {
   const ref = useModal(onClose);
+  useSwipeToClose(ref, onClose, sheet);
   const titleId = useId();
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 grid place-items-center p-6" onClick={onClose}>
+    <div
+      className={`fixed inset-0 z-50 bg-black/50 grid ${sheet ? "items-end justify-items-center" : "place-items-center p-6"}`}
+      onClick={onClose}
+    >
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
+        aria-labelledby={title ? titleId : labelledBy}
         tabIndex={-1}
-        className={`w-full max-w-sm rounded-2xl bg-surface p-5 outline-hidden ${className}`}
+        className={`w-full bg-surface outline-hidden ${
+          !sheet
+            ? "max-w-sm rounded-2xl p-5"
+            : labelledBy
+              ? "max-w-xl rounded-t-3xl max-h-[92vh] flex flex-col pb-safe"
+              : "max-w-xl rounded-t-3xl max-h-[92vh] overflow-y-auto px-6 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+        } ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
+        {sheet && <SheetHandle />}
         {lead}
         {title && (
           <h3 id={titleId} className="text-lg font-bold">
@@ -407,7 +630,16 @@ export function Modal({ title, lead, onClose, className = "", children }) {
   );
 }
 
-export function Dialog({ title, body, confirm, onConfirm, onCancel, danger, busy, children }) {
+/** Material's bottom-sheet drag handle (BottomSheetDefaults.DragHandle: 32×4, 22 above and below). */
+function SheetHandle() {
+  return (
+    <div className="shrink-0 py-[22px]" data-testid="sheet-handle" aria-hidden="true">
+      <div className="mx-auto h-1 w-8 rounded-full bg-line" />
+    </div>
+  );
+}
+
+export function Dialog({ title, body, confirm, onConfirm, onCancel, cancelLabel = S.cancel, danger, busy, children }) {
   return (
     <Modal title={title} onClose={onCancel}>
       {body && <p className="text-muted mt-2 leading-relaxed">{body}</p>}
@@ -424,7 +656,7 @@ export function Dialog({ title, body, confirm, onConfirm, onCancel, danger, busy
         )}
         {onCancel && (
           <GhostButton className="flex-1" onClick={onCancel}>
-            {S.cancel}
+            {cancelLabel}
           </GhostButton>
         )}
       </div>
@@ -453,6 +685,7 @@ export function FormPage({
   submitting,
   onSave,
   saveLabel = S.save,
+  busyLabel = S.loading,
   children,
   extra,
 }) {
@@ -465,7 +698,7 @@ export function FormPage({
         <ErrorBanner error={loadError} onRetry={onRetry} />
       ) : (
         <form
-          className="px-4 pt-4 space-y-4"
+          className="px-4 pt-4 space-y-3"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -475,7 +708,7 @@ export function FormPage({
           {children}
           <ErrorBanner error={error} />
           <GoldButton type="submit" disabled={submitting} className="w-full">
-            {submitting ? S.loading : saveLabel}
+            {submitting ? busyLabel : saveLabel}
           </GoldButton>
           {extra}
         </form>
@@ -484,11 +717,23 @@ export function FormPage({
   );
 }
 
-export function BrandMark({ className = "h-10" }) {
+/** The logo with the «أجهور الكبرى / تطبيق القرية» wordmark (Android BrandLogo): sign-in, guest profile, about. */
+export function BrandLogo({ className = "h-28" }) {
   return (
     <>
-      <img src={asset("brand/mark_green.png")} alt="" className={`${className} dark:hidden`} />
-      <img src={asset("brand/mark_cream.png")} alt="" className={`${className} hidden dark:block`} />
+      <img src={asset("brand/logo_green.png")} alt="" className={`${className} w-auto dark:hidden`} />
+      <img src={asset("brand/logo_cream.png")} alt="" className={`${className} w-auto hidden dark:block`} />
+    </>
+  );
+}
+
+/** The logo mark: green on light pages, cream on dark ones (Android BrandMark). */
+/** The logo mark: green on light pages, cream on dark ones (Android BrandMark). */
+export function BrandMark({ className = "h-10", style = undefined }) {
+  return (
+    <>
+      <img src={asset("brand/mark_green.png")} alt="" style={style} className={`${className} dark:hidden`} />
+      <img src={asset("brand/mark_cream.png")} alt="" style={style} className={`${className} hidden dark:block`} />
     </>
   );
 }

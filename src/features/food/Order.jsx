@@ -1,0 +1,207 @@
+import { useState } from "react";
+import { useLocation, useParams } from "react-router-dom";
+import Icon from "../../components/Icon.jsx";
+import { Dialog, ErrorBanner, MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
+import { variantName } from "../../lib/food/model";
+import { CANCELLED, OUT_FOR_DELIVERY, PENDING, STEPS, orderHint, statusIcon, statusLabel } from "../../lib/food/status";
+import { clockTime, egp } from "../../lib/format";
+import { S } from "../../lib/strings";
+import DriverMapCard from "./DriverMapCard.jsx";
+import { AlertText } from "./parts.jsx";
+import { useOrderWatch } from "./useOrderWatch";
+
+/**
+ * One order's live status (Android FoodOrderScreen, #84, #92, #93): what it is now, the driver while it
+ * is on the way, the timeline of steps reached, the address, the items and totals, a call button, and
+ * cancel while it is still `pending`. It refreshes itself only while the page is visible, and a push for
+ * the order refreshes it at once.
+ */
+export default function Order() {
+  const { token } = useParams();
+  const routeName = useLocation().state?.restaurantName;
+  const watch = useOrderWatch(token);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const order = watch.order;
+
+  return (
+    <div className="pb-6">
+      <ScreenTitle title={order?.restaurant_name?.trim() || routeName || S.foodOrderTitle} />
+      {order ? (
+        <OrderBody
+          order={order}
+          watch={watch}
+          onCancel={() => {
+            setConfirmCancel(true);
+          }}
+        />
+      ) : watch.notFound ? (
+        <MessageBox text={S.foodOrderNotFound} />
+      ) : watch.error ? (
+        <ErrorBanner error={watch.error} onRetry={watch.retry} />
+      ) : (
+        <SkeletonRows count={3} />
+      )}
+      {confirmCancel && (
+        <Dialog
+          title={S.foodOrderCancelTitle}
+          body={S.foodOrderCancelBody}
+          confirm={S.foodOrderCancelYes}
+          danger
+          onConfirm={() => {
+            setConfirmCancel(false);
+            watch.cancel();
+          }}
+          onCancel={() => setConfirmCancel(false)}
+          cancelLabel={S.foodOrderCancelNo}
+        />
+      )}
+    </div>
+  );
+}
+
+function OrderBody({ order, watch, onCancel }) {
+  const phone = order.restaurant_phone?.trim();
+  const address = order.delivery_address?.trim();
+  return (
+    <div className="px-4 pt-2 space-y-3.5">
+      {watch.message && <AlertText>{watch.message}</AlertText>}
+      <StatusCard order={order} />
+      {order.status === OUT_FOR_DELIVERY && (
+        <DriverMapCard
+          tracking={watch.tracking}
+          driverPosition={watch.driverPosition}
+          stale={watch.stale}
+          deliveryLat={order.delivery_lat}
+          deliveryLng={order.delivery_lng}
+        />
+      )}
+      <SurfaceCard className="p-4">
+        <h2 className="font-bold text-[15px] mb-2.5">{S.foodOrderTimeline}</h2>
+        <OrderTimeline order={order} />
+      </SurfaceCard>
+      {address && (
+        <SurfaceCard className="p-4">
+          <h2 className="font-bold text-[15px] mb-2">{S.foodAddress}</h2>
+          <div className="flex items-start gap-2 text-sm">
+            <Icon name="place" size={20} className="text-muted shrink-0" />
+            <p dir="auto" className="whitespace-pre-line">
+              {address}
+            </p>
+          </div>
+        </SurfaceCard>
+      )}
+      <ItemsCard order={order} />
+      {phone && (
+        <a
+          href={`tel:${phone.replace(/[^\d+]/g, "")}`}
+          className="flex h-[50px] w-full items-center justify-center rounded-2xl border border-line bg-surface font-bold"
+        >
+          {S.foodOrderCall}
+        </a>
+      )}
+      {order.status === PENDING && (
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={watch.cancelling}
+          aria-busy={watch.cancelling || undefined}
+          className="flex h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-surface2 font-bold text-bad disabled:opacity-70"
+        >
+          {watch.cancelling && (
+            <span
+              aria-hidden="true"
+              className="h-4 w-4 animate-spin rounded-full border-2 border-bad border-t-transparent"
+            />
+          )}
+          {S.foodOrderCancel}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function StatusCard({ order }) {
+  const { icon, className } = statusIcon(order.status);
+  const hint = orderHint(order);
+  return (
+    <SurfaceCard className="flex flex-col items-center gap-2.5 p-5 text-center" role="status">
+      <Icon name={icon} size={40} className={className} />
+      <p className="text-lg font-bold">{statusLabel(order.status)}</p>
+      {hint && <p className="text-sm text-muted">{hint}</p>}
+    </SurfaceCard>
+  );
+}
+
+/** A dot per step with a line to the next: filled once the order reached it, with the time. */
+export function OrderTimeline({ order }) {
+  const cancelled = order.status === CANCELLED;
+  // A cancelled order keeps only the steps it reached, then ends in "cancelled".
+  const rows = cancelled ? [...STEPS.filter((s) => order.steps[s] != null), CANCELLED] : STEPS;
+  const reached = (step) => order.steps[step] != null || step === order.status;
+  return (
+    <ol>
+      {rows.map((step, i) => {
+        const time = order.steps[step];
+        const isReached = reached(step);
+        const current = step === order.status;
+        const last = i === rows.length - 1;
+        const dotColor = step === CANCELLED ? "bg-muted" : "bg-primary";
+        return (
+          <li key={step} className="flex h-10 items-start" aria-current={current ? "step" : undefined}>
+            <div className="flex h-full w-4 flex-col items-center">
+              <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${isReached ? dotColor : "border-2 border-line"}`} />
+              {!last && (
+                <span className={`w-0.5 flex-1 ${isReached && reached(rows[i + 1]) ? "bg-primary" : "bg-line"}`} />
+              )}
+            </div>
+            <span className={`ms-3 flex-1 text-sm ${isReached ? "" : "text-muted"} ${current ? "font-bold" : ""}`}>
+              {statusLabel(step)}
+            </span>
+            {time && <span className="text-xs text-muted">{clockTime(time)}</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ItemsCard({ order }) {
+  return (
+    <SurfaceCard className="p-4">
+      <h2 className="font-bold text-[15px]">{S.foodOrderItems}</h2>
+      <div className="mt-2.5 space-y-2.5">
+        {order.items.map((line, i) => {
+          const extras = [line.variant ? variantName(line.variant) : "", ...line.options.map((o) => o.name)]
+            .map((s) => s.trim())
+            .filter(Boolean);
+          return (
+            <div key={i} className="flex items-start gap-2 text-sm">
+              <div className="flex-1 min-w-0">
+                <p>
+                  {line.quantity}× {line.name}
+                </p>
+                {extras.length > 0 && <p className="text-xs text-muted">{extras.join("، ")}</p>}
+              </div>
+              <span>{egp(line.unit_price_cents * line.quantity)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2.5 border-t border-line pt-2.5 space-y-1.5 text-sm">
+        <Amount label={S.foodSubtotal} cents={order.subtotal_cents} />
+        {order.delivery_fee_cents > 0 && <Amount label={S.foodDelivery} cents={order.delivery_fee_cents} />}
+        {order.service_fee_cents > 0 && <Amount label={S.foodService} cents={order.service_fee_cents} />}
+        <Amount label={S.foodTotal} cents={order.total_cents} bold />
+      </div>
+    </SurfaceCard>
+  );
+}
+
+function Amount({ label, cents, bold = false }) {
+  return (
+    <div className={`flex ${bold ? "font-bold" : ""}`}>
+      <span className={`flex-1 ${bold ? "" : "text-muted"}`}>{label}</span>
+      <span>{egp(cents)}</span>
+    </div>
+  );
+}

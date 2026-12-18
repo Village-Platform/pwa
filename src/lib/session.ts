@@ -69,4 +69,20 @@ window.addEventListener("storage", (e) => {
   }
 });
 
+/**
+ * Calls `listener(previousId)` whenever the signed-in user id changes: sign-in, sign-out, another
+ * account, here or in another tab. Personal caches (the DorfSys token, the last delivery address)
+ * use it to forget the previous user.
+ */
+export function onUserChange(listener: (previousId: number | null) => void) {
+  let id = state.user?.id ?? null;
+  return session.subscribe(() => {
+    const next = state.user?.id ?? null;
+    if (next === id) return;
+    const previous = id;
+    id = next;
+    listener(previous);
+  });
+}
+
 export const useSession = () => useSyncExternalStore(session.subscribe, session.get);

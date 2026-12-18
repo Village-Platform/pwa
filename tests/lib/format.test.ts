@@ -1,16 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  arabicDigits,
+  arabicNumber,
+  firstName,
+  fullName,
+  phoneDigits,
+  clockTime,
+  displayTitle,
   egp,
   formatDate,
+  kindLabel,
+  kindTone,
   notificationAction,
+  notificationIcon,
   normalizeDigits,
   parseCoordinates,
   relativeTime,
   validCoordinates,
   validPhone,
+  unreadBadge,
   whatsappUrl,
 } from "@/lib/format";
 import type { AppNotification } from "@/api/types";
+import { S } from "@/lib/strings";
 
 describe("relativeTime", () => {
   const NOW = new Date("2026-11-27T12:00:00Z");
@@ -60,6 +72,38 @@ describe("format helpers", () => {
   });
 });
 
+describe("post kinds", () => {
+  it("labels deaths as وفاة and everything else as news", () => {
+    expect(kindLabel("deaths")).toBe(S.kind.deaths);
+    for (const k of ["news", "article", "announcement", ""]) expect(kindLabel(k)).toBe(S.kind.news);
+  });
+  it("tones deaths gray and everything else green", () => {
+    expect(kindTone("deaths")).toBe("gray");
+    for (const k of ["news", "article", "announcement"]) expect(kindTone(k)).toBe("green");
+  });
+});
+
+describe("arabicNumber / arabicDigits (Android Common.kt)", () => {
+  it("writes numbers in Arabic-Indic digits with the Arabic thousands separator", () => {
+    expect(arabicNumber(0)).toBe("٠");
+    expect(arabicNumber(42)).toBe("٤٢");
+    expect(arabicNumber(1234567)).toBe("١٬٢٣٤٬٥٦٧");
+  });
+
+  it("swaps only the digits in a text", () => {
+    expect(arabicDigits("من 5 دقايق")).toBe("من ٥ دقايق");
+    expect(arabicDigits("2026/01/05")).toBe("٢٠٢٦/٠١/٠٥");
+    expect(arabicDigits("دلوقتي")).toBe("دلوقتي");
+  });
+
+  it("caps the unread badge at «٩+»", () => {
+    expect(unreadBadge(3)).toBe("٣");
+    expect(unreadBadge(9)).toBe("٩");
+    expect(unreadBadge(10)).toBe("٩+");
+    expect(unreadBadge(120)).toBe("٩+");
+  });
+});
+
 describe("Arabic digits and coordinates", () => {
   it("turns Arabic-Indic and Eastern Arabic-Indic digits into 0-9", () => {
     expect(normalizeDigits("٠١٠١٢٣٤٥٦٧٨")).toBe("01012345678");
@@ -103,17 +147,93 @@ describe("notificationAction", () => {
   });
 
   it("routes known screens", () => {
-    expect(notificationAction(n({ screen: "firm", id: "12" }), { plansOn: true })).toBe("/firms/12");
-    expect(notificationAction(n({ screen: "article", id: "5" }), { plansOn: true })).toBe("/news/5");
-    expect(notificationAction(n({ screen: "category", id: "3" }), { plansOn: true })).toBe("/explore?category=3");
+    expect(notificationAction(n({ screen: "firm", id: "12" }))).toBe("/firms/12");
+    expect(notificationAction(n({ screen: "article", id: "5" }))).toBe("/news/5");
+    expect(notificationAction(n({ screen: "category", id: "3" }))).toBe("/explore?category=3");
+  });
+
+  it("opens a food order's screen, or the inbox when ordering is off or there is no token", () => {
+    const push = n({ screen: "food_order", id: "trk/1" }, "food_order_status");
+    expect(notificationAction(push, { foodOrderingOn: true })).toBe("/food/orders/trk%2F1");
+    expect(notificationAction(push, { foodOrderingOn: null })).toBe("/food/orders/trk%2F1");
+    expect(notificationAction(push, { foodOrderingOn: false })).toBe("/notifications");
+    expect(notificationAction(n({ screen: "food_order" }), { foodOrderingOn: true })).toBe("/notifications");
   });
 
   it("opens the inbox for a screen it does not know", () => {
-    expect(notificationAction(n({ screen: "something_new", id: "1" }), { plansOn: true })).toBe("/notifications");
-    expect(notificationAction(n({ screen: "toString" }), { plansOn: true })).toBe("/notifications");
+    expect(notificationAction(n({ screen: "something_new", id: "1" }))).toBe("/notifications");
+    expect(notificationAction(n({ screen: "toString" }))).toBe("/notifications");
   });
 
-  it("drops plan targets while the plans feature is off", () => {
-    expect(notificationAction(n({ screen: "subscription" }), { plansOn: false })).toBeNull();
+  it("opens the inbox for the removed subscription screen and payment kinds", () => {
+    expect(notificationAction(n({ screen: "subscription" }))).toBe("/notifications");
+    expect(notificationAction(n(undefined, "subscription_expiring"))).toBe("/notifications");
+    expect(notificationAction(n(undefined, "renewal_reminder"))).toBe("/notifications");
+    expect(notificationAction(n(undefined, "payment_approved"))).toBe("/notifications");
+  });
+
+  it("guesses from the kind when there is no screen", () => {
+    expect(notificationAction(n(undefined, "firm_approved"))).toBe("/my-firms");
+    expect(notificationAction(n({ screen: "none" }, "new_article"))).toBe("/news");
+    expect(notificationAction(n(undefined, "announcement"))).toBe("/notifications");
+  });
+
+  it("routes listing notifications", () => {
+    expect(notificationAction(n({ screen: "my_listing", id: "7" }, "listing_approved"))).toBe("/market/7");
+    expect(notificationAction(n({ screen: "my_listing", id: "7" }, "listing_rejected"))).toBe("/my-listings");
+    expect(notificationAction(n({ screen: "my_listing" }, "listing_approved"))).toBe("/my-listings");
+    expect(notificationAction(n(undefined, "listing_expiring"))).toBe("/my-listings");
+    expect(notificationIcon("listing_approved")).toBe("shoppingBag");
+  });
+});
+
+describe("displayTitle", () => {
+  it("keeps a title the author wrote", () => expect(displayTitle("افتتاح المدرسة", "نص الخبر")).toBe("افتتاح المدرسة"));
+  it("leads with the text when the title is blank", () => {
+    expect(displayTitle("", "اجتماع بكرة")).toBe("اجتماع بكرة");
+    expect(displayTitle("   ", "اجتماع بكرة")).toBe("اجتماع بكرة");
+    expect(displayTitle(null, null)).toBe("");
+  });
+  it("collapses whitespace", () => expect(displayTitle("", "  سطر\n\nتاني\t هنا ")).toBe("سطر تاني هنا"));
+  it("cuts long text at 60 characters with «…»", () => {
+    const out = displayTitle("", "أ".repeat(59) + " " + "ب".repeat(10));
+    expect(out).toBe("أ".repeat(59) + "…");
+    expect(displayTitle("", "ب".repeat(80), 10)).toBe("ب".repeat(10) + "…");
+    expect(displayTitle("", "ب".repeat(60))).toBe("ب".repeat(60));
+  });
+});
+
+describe("clockTime", () => {
+  beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 18, 20, 0) }));
+  afterEach(() => vi.useRealTimers());
+
+  it("shows the time of day today, with the day before it otherwise", () => {
+    expect(clockTime(new Date(2026, 11, 18, 15, 5).toISOString())).toBe("3:05 م");
+    expect(clockTime(new Date(2026, 11, 18, 0, 30).toISOString())).toBe("12:30 ص");
+    expect(clockTime(new Date(2026, 11, 17, 11, 59).toISOString())).toBe("17 ديسمبر 11:59 ص");
+    expect(clockTime(null)).toBe("");
+    expect(clockTime("nope")).toBe("");
+  });
+});
+
+describe("firstName", () => {
+  it("takes the first word, or two for a compound name, as Android", () => {
+    expect(firstName("  علي   حسن ")).toBe("علي");
+    expect(firstName("عبد الله محمد")).toBe("عبد الله");
+    expect(firstName("أبو أحمد")).toBe("أبو أحمد");
+    expect(firstName("عبد")).toBe("عبد");
+    expect(firstName("  ")).toBeNull();
+    expect(firstName(null)).toBeNull();
+  });
+});
+
+describe("sign-up fields (Android AuthViewModel)", () => {
+  it("keeps a phone to 11 plain digits", () => {
+    expect(phoneDigits("٠١٠ ١٢٣-٤٥٦٧٨٩٩")).toBe("01012345678");
+  });
+
+  it("joins the first and last name, trimmed, without a trailing space when the last is empty", () => {
+    expect(fullName("  أحمد ", " محمد ")).toBe("أحمد محمد");
+    expect(fullName("أحمد", "  ")).toBe("أحمد");
   });
 });

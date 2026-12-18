@@ -19,8 +19,17 @@ export type AnalyticsEvent =
   | "notification_open"
   | "firm_submit"
   | "article_submit"
-  | "subscription_request"
   | "push_enable"
+  | "update_offered"
+  | "support_opened"
+  | "support_action"
+  | "contact_us"
+  | "support_prompt"
+  | "market_opened"
+  | "listing_viewed"
+  | "listing_contact"
+  | "listing_created"
+  | "listing_sold"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;

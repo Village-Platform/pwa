@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { Article, Category, Envelope, Firm, Page } from "./types";
+import type { Article, Category, Envelope, Firm, HomeBanner, HomeDto, Page } from "./types";
 
 /**
  * Published = approved and published_at in the past (rule R5). The server already sends only these to
@@ -14,13 +14,34 @@ export const isPublished = (a: Pick<Article, "review_status" | "published_at">, 
 // Public reading: categories, firms, articles. Works for guests.
 export const catalog = {
   categories: () => api<Page<Category>>("categories", { query: { per_page: 50 } }),
+  /** `categoryIds` filters by several categories (ransack `f[category_id_in][]`, Explore's filter);
+      `categoryId` is the older single-category param. Both make the server put advertised firms first. */
   firms: ({
     q,
     categoryId,
+    categoryIds,
     page = 1,
     perPage = 20,
-  }: { q?: string; categoryId?: number | null; page?: number; perPage?: number } = {}) =>
-    api<Page<Firm>>("firms", { query: { q, category_id: categoryId, page, per_page: perPage } }),
+    sort,
+  }: {
+    q?: string;
+    categoryId?: number | null;
+    categoryIds?: readonly number[];
+    page?: number;
+    perPage?: number;
+    /** "random": Home's featured row on a server without GET /home (Android featuredFirms()). */
+    sort?: "random";
+  } = {}) =>
+    api<Page<Firm>>("firms", {
+      query: {
+        q,
+        category_id: categoryId,
+        "f[category_id_in][]": categoryIds?.length ? categoryIds : undefined,
+        page,
+        per_page: perPage,
+        sort,
+      },
+    }),
   firm: (id: number | string) => api<Envelope<Firm>>(`firms/${id}`),
   articles: ({ kind, page = 1, perPage = 20 }: { kind?: string | null; page?: number; perPage?: number } = {}) =>
     api<Page<Article>>("articles", { query: { kind, page, per_page: perPage } }).then((res) => ({
@@ -28,4 +49,8 @@ export const catalog = {
       data: res.data.filter((a) => isPublished(a)),
     })),
   article: (id: number | string) => api<Envelope<Article>>(`articles/${id}`),
+  /** Every Home section in one call (Android CatalogRepository.home()). Its `user` part is per caller. */
+  home: () => api<Envelope<HomeDto>>("home"),
+  /** Active banners in dashboard order. Separate from the rest of Home: a failure there hides only the banners. */
+  homeBanners: () => api<Page<HomeBanner>>("home_banners", { query: { per_page: 10 } }),
 };

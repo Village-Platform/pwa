@@ -1,143 +1,139 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Api } from "../../api/endpoints";
+import { ApiError } from "../../api/client";
 import { useLoad } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
-import { useFlag } from "../../lib/features";
-import { greeting, relativeTime } from "../../lib/format";
+import { firstName } from "../../lib/format";
 import { S } from "../../lib/strings";
-import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
+import { MessageBox } from "../../components/ui.jsx";
+import EmergencyHomeCard from "../emergency/EmergencyHomeCard";
+import { refreshEmergency } from "../emergency/store";
+import HomeBanners from "./HomeBanners";
+import NewInMarket from "./NewInMarket.jsx";
+import { loadHome, savedHome } from "./homeData";
 import {
-  BrandMark,
-  ErrorBanner,
-  FirmRow,
-  IconTile,
-  NewsRow,
-  SearchPill,
-  SectionHeader,
-  SkeletonRows,
-} from "../../components/ui.jsx";
-import { asset } from "../../lib/asset";
+  AddFirmCard,
+  CategoriesSkeleton,
+  FeaturedFirms,
+  HomeCategories,
+  HomeHeader,
+  HomeSearchPill,
+  LatestNews,
+  NewsSkeleton,
+} from "./HomeSections.jsx";
+import { track } from "../../lib/analytics";
+import { useSupport } from "../../lib/appConfig";
+import { hideHomeCard, useHomeSupportCardVisible } from "../../lib/supportPrompt";
+import SupportCard from "../support/SupportCard.jsx";
 
+/**
+ * Home, as Android's HomeScreen + HomeViewModel: every section from one call, GET /home, with the copy
+ * saved on this device shown until it answers. Order: header, search, banners, categories, add-firm
+ * card, «جديد في السوق», featured firms, latest news, support card, emergency numbers.
+ */
 export default function Home() {
   const nav = useNavigate();
   const { user } = useSession();
-  const plansOn = useFlag("plans");
+  const support = useSupport();
+  const supportCardVisible = useHomeSupportCardVisible();
 
-  const cats = useLoad(() => Api.categories().then((r) => r.data));
-  // Featured firms and news are bonus sections: the page still works if they fail.
-  const firms = useLoad(() => Api.firms({ perPage: 4 }).then((r) => r.data));
-  const news = useLoad(() => Api.articles({ perPage: 3 }).then((r) => r.data));
-  // The bell is shown to guests too: their install has its own broadcast inbox.
+  const [saved] = useState(savedHome);
+  const feed = useLoad(loadHome);
+  const home = feed.data ?? saved;
+  // Skeletons only while there is nothing at all to show; the error box only then too.
+  const loading = !home && feed.loading;
+  const error = !home && !feed.loading ? feed.error : null;
+  // Banners load apart from the rest, like Android: while loading, when there are none or when the
+  // call fails, Home shows no banners and never an error (a failed refresh keeps the last ones).
+  const banners = useLoad(() => Api.homeBanners().then((r) => r.data));
+  // The bell is shown to guests too: their install has its own broadcast inbox. Android reads it again
+  // each time Home is shown; GET /home's user.unread_notifications_count fills in until it answers.
   const unread = useLoad(() => Api.notifications({ perPage: 1 }).then((r) => r.meta?.unread_count ?? 0), [user?.id]);
 
-  const refreshAll = () => Promise.all([cats.reload(), firms.reload(), news.reload(), unread.reload()]);
+  const refreshAll = () => Promise.all([feed.reload(), banners.reload(), unread.reload(), refreshEmergency(true)]);
 
-  // Signed in → add a firm directly (the server answers if the plan does not allow it);
-  // guests → the plans when they are on; otherwise the banner is only artwork.
-  const onAddFirm = user ? () => nav("/firms/new") : plansOn ? () => nav("/plans") : null;
+  const explore = () => nav("/explore");
+  // Everyone goes to the new-firm form; RequireUser sends a guest to login first, then back here.
+  const onAddFirm = () => nav("/firms/new");
 
   return (
     <PullToRefresh onRefresh={refreshAll}>
-      <div className="pb-6 pt-safe">
-        <div className="px-5 pt-3">
-          <div className="flex items-center gap-2">
-            <div className="flex-1 min-w-0">
-              <p className="text-sm text-muted">{greeting(S)}</p>
-              <p className="text-lg font-bold truncate">{user ? `${user.name.split(" ")[0]} 👋` : S.heyGuest}</p>
-            </div>
-            <button
-              onClick={() => nav("/notifications")}
-              className="relative w-[42px] h-[42px] rounded-[14px] bg-surface2 grid place-items-center"
-              aria-label={S.notifications}
-            >
-              <Icon name="bell" />
-              {unread.data > 0 && (
-                <span className="absolute -top-1.5 -inset-e-1.5 w-5 h-5 rounded-full bg-gold text-onGold text-[10px] font-black grid place-items-center border-[1.5px] border-surface">
-                  {unread.data > 9 ? "9+" : unread.data}
-                </span>
-              )}
-            </button>
-            <BrandMark className="h-10 w-10 object-contain" />
-          </div>
-          <div className="mt-3" onClick={() => nav("/explore?focus=1")}>
-            <SearchPill placeholder={S.searchHint} readOnly />
-          </div>
+      <div className="pt-safe pb-10">
+        <div className="px-4 pt-3 space-y-3.5">
+          <HomeHeader
+            user={user}
+            firstName={firstName(user?.name) ?? (home?.user?.first_name || null)}
+            unread={unread.data ?? home?.user?.unread_notifications_count ?? 0}
+            onNotifications={() => nav("/notifications")}
+          />
+          <HomeSearchPill onClick={() => nav("/explore?focus=1")} />
         </div>
+
+        <HomeBanners banners={banners.data ?? []} />
 
         <InstallBanner />
 
-        <div className="mt-4">
-          <ErrorBanner error={!cats.data && cats.error} onRetry={cats.reload} />
-          {cats.loading && !cats.data ? (
-            <div className="flex gap-3 px-4">
-              {Array.from({ length: 5 }, (_, i) => (
-                <div key={i} className="w-[50px] h-[50px] rounded-2xl bg-surface2 animate-pulse" />
-              ))}
-            </div>
-          ) : (
-            <div className="flex gap-3 overflow-x-auto no-scrollbar px-4">
-              {(cats.data || []).map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => nav(`/explore?category=${c.id}`)}
-                  className="w-[62px] shrink-0 flex flex-col items-center"
-                >
-                  <IconTile url={c.icon_url} size={50} />
-                  <span className="mt-1 text-[11px] font-bold text-center w-full truncate">{c.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="px-4 mt-4">
-          {onAddFirm ? (
-            <button onClick={onAddFirm} className="block w-full" aria-label={S.addYourFirm}>
-              <img
-                src={asset("brand/cover_banner.jpg")}
-                alt=""
-                className="w-full aspect-2/1 object-cover rounded-2xl"
-              />
-            </button>
-          ) : (
-            <img src={asset("brand/cover_banner.jpg")} alt="" className="w-full aspect-2/1 object-cover rounded-2xl" />
-          )}
-        </div>
-
-        {firms.data?.length > 0 && (
-          <>
-            <SectionHeader title={S.featuredFirms} onSeeAll={() => nav("/explore")} />
-            <div className="px-4 space-y-2">
-              {firms.data.map((f) => (
-                <FirmRow key={f.id} firm={f} onClick={() => nav(`/firms/${f.id}`)} />
-              ))}
-            </div>
-          </>
+        {error && (
+          <MessageBox
+            text={error instanceof ApiError ? error.message || S.genericError : S.genericError}
+            onRetry={feed.reload}
+          />
         )}
 
-        {news.data?.length > 0 && (
-          <>
-            <SectionHeader title={S.sectionLatestNews} onSeeAll={() => nav("/news")} />
-            <div className="px-4 space-y-2">
-              {news.data.map((a) => (
-                <NewsRow
-                  key={a.id}
-                  article={a}
-                  relative={relativeTime(a.published_at)}
-                  onClick={() => nav(`/news/${a.id}`)}
-                />
-              ))}
-            </div>
-          </>
+        {loading ? (
+          <CategoriesSkeleton />
+        ) : (
+          home?.categories.length > 0 && (
+            <HomeCategories
+              categories={home.categories}
+              onCategory={(c) => nav(`/explore?category=${c.id}`)}
+              onAll={explore}
+            />
+          )
         )}
 
-        {(firms.loading || news.loading) && !firms.data && (
-          <div className="mt-4">
-            <SkeletonRows count={3} />
+        {!loading && <AddFirmCard onClick={onAddFirm} />}
+
+        {(loading || home) && <NewInMarket listings={home?.new_in_market ?? []} loading={loading} />}
+
+        {home?.featured_businesses.length > 0 && (
+          <FeaturedFirms firms={home.featured_businesses} onFirm={(f) => nav(`/firms/${f.id}`)} onSeeAll={explore} />
+        )}
+
+        {loading ? (
+          <NewsSkeleton />
+        ) : (
+          home?.latest_news.featured && (
+            <LatestNews
+              featured={home.latest_news.featured}
+              items={home.latest_news.items}
+              onArticle={(id) => nav(`/news/${id}`)}
+              onAuthor={(id) => nav(`/users/${id}`)}
+              onSeeAll={() => nav("/news")}
+            />
+          )
+        )}
+
+        {/* After the news, before the emergency card; closing it hides it for 30 days. */}
+        {!loading && support && supportCardVisible && (
+          <div className="px-4 mt-[22px]">
+            <SupportCard
+              onOpen={() => {
+                track("support_prompt", { placement: "home", action: "open" });
+                nav("/support");
+              }}
+              onClose={() => {
+                hideHomeCard();
+                track("support_prompt", { placement: "home", action: "close" });
+              }}
+            />
           </div>
         )}
+        {/* Last on Home; Android's card reads the emergency directory (GET emergency_numbers). */}
+        {!loading && <EmergencyHomeCard />}
       </div>
     </PullToRefresh>
   );

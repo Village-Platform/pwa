@@ -2,6 +2,8 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigate, useNavigationTy
 import { useEffect, useState } from "react";
 import TabBar from "./components/TabBar.jsx";
 import ToastHost from "./components/Toast.jsx";
+import UpdateReadyBar from "./components/UpdateReadyBar.jsx";
+import AddSheetHost from "./components/AddSheet.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { useOnline } from "./lib/hooks";
 import { trackScreen } from "./lib/analytics";
@@ -9,6 +11,7 @@ import { S } from "./lib/strings";
 import { MessageBox, ScreenTitle } from "./components/ui.jsx";
 import { routes, guarded, TAB_PATHS } from "./routes.jsx";
 import Welcome, { welcomeDone } from "./features/welcome/Welcome.jsx";
+import { SupportPromptHost } from "./features/support/SupportPromptSheet.jsx";
 
 function Shell() {
   const { pathname } = useLocation();
@@ -59,7 +62,10 @@ function Shell() {
         </Routes>
       </ErrorBoundary>
       {showTabs && <TabBar />}
+      <UpdateReadyBar aboveTabs={showTabs} />
+      <AddSheetHost />
       <ToastHost />
+      <SupportPromptHost />
     </div>
   );
 }

@@ -29,6 +29,8 @@ export interface User {
   created_at?: string;
   /** Granted by a super admin only (backend #236). Missing on older API versions: treat as false. */
   verified?: boolean;
+  /** The profile picture, relative to the API host (`assetUrl`). Null without one. */
+  avatar_url?: string | null;
 }
 
 /** Someone else's public card (`PublicUserSerializer.summary`): a firm's owner or an article's author. */
@@ -38,6 +40,16 @@ export interface PublicUser {
   avatar_url?: string | null;
   /** Granted by a super admin only (backend #236). Missing on older API versions: treat as false. */
   verified?: boolean;
+}
+
+/** `GET /users/:id` (`PublicUserSerializer.render`): the card plus the public profile page's numbers. */
+export interface PublicUserProfile extends PublicUser {
+  /** When the account was made (a timestamp). */
+  joined_at: string;
+  /** Live firms only. */
+  firms_count: number;
+  /** Published articles only. */
+  articles_count: number;
 }
 
 /** Fields of `PATCH /me`. */
@@ -61,6 +73,77 @@ export interface Category {
   active?: boolean;
 }
 
+/** GET home_banners: «الإعلانات الرئيسية» at the top of Home (`HomeBannerSerializer`). */
+export interface HomeBanner {
+  id: number;
+  title: string;
+  description: string | null;
+  /** Relative to the API host (assetUrl()). The server requires an image; it is also the video's poster. */
+  image_url: string | null;
+  /** MP4, optional and relative; missing on older API versions. */
+  video_url?: string | null;
+  /** https://… link, or firm:12 / article:5 / listing:7 / category:3; null = not tappable. */
+  destination: string | null;
+  position?: number;
+}
+
+/** GET /home (backend Home::Feed): every Home section in one call. */
+export interface HomeDto {
+  /** The caller; null for guests. The only per-caller part of the answer. */
+  user: HomeUser | null;
+  categories: Category[];
+  latest_news: HomeNews;
+  new_in_market: HomeListing[];
+  featured_businesses: Firm[];
+  /** Home shortcuts. Android's Home card reads the full directory (GET emergency_numbers) instead. */
+  emergency_numbers: HomeEmergencyNumber[];
+}
+
+export interface HomeUser {
+  id: number;
+  first_name: string;
+  avatar_initial: string | null;
+  avatar_url: string | null;
+  unread_notifications_count: number;
+}
+
+/** The newest article in full, then the next ones short. */
+export interface HomeNews {
+  featured: Article | null;
+  items: HomeArticle[];
+}
+
+export interface HomeArticle {
+  id: number;
+  /** "" without one: lead with the excerpt. */
+  title: string;
+  kind: ArticleKind;
+  type_label?: string | null;
+  excerpt?: string | null;
+  cover_url?: string | null;
+  published_at: string | null;
+  author?: PublicUser | null;
+  comments_count?: number;
+}
+
+export interface HomeListing {
+  id: number;
+  title: string;
+  cover_thumb_url: string | null;
+  price: number | null;
+  price_type: string;
+  price_text?: string | null;
+  created_at: string | null;
+}
+
+export interface HomeEmergencyNumber {
+  id: number;
+  name: string;
+  number: string;
+  icon?: string | null;
+  home_label?: string | null;
+}
+
 export type FirmStatus = "pending" | "active" | "suspended";
 
 /** What the server lets the caller do with a record. A UI hint: the policy decides every request. */
@@ -69,6 +152,8 @@ export interface FirmCan {
   destroy: boolean;
   moderate: boolean;
   review: boolean;
+  /** Signed in. Android does not read it: the heart shows to everyone and prompts guests. */
+  favorite: boolean;
 }
 
 export interface Firm {
@@ -88,7 +173,17 @@ export interface Firm {
   owner?: PublicUser | null;
   category: Pick<Category, "id" | "name" | "icon" | "icon_url">;
   created_at: string;
+  /** Green check granted by super admins; missing on an older API = not verified. */
+  verified?: boolean;
+  /** First in its category as an ad; only on category-filtered lists. */
+  advertised?: boolean;
+  /** The signed-in user saved it (false for guests). The engagement store overlays this run's changes. */
+  is_favorite?: boolean;
   can?: Partial<FirmCan>;
+  /** Up to five photos; the first is the card's cover. Missing on older API versions. */
+  attachments?: Attachment[];
+  /** The cover photo when the server sends it directly (GET /home featured businesses). */
+  cover_url?: string | null;
 }
 
 /** The body of create / update. Nulls are sent on purpose: a cleared field is cleared on the server. */
@@ -106,11 +201,20 @@ export interface FirmInput {
   status?: FirmStatus;
 }
 
-export type ArticleKind = "news" | "article" | "announcement";
+/** An image of a firm or an article; `url` is relative to the API host (assetUrl()). */
+export interface Attachment {
+  id: number;
+  url: string;
+  content_type?: string | null;
+}
+
+/** The app writes `news` or `deaths`; older posts can still be `article` / `announcement`. */
+export type ArticleKind = "news" | "deaths" | "article" | "announcement";
 export type ReviewStatus = "pending" | "approved" | "rejected";
 
 export interface Article {
   id: number;
+  /** "" when the author wrote none (optional titles): show displayTitle() where one line is needed. */
   title: string;
   body: string;
   kind: ArticleKind;
@@ -118,15 +222,59 @@ export interface Article {
   review_status: ReviewStatus;
   rejection_reason: string | null;
   created_at?: string;
-  author: PublicUser;
-  can?: { update?: boolean; destroy?: boolean; review?: boolean };
+  /** null: the account was deleted since. */
+  author: PublicUser | null;
+  /** Photos in upload order; the first is the cover. Missing on older API versions. */
+  attachments?: Attachment[];
+  /** Count per kind; kinds nobody chose are left out. */
+  reactions?: Partial<Record<ReactionKind, number>>;
+  reactions_count?: number;
+  /** The signed-in user's reaction (null for guests). The engagement store overlays this run's changes. */
+  my_reaction?: ReactionKind | null;
+  comments_count?: number;
+  /** `react` / `comment`: signed in and the article published (or a super admin); false for guests. */
+  can?: {
+    update?: boolean;
+    destroy?: boolean;
+    review?: boolean;
+    favorite?: boolean;
+    react?: boolean;
+    comment?: boolean;
+  };
+}
+
+/** The keys are a contract with the server (Reaction.kinds): like, love, pray. */
+export type ReactionKind = "like" | "love" | "pray";
+
+/** PUT/DELETE articles/:id/reaction → { data: ReactionState } */
+export interface ReactionState {
+  article_id: number;
+  reactions: Partial<Record<ReactionKind, number>>;
+  reactions_count: number;
+  my_reaction: ReactionKind | null;
+}
+
+/** A comment under an article (CommentSerializer); oldest first, 30 a page. */
+export interface Comment {
+  id: number;
+  body: string;
+  /** null: the account was deleted since. */
+  author: PublicUser | null;
+  created_at: string;
+  /** Changed after it was written. */
+  edited: boolean;
+  /** update: its author or a super admin; destroy: its author or a reviewer. */
+  can?: { update?: boolean; destroy?: boolean };
+  commentable_type?: string;
+  commentable_id?: number;
 }
 
 export interface ArticleInput {
   title: string;
   body: string;
   kind: ArticleKind;
-  published_at: string | null;
+  /** Sent on create only (publish now); an edit leaves it out so the server keeps its own. */
+  published_at?: string | null;
 }
 
 export interface AppNotification {
@@ -140,48 +288,342 @@ export interface AppNotification {
   created_at: string;
 }
 
-export interface SubscriptionPlan {
-  id: number;
-  name: string;
-  description?: string | null;
-  price_cents: number;
-  duration_days: number;
-  max_firms: number;
-}
-
-export interface PaymentMethod {
-  key: string;
-  name: string;
-  account: string | null;
-}
-
-/** `status` is what is stored; `state` is derived from the dates. */
-export type SubscriptionState = "pending" | "rejected" | "scheduled" | "current" | "expired";
-
-export interface Subscription {
-  id: number;
-  status: "pending" | "active" | "rejected";
-  state: SubscriptionState;
-  plan: Pick<SubscriptionPlan, "id" | "name" | "duration_days" | "max_firms">;
-  payment_method: string;
-  amount_cents: number;
-  currency?: string;
-  transaction_reference: string;
-  payer_phone: string | null;
-  notes: string | null;
-  has_payment_screenshot: boolean;
-  days_left: number | null;
-  starts_at: string | null;
-  ends_at: string | null;
-  rejection_reason: string | null;
-  created_at: string;
-}
-
 export interface AuthResult {
   token: string;
   user: User;
 }
 
+/** GET app_config `support`. `message` has a server default; the others are null when unset. */
+export interface SupportConfig {
+  instapay: string | null;
+  instapay_link: string | null;
+  vodafone_cash: string | null;
+  message: string | null;
+}
+
+/** GET app_config `contact`. `whatsapp` is digits only. */
+export interface ContactConfig {
+  facebook_url: string | null;
+  whatsapp: string | null;
+}
+
+/** GET app_config. `features` is worked out per caller from the token. */
 export interface AppConfig {
   features: Record<string, boolean>;
+  support?: SupportConfig;
+  contact?: ContactConfig;
+  android?: { min_version_code: number | null };
+  dorfsys_api_url?: string | null;
+}
+
+// Emergency directory (GET emergency_numbers). Same shape as the backend's EmergencyNumberSerializer.
+export interface EmergencyNumberDto {
+  id: number;
+  name: string;
+  number: string;
+  alternative_number: string | null;
+  /** A key of the backend's EmergencyNumber::ICONS; anything unknown is shown as a phone. */
+  icon: string | null;
+  /** Keys of the backend's EmergencyNumber::TAGS (the filters). */
+  tags: string[];
+  show_on_home: boolean;
+  home_label: string | null;
+}
+
+export interface EmergencyCategoryDto {
+  key: string;
+  name: string;
+  numbers: EmergencyNumberDto[];
+}
+
+export interface EmergencyFilterDto {
+  key: string;
+  name: string;
+}
+
+export interface EmergencyDirectoryDto {
+  categories: EmergencyCategoryDto[];
+  filters: EmergencyFilterDto[];
+}
+
+/** POST/DELETE <kind>s/:id/favorite → { data: FavoriteToggle } */
+export interface FavoriteToggle {
+  firm_id?: number;
+  listing_id?: number;
+  article_id?: number;
+  is_favorite: boolean;
+}
+
+// Marketplace (docs/marketplace-api.md; MarketListingSerializer, MarketListingDetailsSerializer).
+export type ListingStatus = "pending" | "active" | "rejected" | "sold" | "expired";
+export type PriceType = "fixed" | "negotiable" | "free";
+export type ListingCondition = "new" | "like_new" | "used";
+export type ReportReason = "fraud" | "prohibited" | "wrong_info" | "duplicate" | "other";
+
+export interface ListingCategory {
+  id: number;
+  name: string;
+  /** phones, appliances, furniture, vehicles, livestock, agriculture, clothes, other */
+  icon: string | null;
+  position: number;
+}
+
+/** Photo paths are relative to the API host: pass them through assetUrl(). */
+export interface ListingImage {
+  id: number;
+  position: number;
+  url: string;
+  thumb_url: string;
+}
+
+/** A listing in the market's lists (browse, favorites). Never carries the seller's phone. */
+export interface Listing {
+  id: number;
+  /** "" without one: show listingTitle() instead. */
+  title: string;
+  /** Whole pounds; null exactly when price_type is "free". */
+  price: number | null;
+  price_type: PriceType;
+  condition: ListingCondition | null;
+  cover_thumb_url: string | null;
+  category: { id: number; name: string; icon: string | null };
+  location_note: string | null;
+  created_at: string;
+  is_favorite: boolean;
+}
+
+/** GET /listings/:id. The owner may open their own listing in any status; others only active ones. */
+export interface ListingDetails extends Listing {
+  description: string | null;
+  status: ListingStatus;
+  expires_at: string | null;
+  images: ListingImage[];
+  /** Kept for old servers; `can` decides when present. */
+  mine: boolean;
+  can?: Partial<{ update: boolean; destroy: boolean; favorite: boolean; report: boolean; review: boolean }>;
+  seller: {
+    id: number;
+    first_name: string | null;
+    verified: boolean;
+    member_since: string | null;
+    active_listings_count: number;
+  } | null;
+  /** Signed-in users only; null for guests. */
+  contact: { phone: string; whatsapp_link: string } | null;
+}
+
+export interface ListingFilters {
+  q?: string;
+  categoryId?: number | null;
+  condition?: ListingCondition;
+  priceType?: PriceType;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: "newest" | "price_asc" | "price_desc";
+  page?: number;
+  perPage?: number;
+}
+
+/** A listing as its owner sees it (ListingSerializer): create, edit and My listings. */
+export interface MyListing {
+  id: number;
+  /** "" without one. */
+  title: string;
+  description: string | null;
+  price: number | null;
+  price_type: PriceType;
+  condition: ListingCondition | null;
+  location_note: string | null;
+  status: ListingStatus;
+  rejection_reason: string | null;
+  category: { id: number; name: string; icon: string | null };
+  cover_thumb_url: string | null;
+  images: ListingImage[];
+  approved_at: string | null;
+  expires_at: string | null;
+  /** Whole days left in the market for an active listing; null otherwise. */
+  days_left: number | null;
+  sold_at: string | null;
+  created_at: string;
+  updated_at: string | null;
+  can?: Partial<{ update: boolean; destroy: boolean }>;
+}
+
+/** The fields of create / edit (`listing[...]` multipart parts). `price` is null for a free item. */
+export interface ListingInput {
+  title: string;
+  categoryId: number;
+  condition: ListingCondition;
+  priceType: PriceType;
+  price: number | null;
+  description: string;
+  locationNote: string;
+}
+
+/** One `images[]` part, in order: the id of a photo the listing keeps, or a new picture. */
+export type ListingPhotoPart = number | Blob;
+// Food delivery: DorfSys's public shapes (Android data/food/FoodDtos.kt, backend docs/food-ordering.md).
+// DorfSys is another company's server: no { data } envelope, each route answers its own object.
+// Money is in piasters (cents). lib/food/dorfsys.ts fills the defaults Android's DTOs have.
+
+/** GET aghour/restaurants (each item) and GET public/restaurants/{slug}. */
+export interface FoodRestaurant {
+  slug: string;
+  name: string;
+  name_ar: string | null;
+  logo_url: string | null;
+  address: string | null;
+  open_now: boolean;
+  accepting_orders: boolean;
+  delivery_fee_cents: number;
+  service_fee_cents: number;
+}
+
+/** GET public/restaurants/{slug}/menu: only what can be ordered right now is listed. */
+export interface FoodMenu {
+  restaurant_slug: string;
+  categories: FoodCategory[];
+}
+
+export interface FoodCategory {
+  id: number;
+  name: string;
+  items: FoodItem[];
+}
+
+/** `price_cents` is the item's price, or its cheapest size's when it has `variants` (then one must be picked). */
+export interface FoodItem {
+  id: number;
+  name: string;
+  description: string;
+  price_cents: number;
+  photo_url: string | null;
+  variants: FoodVariant[];
+  option_groups: FoodOptionGroup[];
+}
+
+/** A size, priced as a whole. */
+export interface FoodVariant {
+  id: number;
+  name: string;
+  name_ar: string;
+  price_cents: number;
+}
+
+/** Extras: "pick one" when `max_choices` is 1, else "pick up to max_choices"; `required` needs a pick. */
+export interface FoodOptionGroup {
+  id: number;
+  name: string;
+  required: boolean;
+  max_choices: number;
+  options: FoodOption[];
+}
+
+export interface FoodOption {
+  id: number;
+  name: string;
+  price_delta_cents: number;
+}
+
+/** One line of POST aghour/restaurants/{slug}/orders. DorfSys prices it: no prices go up. */
+export interface FoodOrderItemRequest {
+  menu_item_id: number;
+  quantity: number;
+  variant_id: number | null;
+  option_ids: number[];
+}
+
+/**
+ * The order body. No name or phone: DorfSys takes them from the DorfSys token. `null` lat/lng and
+ * `variant_id` are sent as null, as Android does (kotlinx explicitNulls).
+ */
+export interface FoodOrderRequest {
+  delivery_address: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  notes: string;
+  items: FoodOrderItemRequest[];
+}
+
+/** 201 (new) or 200 (the same Idempotency-Key replayed). */
+export interface FoodPlacedOrder {
+  tracking_token: string;
+  status_url: string;
+}
+
+/**
+ * An order status: pending, received, preparing, ready, out_for_delivery, delivered, cancelled.
+ * Kept as a string: a status DorfSys adds later must not break the screens (lib/food/status.ts).
+ */
+export type FoodOrderStatus = string;
+
+/** One row of GET aghour/me/orders. */
+export interface FoodOrderSummary {
+  tracking_token: string;
+  restaurant_slug: string;
+  restaurant_name: string;
+  status: FoodOrderStatus;
+  cancel_reason: string | null;
+  total_cents: number;
+  created_at: string | null;
+}
+
+/** GET aghour/me/orders: 20 a page, newest first; `next_before` is the next page's cursor, null at the end. */
+export interface FoodMyOrders {
+  orders: FoodOrderSummary[];
+  next_before: string | null;
+}
+
+export interface FoodOrderLine {
+  name: string;
+  quantity: number;
+  unit_price_cents: number;
+  variant: { name: string; name_ar: string } | null;
+  options: { group_name: string; name: string; price_delta_cents: number }[];
+}
+
+/**
+ * GET aghour/orders/{token} (the user's own orders only) and the answer of POST public/orders/{token}/cancel.
+ * `steps`: when the order reached each status, null when it has not. The delivery address and pin come
+ * only from the aghour route.
+ */
+export interface FoodOrder {
+  status: FoodOrderStatus;
+  cancel_reason: string | null;
+  restaurant_slug: string;
+  created_at: string | null;
+  steps: Record<string, string | null>;
+  items: FoodOrderLine[];
+  subtotal_cents: number;
+  delivery_fee_cents: number;
+  service_fee_cents: number;
+  total_cents: number;
+  restaurant_name: string;
+  restaurant_phone: string | null;
+  delivery_address: string | null;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+}
+
+/** GET aghour/orders/{token}/tracking (inside `data`): only while the order is out for delivery. */
+export interface FoodTracking {
+  status: FoodOrderStatus;
+  /** First name only. */
+  driver: { first_name: string | null } | null;
+  /** Null when the driver sent no fix in the last 5 minutes. */
+  position: FoodPosition | null;
+  /** Straight line to the delivery pin; null without a pin or a position. */
+  distance_m: number | null;
+}
+
+export interface FoodPosition {
+  lat: number;
+  lng: number;
+  recorded_at: string | null;
+}
+
+/** POST dorfsys/token (our backend): a JWT DorfSys accepts for this user, ~15 minutes. */
+export interface DorfsysToken {
+  token: string;
+  expires_at: string;
 }

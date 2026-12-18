@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Explore from "@/features/firms/Explore.jsx";
 import { session } from "@/lib/session";
+import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
 
 globalThis.IntersectionObserver ??= class {
@@ -36,13 +37,17 @@ let spy;
 beforeEach(() => {
   session.signIn({ token: "t", user: testUser() });
   vi.restoreAllMocks();
-  spy = vi
-    .spyOn(globalThis, "fetch")
-    .mockImplementation(async (url) =>
-      String(url).includes("/categories")
-        ? json(200, { data: [{ id: 2, name: "صيدليات" }] })
-        : json(200, { data: [], meta: { total_pages: 1, total: 0 } }),
-    );
+  spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+    String(url).includes("/categories")
+      ? json(200, {
+          data: [
+            { id: 2, name: "صيدليات" },
+            { id: 7, name: "مطاعم" },
+            { id: 3, name: "دكاترة" },
+          ],
+        })
+      : json(200, { data: [], meta: { total_pages: 1, total: 0 } }),
+  );
 });
 
 const firmQueries = () => spy.mock.calls.map(([u]) => new URL(String(u))).filter((u) => u.pathname.endsWith("/firms"));
@@ -53,7 +58,8 @@ describe("Explore", () => {
     expect(await screen.findByDisplayValue("صيدلية")).toBeInTheDocument();
     const last = firmQueries().at(-1);
     expect(last.searchParams.get("q")).toBe("صيدلية");
-    expect(last.searchParams.get("category_id")).toBe("2");
+    expect(last.searchParams.getAll("f[category_id_in][]")).toEqual(["2"]);
+    expect(last.searchParams.has("category_id")).toBe(false);
   });
 
   it("writes the search to the URL after typing", async () => {
@@ -74,6 +80,106 @@ describe("Explore", () => {
   it("ignores a malformed category", async () => {
     open("/explore?category=abc");
     await screen.findByDisplayValue("");
-    expect(firmQueries().at(-1).searchParams.has("category_id")).toBe(false);
+    expect(firmQueries().at(-1).searchParams.has("f[category_id_in][]")).toBe(false);
+  });
+
+  it("applies several categories from the filter sheet", async () => {
+    open("/explore");
+    fireEvent.click(await screen.findByRole("button", { name: S.exploreFilters }));
+    const sheet = await screen.findByRole("dialog", { name: S.exploreFilters });
+    fireEvent.click(await within(sheet).findByRole("checkbox", { name: "مطاعم" }));
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: "صيدليات" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: S.exploreFiltersApply }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(decodeURIComponent(screen.getByTestId("where").textContent)).toBe("?category=2,7");
+    await waitFor(() => expect(firmQueries().at(-1).searchParams.getAll("f[category_id_in][]")).toEqual(["2", "7"]));
+    const button = screen.getByRole("button", { name: `${S.exploreFilters} (2)` });
+    expect(button).toHaveTextContent("٢");
+    expect(screen.getByRole("button", { name: "مطاعم", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "صيدليات", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.all, pressed: false })).toBeInTheDocument();
+  });
+
+  it("clears the picks with «مسح» and drops unapplied picks on close", async () => {
+    open("/explore?category=7,2");
+    fireEvent.click(await screen.findByRole("button", { name: `${S.exploreFilters} (2)` }));
+    let sheet = screen.getByRole("dialog");
+    expect(await within(sheet).findByRole("checkbox", { name: "مطاعم" })).toBeChecked();
+    fireEvent.click(within(sheet).getByRole("button", { name: S.exploreFiltersClear }));
+    expect(within(sheet).getByRole("checkbox", { name: "مطاعم" })).not.toBeChecked();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(decodeURIComponent(screen.getByTestId("where").textContent)).toBe("?category=7,2");
+
+    fireEvent.click(screen.getByRole("button", { name: `${S.exploreFilters} (2)` }));
+    sheet = screen.getByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: S.exploreFiltersClear }));
+    fireEvent.click(within(sheet).getByRole("button", { name: S.exploreFiltersApply }));
+    expect(screen.getByTestId("where").textContent).toBe("");
+    await waitFor(() => expect(firmQueries().at(-1).searchParams.has("f[category_id_in][]")).toBe(false));
+    expect(screen.getByRole("button", { name: S.exploreFilters })).toBeInTheDocument();
+  });
+
+  it("a chip replaces the selection and «الكل» clears it", async () => {
+    open("/explore?category=2,7");
+    fireEvent.click(await screen.findByRole("button", { name: "دكاترة" }));
+    expect(decodeURIComponent(screen.getByTestId("where").textContent)).toBe("?category=3");
+    await waitFor(() => expect(firmQueries().at(-1).searchParams.getAll("f[category_id_in][]")).toEqual(["3"]));
+    fireEvent.click(screen.getByRole("button", { name: S.all }));
+    expect(screen.getByTestId("where").textContent).toBe("");
+  });
+
+  it("shows the empty message with a hint to drop the filter", async () => {
+    open("/explore");
+    expect(await screen.findByText(/مفيش نتايج\./)).toBeInTheDocument();
+  });
+});
+
+describe("Explore results (Android FirmCard)", () => {
+  const FIRMS = [
+    {
+      id: 1,
+      name: "صيدلية النور",
+      phone: "01012345678",
+      whatsapp: null,
+      address: "شارع المحطة",
+      latitude: 30.36,
+      longitude: 31.21,
+      category: { id: 2, name: "صيدليات", icon_url: "/api/v1/categories/2/icon" },
+    },
+  ];
+  beforeEach(() => {
+    spy.mockImplementation(async (url) =>
+      String(url).includes("/categories")
+        ? json(200, { data: [{ id: 2, name: "صيدليات", icon_url: "/api/v1/categories/2/icon" }] })
+        : json(200, { data: FIRMS, meta: { total_pages: 1, total: 79 } }),
+    );
+  });
+
+  it("writes the count in Arabic-Indic digits", async () => {
+    open("/explore");
+    expect(await screen.findByText("٧٩ منشأة")).toBeInTheDocument();
+  });
+
+  it("shows each firm as a card with call and WhatsApp", async () => {
+    open("/explore");
+    expect(await screen.findByRole("button", { name: "صيدلية النور" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: S.call })).toHaveAttribute("href", "tel:01012345678");
+    expect(screen.getByRole("link", { name: S.whatsapp })).toHaveAttribute("href", "https://wa.me/201012345678");
+  });
+
+  it("puts the category image on its chip", async () => {
+    open("/explore");
+    const chip = await screen.findByRole("button", { name: "صيدليات" });
+    await waitFor(() => expect(chip.querySelector("img")?.getAttribute("src")).toContain("/categories/2/icon"));
+    expect(screen.getByRole("button", { name: S.all }).querySelector("svg")).not.toBeNull();
+  });
+
+  it("names the search field and clears it", async () => {
+    open("/explore?q=صيدلية");
+    const field = await screen.findByRole("searchbox", { name: S.exploreSearchLabel });
+    fireEvent.click(screen.getByRole("button", { name: S.clearSearch }));
+    expect(field).toHaveValue("");
   });
 });

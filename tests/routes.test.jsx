@@ -11,7 +11,7 @@ describe("route registry", () => {
   });
 
   it("derives the tab bar paths from the tab flag", () => {
-    expect(TAB_PATHS).toEqual(["/", "/explore", "/news", "/account"]);
+    expect(new Set(TAB_PATHS)).toEqual(new Set(["/", "/explore", "/news", "/market", "/food"]));
   });
 
   it("only uses known guards", () => {
@@ -45,8 +45,34 @@ describe("route registry", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/explore?category=12");
   });
 
+  it("no longer ships plans or payments screens", () => {
+    const paths = routes.map((r) => r.path);
+    expect(paths.filter((p) => /plans|pay/.test(p))).toEqual([]);
+  });
+
+  it("routes the emergency directory, public and without the tab bar", () => {
+    const r = routes.find((x) => x.path === "/emergency");
+    expect(r).toBeDefined();
+    expect(r.guards).toBeUndefined();
+    expect(TAB_PATHS).not.toContain("/emergency");
+  });
+
+  it("keeps the food order screens behind ordering and an account", () => {
+    expect(routes.find((r) => r.path === "/food/orders").guards).toEqual(["foodOrdering", "user"]);
+    expect(routes.find((r) => r.path === "/food/orders/:token").guards).toEqual(["foodOrdering", "user"]);
+  });
+
   it("keeps reviewer screens behind the reviewer guard", () => {
     expect(routes.find((r) => r.path === "/review").guards).toEqual(["reviewer"]);
+  });
+
+  it("keeps selling for signed-in users", () => {
+    for (const path of ["/market/new", "/market/:id/edit", "/my-listings"])
+      expect(routes.find((r) => r.path === path).guards).toEqual(["user"]);
+  });
+
+  it("keeps favorites for signed-in users", () => {
+    expect(routes.find((r) => r.path === "/favorites").guards).toEqual(["user"]);
   });
 });
 

@@ -37,8 +37,7 @@ VITE_API_URL=http://localhost:3000/api/v1/ npx vite build --outDir /tmp/aghour-l
 npx vite preview --outDir /tmp/aghour-local --port 4175
 ```
 
-Register a throwaway user in the app. To test plans locally, enable the flag in the dev database only:
-`bin/rails runner 'FeatureFlag.find_by!(key: "plans").update!(enabled: true)'`.
+Register a throwaway user in the app.
 
 ## Releases and versions
 
@@ -72,20 +71,22 @@ https://village-platform.github.io/pwa/
 - Pages has no rewrites, so the workflow copies `index.html` to `404.html`: a deep link such as
   `/pwa/firms/12` loads the app (with HTTP status 404, which browsers and iOS ignore).
 - Pages sends `Cache-Control: max-age=600` for every file and it cannot be changed. The service worker
-  still updates: browsers check `sw.js` past the HTTP cache, and new builds take over on next launch.
+  still updates: browsers check `sw.js` past the HTTP cache. A new build installs in the background and
+  waits; the app shows "update ready" and switches only when the user taps it (see Design notes).
 - Custom domain later (e.g. `app.dorfsys.com`): add it under Settings → Pages, a CNAME record at
   Cloudflare, and the repository variable `BASE_PATH=/`. Then set the backend's `CORS_ORIGINS`.
 
 ## v1 scope (same behaviour as the Android app for guests and normal users)
 
 - **Everyone:** Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
-  latest news, pull to refresh), Explore, Firm, News, Article, Notifications, appearance dialog (حسابي), install guide,
-  offline reading.
+  latest news, emergency numbers card, pull to refresh), Explore, Firm, News, Article, Notifications, appearance
+  dialog (حسابي), install guide, offline reading, emergency directory (`/emergency`: works offline from a bundled
+  list and the last saved copy, search that ignores Arabic spelling differences, filters, one-tap `tel:` calls).
 - **Guests:** Login / Register (return to the screen that asked), guest inbox via `X-Installation-Id`
-  (empty until web push registers the device), Plans when the `plans` flag is on.
-- **Signed in:** profile with subscription card, My firms, add / edit / delete a firm (location by GPS,
+  (empty until web push registers the device).
+- **Signed in:** profile, My firms, add / edit / delete a firm (location by GPS,
   Google Maps link or numbers), owner controls on the firm page, add / edit / delete an article,
-  Plans → Pay → Payments (behind the `plans` flag), edit profile, change password, delete account,
+  edit profile, change password, delete account,
   logout.
 - **Also signed in:** My articles with review status, unread filter.
 - **Reviewers (`admin`, `super_admin`):** the review queue (`/review`), and approve / reject with a
@@ -134,7 +135,7 @@ reports, and import converted modules without an extension.
 ### Adding a feature
 
 1. Create `src/features/<name>/` with the screens, and a `routes.tsx` (or `.jsx`) exporting
-   `routes = [{ path, element, guards?, tab? }]`. Guards: `"user"`, `"reviewer"`, `"plans"`.
+   `routes = [{ path, element, guards?, tab? }]`. Guards: `"user"`, `"reviewer"`.
 2. Add one import and one spread in `src/routes.jsx`.
 3. New endpoints go in `src/api/<domain>.ts` (add the response types to `src/api/types.ts`) and are
    spread into `Api` in `src/api/endpoints.ts`.
@@ -147,6 +148,11 @@ reports, and import converted modules without an extension.
 ## Design notes
 
 - **No API changes.** Same endpoints, params and bodies as `AghourApi.kt`; the shipped Android app is untouched.
+- **Food ordering (DorfSys):** menus and orders go from the browser straight to DorfSys
+  (`src/lib/food/dorfsys.ts`, its own `fetch` wrapper: DorfSys's CORS allows none of our `X-App-*`
+  headers). Our backend only signs the DorfSys token (`POST dorfsys/token`, the endpoint Android uses),
+  kept in memory. Each checkout sends one `Idempotency-Key`, saved with the body before the request
+  (`src/lib/food/checkoutStore.ts`), so a retry never places a second order.
 - **Auth:** bearer JWT in `localStorage` (guest token when signed out, like Android's `AuthInterceptor`;
   a 401 on the user token signs out). Trade-off: readable by any script on the origin (XSS), unlike an
   httpOnly cookie. Cookie auth (same-site `app.`/`api.` subdomains, or a Vercel `/api` rewrite) needs
@@ -157,6 +163,12 @@ reports, and import converted modules without an extension.
   PWA's origin once deployed.
 - **Offline:** the app shell is precached; `categories`, `firms`, `articles` GETs are NetworkFirst
   (3 s timeout, 7-day cache); category icons are CacheFirst (the server versions them with `?v=`).
+- **Updates** (`src/lib/swUpdate.ts`, like Android's flexible in-app update): `registerType: "prompt"`. A new
+  deploy installs and waits; `UpdateReadyBar` shows «نزّلنا نسخة جديدة من التطبيق» and «حدّث دلوقتي»
+  activates it and reloads. Nothing reloads by itself, so a half-filled form survives. The app checks for a
+  new `sw.js` every hour and when it returns to the foreground (at most hourly), because a standalone app
+  can stay open for days. Closing every window of the app also picks up the waiting build on next launch.
+  Never add `skipWaiting` to the workbox config or `public/push-sw.js`: it would bring back unprompted reloads.
 - **Tokens:** colours in `src/index.css` mirror `ui/theme/Theme.kt`; Noto Sans Arabic font and logos are copied
   from the Android app.
 - **Deep links:** `/firms/:id`, `/news/:id`, `/explore?category=:id` match the server's
@@ -176,7 +188,7 @@ own chunks.
 create a key pair under Cloud Messaging → Web Push certificates for `VITE_FIREBASE_VAPID_KEY`.
 
 **Analytics** (`src/lib/analytics.ts`): screen views, login, sign-up, search, share, contacting a firm
-(call, WhatsApp, map), opening a notification, submitting a firm or article, a subscription request and
+(call, WhatsApp, map), opening a notification, submitting a firm or article and
 turning push on. Users are tagged by numeric id and role only. Errors (uncaught errors, unhandled promise
 rejections and crashes caught by the error boundary) go to Analytics as `exception` events, because
 Crashlytics has no web SDK.

@@ -1,26 +1,36 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { useLoad, useShare } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
-import { firmStatusLabel, firmStatusTone, mapUrl, whatsappUrl } from "../../lib/format";
+import { firmStatusLabel, firmStatusTone, whatsappUrl } from "../../lib/format";
+import { directionsUrl, mapShareUrl, placeUrl } from "../../lib/mapLinks";
 import { S } from "../../lib/strings";
+import { deepLink, firmShareText, shareSignature } from "../../lib/shareTexts";
 import Icon from "../../components/Icon.jsx";
+import FavoriteButton from "../../components/FavoriteButton";
 import { track } from "../../lib/analytics";
+import LinkifiedText from "../../components/LinkifiedText";
+import { recordPositive } from "../../lib/supportPrompt";
 import ReviewControls from "../../components/ReviewControls.jsx";
+import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
+import { canDelete, canEdit } from "../../lib/access";
 import { toast } from "../../components/Toast.jsx";
 import {
   Badge,
-  DangerButton,
-  Dialog,
   ErrorBanner,
-  FirmSubtitle,
+  FirmVerifiedBadge,
   GhostButton,
+  PhotoOrMark,
   ScreenTitle,
   SkeletonRows,
   SurfaceCard,
+  VerifiedBadge,
 } from "../../components/ui.jsx";
-import { asset } from "../../lib/asset";
+import UserAvatar from "../../components/UserAvatar.jsx";
+import ImageViewer from "../../components/ImageViewer.jsx";
+import { WHATSAPP_GREEN } from "../../components/FirmCard.jsx";
+import MapPreview from "../../components/map/MapPreview";
 
 /**
  * Which controls to show. The server sends them in `can` (its FirmPolicy); without it, the same
@@ -29,10 +39,9 @@ import { asset } from "../../lib/asset";
  */
 function access(firm, user) {
   const isAdmin = user?.role === "super_admin";
-  const owns = isAdmin || (user && firm.owner_id === user.id);
   return {
-    edit: firm.can?.update ?? !!owns,
-    destroy: firm.can?.destroy ?? !!owns,
+    edit: canEdit(firm, user) || (firm.can?.update == null && isAdmin),
+    destroy: canDelete(firm, user) || (firm.can?.destroy == null && isAdmin),
     moderate: firm.can?.moderate ?? isAdmin,
     // Only the server says so (no fallback): a reviewer may approve or reject what is pending.
     review: firm.can?.review ?? false,
@@ -47,7 +56,11 @@ export default function Firm() {
   const { data: loaded, error, loading, reload } = useLoad(() => Api.firm(id).then((r) => r.data), [id, user?.id]);
   const shareFirm = useShare();
   const [override, setOverride] = useState(null); // firm after approve / suspend
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
+  const [viewerStart, setViewerStart] = useState(null);
   const firm = override?.id === loaded?.id ? override : loaded;
+  const [page, setPage] = useState(0);
 
   if (!firm) {
     return (
@@ -58,124 +71,209 @@ export default function Firm() {
     );
   }
 
-  const share = () =>
-    shareFirm({ title: firm.name, text: [firm.name, firm.address, firm.phone].filter(Boolean).join("\n") });
+  const photos = firm.attachments ?? [];
   const phone = firm.phone?.trim() || null;
   const wa = firm.whatsapp?.trim() || phone;
   const hasCoords = firm.latitude != null && firm.longitude != null;
+  const share = () =>
+    shareFirm({
+      title: firm.name,
+      text: firmShareText(
+        {
+          name: firm.name,
+          category: firm.category?.name,
+          address: firm.address,
+          phone: firm.phone,
+          mapsLink: hasCoords ? mapShareUrl(firm.latitude, firm.longitude) : null,
+        },
+        shareSignature(deepLink(`firms/${firm.id}`)),
+      ),
+      contentType: "firm",
+      id: firm.id,
+    });
+  const copy = (text) => {
+    // Inside the click handler, so it counts as a user gesture (needed on iOS).
+    navigator.clipboard?.writeText(text).then(
+      () => toast(S.copied),
+      () => {},
+    );
+  };
+  const trackMap = () => track("contact_firm", { method: "map", firm_id: firm.id });
   const can = access(firm, user);
+  const back = () => (history.length > 1 ? nav(-1) : nav("/"));
+  const remove = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await Api.deleteFirm(firm.id);
+      recordPositive();
+      toast(S.firmDeleted);
+      back();
+    } catch (e) {
+      setDeleteError(e);
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="pb-10">
-      {/* Photo header with the back / share buttons on top (Android SheetLayout). */}
-      <div className="relative h-[190px]">
-        <img src={asset("brand/brand_scene.jpg")} alt="" className="absolute inset-0 w-full h-full object-cover" />
-        <div className="absolute inset-0 bg-black/30" />
-        <div className="relative flex justify-between p-3 pt-safe">
-          <Overlay onClick={() => (history.length > 1 ? nav(-1) : nav("/"))} label={S.back} icon="back" />
+      {/* Gallery header (Android FirmDetailScreen): the firm's photos, swiped, or the app mark on a soft
+          surface when it has none; back, share, heart and the owner's ⋮ on top. */}
+      <div className="relative h-[300px]">
+        <Gallery photos={photos} page={page} onPage={setPage} onOpen={setViewerStart} />
+        <div className="absolute inset-x-0 top-0 flex items-center gap-2 p-3 pt-safe">
+          <Overlay onClick={back} label={S.back} icon="back" />
+          <div className="flex-1" />
           <Overlay onClick={share} label={S.share} icon="share" />
-        </div>
-      </div>
-
-      <div className="-mt-6 relative rounded-t-3xl bg-page p-5 space-y-4">
-        {firm.status !== "active" && <Badge tone={firmStatusTone(firm.status)}>{firmStatusLabel(firm, S)}</Badge>}
-        {/* Only the owner and reviewers can open a firm that is not active, so only they see this. */}
-        {firm.status !== "active" && firm.rejection_reason && (
-          <p className="rounded-xl bg-bad/10 p-3 text-sm text-bad">
-            <span className="font-bold">{S.rejectReason}: </span>
-            {firm.rejection_reason}
-          </p>
-        )}
-        <div className="space-y-0.5">
-          <h1 className="text-2xl font-black">{firm.name}</h1>
-          <FirmSubtitle firm={firm} />
-        </div>
-
-        <div className="grid grid-cols-3 gap-2.5">
-          <Tile
-            icon="phone"
-            label={S.call}
-            href={phone && `tel:${phone}`}
-            onClick={() => track("contact_firm", { method: "call", firm_id: firm.id })}
-            color="#1A7F37"
-            dark="#3FB950"
-          />
-          <Tile
-            icon="chat"
-            label={S.whatsapp}
-            href={wa && whatsappUrl(wa)}
-            onClick={() => track("contact_firm", { method: "whatsapp", firm_id: firm.id })}
-            color="#25D366"
-            dark="#25D366"
-          />
-          <Tile
-            icon="place"
-            onClick={() => track("contact_firm", { method: "map", firm_id: firm.id })}
-            label={S.location}
-            href={hasCoords && mapUrl(firm.latitude, firm.longitude)}
-            color="#D1242F"
-            dark="#FF7B72"
+          <FavoriteButton kind="firm" id={firm.id} server={firm.is_favorite} overPhoto />
+          <OwnerItemMenu
+            overPhoto
+            label={S.manageFirm}
+            deleteTitle={S.deleteFirmTitle}
+            deleteBody={S.deleteFirmBody(firm.name)}
+            onEdit={can.edit ? () => nav(`/firms/${firm.id}/edit`) : null}
+            onDelete={can.destroy ? remove : null}
+            busy={deleting}
           />
         </div>
-
-        {/* Contact details in one card, as in the designs. A missing value is left out, not shown as "—". */}
-        {(firm.address?.trim() || firm.working_hours?.trim() || firm.phone?.trim()) && (
-          <SurfaceCard className="p-3 space-y-2.5">
-            <Info icon="place" value={firm.address} />
-            <Info icon="clock" value={firm.working_hours} />
-            <Info icon="phoneAndroid" value={firm.phone} ltr />
-          </SurfaceCard>
-        )}
-
-        {firm.description?.trim() && (
+        {photos.length > 1 && (
           <>
-            <hr className="border-line" />
-            <p className="leading-relaxed whitespace-pre-line">{firm.description}</p>
-          </>
-        )}
-
-        {can.review && firm.status === "pending" && (
-          <>
-            <hr className="border-line" />
-            <div className="space-y-2">
-              <h2 className="font-bold">{S.reviewFirmTitle}</h2>
-              <ReviewControls kind="firm" id={firm.id} onChanged={(f) => setOverride(f)} />
+            <div className="absolute bottom-8 inset-x-0 flex justify-center gap-[5px] pointer-events-none">
+              {photos.map((p, i) => (
+                <span
+                  key={p.id}
+                  className={`h-1.5 rounded-full bg-white ${i === page ? "w-[18px]" : "w-1.5 opacity-55"}`}
+                />
+              ))}
             </div>
-          </>
-        )}
-
-        {(can.edit || can.destroy) && (
-          <>
-            <hr className="border-line" />
-            <ManageControls
-              firm={firm}
-              can={can}
-              onEdit={() => nav(`/firms/${firm.id}/edit`)}
-              onChanged={(f) => setOverride(f)}
-              onDeleted={() => {
-                toast(S.firmDeleted);
-                nav(-1);
-              }}
-            />
+            <span className="absolute bottom-7 start-3.5 rounded-[10px] bg-black/55 px-[9px] py-0.5 text-xs text-white pointer-events-none">
+              {S.imageCounter(page + 1, photos.length)}
+            </span>
           </>
         )}
       </div>
+
+      <div className="-mt-5 relative rounded-t-3xl bg-page pt-[18px] pb-3 space-y-3.5">
+        {photos.length > 1 && <Thumbs photos={photos} page={page} onPick={setPage} />}
+        <div className="px-4 space-y-3.5">
+          <ErrorBanner error={deleteError} />
+          {firm.status !== "active" && <Badge tone={firmStatusTone(firm.status)}>{firmStatusLabel(firm, S)}</Badge>}
+          {/* Only the owner and reviewers can open a firm that is not active, so only they see this. */}
+          {firm.status !== "active" && firm.rejection_reason && (
+            <p className="rounded-xl bg-bad/10 p-3 text-sm text-bad">
+              <span className="font-bold">{S.rejectReason}: </span>
+              {firm.rejection_reason}
+            </p>
+          )}
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <h1 className="text-2xl font-extrabold">{firm.name}</h1>
+              <FirmVerifiedBadge verified={firm.verified} size={22} />
+            </div>
+            {firm.category?.name && <Badge tone="gray">{firm.category.name}</Badge>}
+          </div>
+
+          <div className="flex gap-2">
+            <ContactButton
+              primary
+              icon="phone"
+              label={S.call}
+              href={phone && `tel:${phone}`}
+              onClick={() => track("contact_firm", { method: "call", firm_id: firm.id })}
+              className="flex-[1.4]"
+            />
+            <ContactButton
+              icon="whatsapp"
+              label={S.whatsapp}
+              href={wa && whatsappUrl(wa)}
+              onClick={() => track("contact_firm", { method: "whatsapp", firm_id: firm.id })}
+              tint={WHATSAPP_GREEN}
+            />
+            <ContactButton
+              icon="directions"
+              label={S.directions}
+              href={hasCoords && directionsUrl(firm.latitude, firm.longitude)}
+              onClick={trackMap}
+            />
+          </div>
+
+          {/* Address and phone are left out when missing; the hours say so, since people ask. */}
+          <SurfaceCard className="divide-y divide-line">
+            {firm.address?.trim() && (
+              <InfoItem icon="place" label={S.address} value={firm.address.trim()} onCopy={copy} />
+            )}
+            <InfoItem
+              icon="clock"
+              label={S.workingHours}
+              value={firm.working_hours?.trim() || S.noWorkingHours}
+              muted={!firm.working_hours?.trim()}
+            />
+            {phone && <InfoItem icon="phoneAndroid" label={S.phone} value={phone} ltr onCopy={copy} />}
+          </SurfaceCard>
+
+          {firm.description?.trim() && (
+            <section className="space-y-2">
+              <h2 className="font-bold">{S.aboutFirm}</h2>
+              <SurfaceCard className="p-4">
+                <LinkifiedText text={firm.description} className="leading-relaxed whitespace-pre-line" />
+              </SurfaceCard>
+            </section>
+          )}
+
+          {hasCoords && (
+            <section className="space-y-2">
+              <h2 className="font-bold">{S.location}</h2>
+              <MapPreview
+                latitude={firm.latitude}
+                longitude={firm.longitude}
+                title={firm.name}
+                onOpen={() => {
+                  trackMap();
+                  window.open(placeUrl(firm.latitude, firm.longitude), "_blank", "noopener");
+                }}
+              />
+            </section>
+          )}
+
+          {/* Staff-owned firms have no owner card (owner null). */}
+          {firm.owner && <OwnerCard owner={firm.owner} onClick={() => nav(`/users/${firm.owner.id}`)} />}
+
+          {can.review && firm.status === "pending" && (
+            <>
+              <hr className="border-line" />
+              <div className="space-y-2">
+                <h2 className="font-bold">{S.reviewFirmTitle}</h2>
+                <ReviewControls kind="firm" id={firm.id} onChanged={(f) => setOverride(f)} />
+              </div>
+            </>
+          )}
+
+          {can.moderate && (
+            <>
+              <hr className="border-line" />
+              <ManageControls firm={firm} onChanged={(f) => setOverride(f)} />
+            </>
+          )}
+        </div>
+      </div>
+      {viewerStart != null && (
+        <ImageViewer urls={photos.map((p) => p.url)} start={viewerStart} onClose={() => setViewerStart(null)} />
+      )}
     </div>
   );
 }
 
-/** Owner / super-admin actions, kept apart so a failed request shows its error under the buttons. */
-function ManageControls({ firm, can, onEdit, onChanged, onDeleted }) {
+/** Super-admin approve / suspend, kept apart so a failed request shows its error under the button. */
+function ManageControls({ firm, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [confirm, setConfirm] = useState(false);
 
-  const run = async (fn) => {
+  const toggle = async () => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await fn();
+      onChanged((await Api.setFirmStatus(firm.id, firm.status === "active" ? "suspended" : "active")).data);
     } catch (e) {
       setError(e);
     } finally {
@@ -186,49 +284,32 @@ function ManageControls({ firm, can, onEdit, onChanged, onDeleted }) {
   return (
     <div className="space-y-2">
       <h2 className="font-bold">{S.manageFirm}</h2>
-      <div className="flex gap-2">
-        {can.edit && (
-          <GhostButton className="flex-1" onClick={onEdit}>
-            {S.edit}
-          </GhostButton>
-        )}
-        {/* Owners cannot approve their own firm. */}
-        {can.moderate && (
-          <GhostButton
-            className="flex-1"
-            disabled={busy}
-            onClick={() =>
-              run(async () =>
-                onChanged((await Api.setFirmStatus(firm.id, firm.status === "active" ? "suspended" : "active")).data),
-              )
-            }
-          >
-            {firm.status === "active" ? S.suspend : S.approve}
-          </GhostButton>
-        )}
-        {can.destroy && (
-          <DangerButton className="flex-1" disabled={busy} onClick={() => setConfirm(true)}>
-            {S.delete}
-          </DangerButton>
-        )}
-      </div>
+      <GhostButton className="w-full" disabled={busy} onClick={toggle}>
+        {firm.status === "active" ? S.suspend : S.approve}
+      </GhostButton>
       <ErrorBanner error={error} />
-      {confirm && (
-        <Dialog
-          danger
-          title={S.deleteFirmTitle}
-          body={S.deleteFirmBody(firm.name)}
-          confirm={S.delete}
-          onCancel={() => setConfirm(false)}
-          onConfirm={() => {
-            setConfirm(false);
-            run(async () => {
-              await Api.deleteFirm(firm.id);
-              onDeleted();
-            });
-          }}
-        />
-      )}
+    </div>
+  );
+}
+
+/** «صاحب المنشأة»: the owner's avatar, name and badge; opens their public profile. */
+function OwnerCard({ owner, onClick }) {
+  return (
+    <div className="space-y-2">
+      <h2 className="font-bold">{S.ownerSection}</h2>
+      <button type="button" onClick={onClick} className="w-full text-start">
+        <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
+          <UserAvatar user={owner} size={46} round />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <p className="font-bold truncate">{owner.name}</p>
+              <VerifiedBadge verified={owner.verified} />
+            </div>
+            <p className="text-sm text-brand">{S.viewProfile}</p>
+          </div>
+          <Icon name="chevron" className="text-muted" />
+        </SurfaceCard>
+      </button>
     </div>
   );
 }
@@ -247,16 +328,84 @@ function Overlay({ onClick, label, icon }) {
 }
 
 /**
- * Call / WhatsApp / map tile. The tile is neutral like every card in the designs; only the icon keeps
- * its own colour so the three actions stay recognisable. Grey and inert when the firm has no such data.
+ * The firm's photos side by side, one per screen width, swiped with scroll snapping (Android
+ * HorizontalPager); a tap opens the full-screen viewer. No photos: the app mark on `surface2`.
  */
-function Tile({ icon, label, href, onClick, color, dark }) {
-  const isDark = document.documentElement.classList.contains("dark");
-  const c = isDark ? dark : color;
+function Gallery({ photos, page, onPage, onOpen }) {
+  const pager = useRef(null);
+  const shown = useRef(page);
+  // A thumbnail tap moves the pager; a swipe moves the thumbnails (through onPage).
+  useEffect(() => {
+    if (shown.current === page) return;
+    shown.current = page;
+    pager.current?.children[page]?.scrollIntoView?.({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [page]);
+  if (!photos.length) return <PhotoOrMark markFraction={0.4} className="size-full" />;
+  return (
+    <div
+      ref={pager}
+      className="size-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar"
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        if (!el.clientWidth) return;
+        const i = Math.round(Math.abs(el.scrollLeft) / el.clientWidth);
+        if (i !== shown.current) {
+          shown.current = i;
+          onPage(i);
+        }
+      }}
+    >
+      {photos.map((p, i) => (
+        <PhotoOrMark
+          key={p.id}
+          url={p.url}
+          onClick={() => onOpen(i)}
+          label={S.viewPhoto}
+          className="w-full h-full shrink-0 snap-center"
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Thumbnails under the gallery when there is more than one photo; the current one has a green ring. */
+function Thumbs({ photos, page, onPick }) {
+  return (
+    <div className="flex gap-2 overflow-x-auto no-scrollbar px-4">
+      {photos.map((p, i) => {
+        const on = i === page;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => onPick(i)}
+            aria-label={S.imageCounter(i + 1, photos.length)}
+            aria-pressed={on}
+            className={`size-[58px] shrink-0 rounded-xl ${on ? "border-[2.5px] border-primary p-[3px]" : ""}`}
+          >
+            <PhotoOrMark
+              url={p.url}
+              markFraction={0.5}
+              className={`size-full ${on ? "rounded-[9px]" : "rounded-xl"}`}
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Call (filled green, the main action), WhatsApp and directions (outlined). Greyed and inert when the
+ * firm has no such data (Android ContactButton).
+ */
+function ContactButton({ icon, label, href, onClick, primary = false, tint, className = "flex-1" }) {
+  const base = `h-[50px] min-w-0 flex items-center justify-center gap-1.5 rounded-[14px] text-sm font-bold ${className}`;
   if (!href) {
     return (
-      <span className="flex flex-col items-center gap-1 rounded-xl border border-line bg-surface py-3 text-sm font-bold text-muted">
-        <Icon name={icon} className="text-line" /> {label}
+      <span aria-disabled="true" className={`${base} bg-surface border border-line text-muted`}>
+        <Icon name={icon} size={20} className="text-line" />
+        {label}
       </span>
     );
   }
@@ -266,23 +415,40 @@ function Tile({ icon, label, href, onClick, color, dark }) {
       onClick={onClick}
       target={href.startsWith("http") ? "_blank" : undefined}
       rel="noreferrer"
-      className="flex flex-col items-center gap-1 rounded-xl border border-line bg-surface py-3 text-sm font-bold active:bg-surface2"
+      className={`${base} ${primary ? "bg-primary text-onPrimary" : "bg-surface border border-line text-ink active:bg-surface2"}`}
     >
-      <span style={{ color: c }}>
-        <Icon name={icon} />
+      <span
+        className={primary ? undefined : tint ? undefined : "text-brand"}
+        style={tint ? { color: tint } : undefined}
+      >
+        <Icon name={icon} size={20} />
       </span>
       {label}
     </a>
   );
 }
 
-/** One contact detail; renders nothing when the firm has no such value. */
-function Info({ icon, value, ltr }) {
-  if (!value?.trim()) return null;
+/** One row of the info card: icon, a small label, the value, and a copy button when given one. */
+function InfoItem({ icon, label, value, muted = false, ltr = false, onCopy }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <Icon name={icon} size={20} className="text-brand" />
-      <span dir={ltr ? "ltr" : undefined}>{value.trim()}</span>
+    <div className="flex items-start gap-3 px-3.5 py-3">
+      <Icon name={icon} size={22} className="text-brand" />
+      <div className="flex-1 min-w-0">
+        <p className="text-xs text-muted">{label}</p>
+        <p className={`text-sm ${muted ? "text-muted" : "text-ink"}`}>
+          <span dir={ltr ? "ltr" : "auto"}>{value}</span>
+        </p>
+      </div>
+      {onCopy && (
+        <button
+          type="button"
+          onClick={() => onCopy(value)}
+          aria-label={S.copy}
+          className="size-9 -my-1.5 shrink-0 grid place-items-center rounded-full text-muted active:bg-surface2"
+        >
+          <Icon name="copy" size={18} />
+        </button>
+      )}
     </div>
   );
 }
