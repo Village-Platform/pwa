@@ -517,6 +517,18 @@ export const S = {
   zoom: "تكبير",
   confirm: "تأكيد",
   errorImageUnreadable: "معرفناش نقرا الصورة. اختار صورة تانية.",
+  // social-profile (حسابي: cover, stats, tabs and the settings sheet)
+  settings: "الإعدادات",
+  addNew: "ضيف جديد",
+  statFavorites: "مفضلة",
+  tabMyFirms: "منشآتي",
+  tabFavorites: "المفضلة",
+  tabMyPosts: "منشوراتي",
+  manage: "إدارة",
+  emptyMyFirms: "لسه مضفتش أي منشأة",
+  emptyFavorites: "دوس على القلب في أي منشأة عشان يظهر هنا",
+  emptyMyPosts: "لسه منشرتش أي خبر",
+  sectionApp: "التطبيق",
   // My articles
   myArticles: "أخباري",
   noMyArticles: "لسه مضفتش أي خبر. دوس + عشان تضيف خبر.",
