@@ -2,12 +2,72 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Article from "@/features/news/Article.jsx";
+import ToastHost from "@/components/Toast.jsx";
 import { session } from "@/lib/session";
+import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
+
+const ARTICLE = {
+  id: 5,
+  title: "افتتاح المدرسة",
+  body: "تفاصيل",
+  kind: "news",
+  published_at: null,
+  review_status: "pending",
+  rejection_reason: null,
+  author: { id: 1, name: "Ali" },
+  can: { update: true, destroy: true, review: false },
+};
+
+const open = () =>
+  render(
+    <MemoryRouter initialEntries={["/news/5"]}>
+      <Routes>
+        <Route path="/news/:id" element={<Article />} />
+        <Route path="/news" element={<p>news list</p>} />
+        <Route path="/articles/:id/edit" element={<p>edit page</p>} />
+      </Routes>
+      <ToastHost />
+    </MemoryRouter>,
+  );
 
 beforeEach(() => {
   session.signIn({ token: "t", user: testUser({ id: 1 }) });
   vi.restoreAllMocks();
+});
+
+describe("Article owner menu", () => {
+  it("opens the edit form", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: ARTICLE }));
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: S.manageArticle }));
+    fireEvent.click(screen.getByRole("menuitem", { name: S.edit }));
+    expect(await screen.findByText("edit page")).toBeInTheDocument();
+  });
+
+  it("deletes after the confirm, says so and leaves the page", async () => {
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url, init = {}) =>
+        init.method === "DELETE" ? new Response(null, { status: 204 }) : json(200, { data: ARTICLE }),
+      );
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: S.manageArticle }));
+    fireEvent.click(screen.getByRole("menuitem", { name: S.delete }));
+    fireEvent.click(screen.getByRole("button", { name: S.delete }));
+    expect(await screen.findByText("news list")).toBeInTheDocument();
+    expect(screen.getByText(S.deleted)).toBeInTheDocument();
+    expect(spy.mock.calls.some(([, i]) => i?.method === "DELETE")).toBe(true);
+  });
+
+  it("has no menu for someone the server does not allow", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      json(200, { data: { ...ARTICLE, can: { update: false, destroy: false } } }),
+    );
+    open();
+    await screen.findByText(ARTICLE.title);
+    expect(screen.queryByRole("button", { name: S.manageArticle })).not.toBeInTheDocument();
+  });
 });
 
 describe("Article", () => {

@@ -10,6 +10,7 @@ import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import LocationPicker from "./LocationPicker";
 import { toast } from "../../components/Toast.jsx";
+import SubmissionSent from "../../components/SubmissionSent.jsx";
 import {
   AlertBox,
   FieldLabel,
@@ -42,7 +43,8 @@ export default function FirmForm() {
   const { user } = useSession();
   const canSetStatus = user?.role === "super_admin";
 
-  const [reviewDialog, setReviewDialog] = useState(null); // saved firm id
+  const [reviewDialog, setReviewDialog] = useState(null); // saved firm id (an edit sent for review)
+  const [sentId, setSentId] = useState(null); // a new firm sent for review: the "sent" screen
 
   // Categories, and the firm when editing.
   const load = useLoad(async () => {
@@ -86,7 +88,8 @@ export default function FirmForm() {
     onSuccess: (res) => {
       track("firm_submit", { mode: firmId ? "edit" : "create", status: res.data.status });
       recordPositive();
-      if (res.data.status === "pending") setReviewDialog(res.data.id);
+      // A new firm waiting for review gets the "sent" screen; an edit keeps the short notice.
+      if (res.data.status === "pending") (firmId ? setReviewDialog : setSentId)(res.data.id);
       else {
         toast(S.firmSaved);
         done(res.data.id);
@@ -113,6 +116,24 @@ export default function FirmForm() {
       status: loadedFirm.status,
     });
   }, [loadedFirm, reset]);
+
+  if (sentId) {
+    return (
+      <SubmissionSent
+        title={S.firmSentTitle}
+        body={S.firmSentBody(S.submissionPending)}
+        highlight={S.submissionPending}
+        primaryLabel={S.firmSentView}
+        onPrimary={() => nav(`/firms/${sentId}`, { replace: true })}
+        secondaryLabel={S.firmSentAddAnother}
+        onSecondary={() => {
+          reset(EMPTY);
+          setSentId(null);
+        }}
+        onClose={() => (history.length > 1 ? nav(-1) : nav("/", { replace: true }))}
+      />
+    );
+  }
 
   return (
     <>

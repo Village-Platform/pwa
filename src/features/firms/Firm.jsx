@@ -12,11 +12,11 @@ import { track } from "../../lib/analytics";
 import LinkifiedText from "../../components/LinkifiedText";
 import { recordPositive } from "../../lib/supportPrompt";
 import ReviewControls from "../../components/ReviewControls.jsx";
+import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
+import { canDelete, canEdit } from "../../lib/access";
 import { toast } from "../../components/Toast.jsx";
 import {
   Badge,
-  DangerButton,
-  Dialog,
   ErrorBanner,
   FirmSubtitle,
   FirmVerifiedBadge,
@@ -37,10 +37,9 @@ import MapPreview from "../../components/map/MapPreview";
  */
 function access(firm, user) {
   const isAdmin = user?.role === "super_admin";
-  const owns = isAdmin || (user && firm.owner_id === user.id);
   return {
-    edit: firm.can?.update ?? !!owns,
-    destroy: firm.can?.destroy ?? !!owns,
+    edit: canEdit(firm, user) || (firm.can?.update == null && isAdmin),
+    destroy: canDelete(firm, user) || (firm.can?.destroy == null && isAdmin),
     moderate: firm.can?.moderate ?? isAdmin,
     // Only the server says so (no fallback): a reviewer may approve or reject what is pending.
     review: firm.can?.review ?? false,
@@ -55,6 +54,8 @@ export default function Firm() {
   const { data: loaded, error, loading, reload } = useLoad(() => Api.firm(id).then((r) => r.data), [id, user?.id]);
   const shareFirm = useShare();
   const [override, setOverride] = useState(null); // firm after approve / suspend
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
   const firm = override?.id === loaded?.id ? override : loaded;
 
   if (!firm) {
@@ -87,6 +88,20 @@ export default function Firm() {
     });
   const trackMap = () => track("contact_firm", { method: "map", firm_id: firm.id });
   const can = access(firm, user);
+  const back = () => (history.length > 1 ? nav(-1) : nav("/"));
+  const remove = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await Api.deleteFirm(firm.id);
+      recordPositive();
+      toast(S.firmDeleted);
+      back();
+    } catch (e) {
+      setDeleteError(e);
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="pb-10">
@@ -95,12 +110,24 @@ export default function Firm() {
         <img src={asset("brand/brand_scene.jpg")} alt="" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0 bg-black/30" />
         <div className="relative flex justify-between p-3 pt-safe">
-          <Overlay onClick={() => (history.length > 1 ? nav(-1) : nav("/"))} label={S.back} icon="back" />
-          <Overlay onClick={share} label={S.share} icon="share" />
+          <Overlay onClick={back} label={S.back} icon="back" />
+          <div className="flex gap-2">
+            <Overlay onClick={share} label={S.share} icon="share" />
+            <OwnerItemMenu
+              overPhoto
+              label={S.manageFirm}
+              deleteTitle={S.deleteFirmTitle}
+              deleteBody={S.deleteFirmBody(firm.name)}
+              onEdit={can.edit ? () => nav(`/firms/${firm.id}/edit`) : null}
+              onDelete={can.destroy ? remove : null}
+              busy={deleting}
+            />
+          </div>
         </div>
       </div>
 
       <div className="-mt-6 relative rounded-t-3xl bg-page p-5 space-y-4">
+        <ErrorBanner error={deleteError} />
         {firm.status !== "active" && <Badge tone={firmStatusTone(firm.status)}>{firmStatusLabel(firm, S)}</Badge>}
         {/* Only the owner and reviewers can open a firm that is not active, so only they see this. */}
         {firm.status !== "active" && firm.rejection_reason && (
@@ -153,6 +180,13 @@ export default function Firm() {
           </SurfaceCard>
         )}
 
+        {firm.description?.trim() && (
+          <>
+            <hr className="border-line" />
+            <LinkifiedText text={firm.description} className="leading-relaxed whitespace-pre-line" />
+          </>
+        )}
+
         {hasCoords && (
           <section className="space-y-2">
             <h2 className="font-bold">{S.location}</h2>
@@ -166,13 +200,6 @@ export default function Firm() {
               }}
             />
           </section>
-        )}
-
-        {firm.description?.trim() && (
-          <>
-            <hr className="border-line" />
-            <LinkifiedText text={firm.description} className="leading-relaxed whitespace-pre-line" />
-          </>
         )}
 
         {/* Staff-owned firms have no owner card (owner null). */}
@@ -193,19 +220,10 @@ export default function Firm() {
           </>
         )}
 
-        {(can.edit || can.destroy) && (
+        {can.moderate && (
           <>
             <hr className="border-line" />
-            <ManageControls
-              firm={firm}
-              can={can}
-              onEdit={() => nav(`/firms/${firm.id}/edit`)}
-              onChanged={(f) => setOverride(f)}
-              onDeleted={() => {
-                toast(S.firmDeleted);
-                nav(-1);
-              }}
-            />
+            <ManageControls firm={firm} onChanged={(f) => setOverride(f)} />
           </>
         )}
       </div>
@@ -213,18 +231,17 @@ export default function Firm() {
   );
 }
 
-/** Owner / super-admin actions, kept apart so a failed request shows its error under the buttons. */
-function ManageControls({ firm, can, onEdit, onChanged, onDeleted }) {
+/** Super-admin approve / suspend, kept apart so a failed request shows its error under the button. */
+function ManageControls({ firm, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [confirm, setConfirm] = useState(false);
 
-  const run = async (fn) => {
+  const toggle = async () => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await fn();
+      onChanged((await Api.setFirmStatus(firm.id, firm.status === "active" ? "suspended" : "active")).data);
     } catch (e) {
       setError(e);
     } finally {
@@ -235,55 +252,14 @@ function ManageControls({ firm, can, onEdit, onChanged, onDeleted }) {
   return (
     <div className="space-y-2">
       <h2 className="font-bold">{S.manageFirm}</h2>
-      <div className="flex gap-2">
-        {can.edit && (
-          <GhostButton className="flex-1" onClick={onEdit}>
-            {S.edit}
-          </GhostButton>
-        )}
-        {/* Owners cannot approve their own firm. */}
-        {can.moderate && (
-          <GhostButton
-            className="flex-1"
-            disabled={busy}
-            onClick={() =>
-              run(async () =>
-                onChanged((await Api.setFirmStatus(firm.id, firm.status === "active" ? "suspended" : "active")).data),
-              )
-            }
-          >
-            {firm.status === "active" ? S.suspend : S.approve}
-          </GhostButton>
-        )}
-        {can.destroy && (
-          <DangerButton className="flex-1" disabled={busy} onClick={() => setConfirm(true)}>
-            {S.delete}
-          </DangerButton>
-        )}
-      </div>
+      <GhostButton className="w-full" disabled={busy} onClick={toggle}>
+        {firm.status === "active" ? S.suspend : S.approve}
+      </GhostButton>
       <ErrorBanner error={error} />
-      {confirm && (
-        <Dialog
-          danger
-          title={S.deleteFirmTitle}
-          body={S.deleteFirmBody(firm.name)}
-          confirm={S.delete}
-          onCancel={() => setConfirm(false)}
-          onConfirm={() => {
-            setConfirm(false);
-            run(async () => {
-              await Api.deleteFirm(firm.id);
-              recordPositive();
-              onDeleted();
-            });
-          }}
-        />
-      )}
     </div>
   );
 }
 
-/** Round button drawn over the header photo, dark enough to read on any part of the image. */
 /** «صاحب المنشأة»: the owner's avatar, name and badge; opens their public profile. */
 function OwnerCard({ owner, onClick }) {
   return (
@@ -306,6 +282,7 @@ function OwnerCard({ owner, onClick }) {
   );
 }
 
+/** Round button drawn over the header photo, dark enough to read on any part of the image. */
 function Overlay({ onClick, label, icon }) {
   return (
     <button

@@ -195,12 +195,28 @@ export const S = {
   firmSaved: "المنشأة اتحفظت.",
   firmDeleted: "المنشأة اتحذفت.",
   deleteFirmTitle: "تحذف المنشأة؟",
-  deleteFirmBody: (n: number) => `«${n}» هيتحذف نهائيًا ومش هتقدر ترجع فيه.`,
+  deleteFirmBody: (n: string) => `«${n}» هيتحذف نهائيًا ومش هتقدر ترجع فيه.`,
   firmReviewNote: "المنشأة هتظهر للكل بعد ما الإدارة تراجعها وتوافق عليها.",
   firmEditReviewNote: "لو عدّلت منشأة متوافق عليها هترجع للمراجعة، وتختفي من القوايم لحد ما الإدارة توافق عليها.",
   noMyFirms: "لسه مضفتش أي منشأة. دوس + عشان تضيف منشأتك.",
   submissionSuccessTitle: "الطلب اتبعت",
   firmSentForReview: "اتحفظت. المنشأة اتبعتت للمراجعة وهتظهر بعد موافقة الإدارة.",
+
+  // Owner menu and the "sent for review" screen
+  more: "خيارات",
+  myFirmMore: "خيارات المنشأة",
+  myArticleMore: "خيارات الخبر",
+  manageArticle: "إدارة الخبر",
+  backToHome: "الرجوع للرئيسية",
+  submissionPending: "قيد المراجعة",
+  firmSentTitle: "تم إرسال منشأتك",
+  firmSentBody: (p: string) => `منشأتك دلوقتي ${p}.\nهيجيلك إشعار أول ما الإدارة توافق عليها وتظهر في التطبيق.`,
+  firmSentView: "عرض المنشأة",
+  firmSentAddAnother: "إضافة منشأة تانية",
+  articleSentTitle: "تم إرسال خبرك",
+  articleSentBody: (p: string) => `خبرك دلوقتي ${p}.\nهيجيلك إشعار أول ما الإدارة توافق عليه ويظهر للكل.`,
+  articleSentView: "عرض الخبر",
+  articleSentAddAnother: "إضافة خبر تاني",
 
   // Location
   firmLocation: "مكان المنشأة على الخريطة",
@@ -242,7 +258,7 @@ export const S = {
   articleBody: "النص",
   published: "منشور (ظاهر للكل)",
   deleteArticleTitle: "تحذف الخبر؟",
-  deleteArticleBody: (n: number) => `«${n}» هيتحذف نهائيًا ومش هتقدر ترجع فيه.`,
+  deleteArticleBody: (n: string) => `«${n}» هيتحذف نهائيًا ومش هتقدر ترجع فيه.`,
   articleReviewNote: "الخبر هيظهر للكل بعد ما الإدارة تراجعه وتوافق عليه.",
   articleSentForReview: "اتحفظ. الخبر اتبعت للمراجعة وهيظهر للكل أول ما الإدارة توافق.",
 
