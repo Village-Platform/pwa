@@ -1,13 +1,19 @@
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ApiError } from "../../api/client";
 import { Api } from "../../api/endpoints";
+import { imageFileName, loadImage } from "../../lib/images";
 import { normalizeDigits, validPhone } from "../../lib/format";
 import { session, useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import { useForm } from "../../lib/useForm";
 import { toast } from "../../components/Toast.jsx";
-import { FormField, FormPage } from "../../components/ui.jsx";
+import ImageViewer from "../../components/ImageViewer.jsx";
+import UserAvatar from "../../components/UserAvatar.jsx";
+import { ErrorBanner, FormField, FormPage, GhostButton } from "../../components/ui.jsx";
+import AvatarCropDialog from "./AvatarCropDialog.jsx";
 
-/** Name, email and phone. Changing the phone also needs the current password (the server checks it). */
+/** Name, email, phone and the profile picture. Changing the phone also needs the current password (the server checks it). */
 export default function EditProfile() {
   const nav = useNavigate();
   const { user } = useSession();
@@ -42,6 +48,7 @@ export default function EditProfile() {
 
   return (
     <FormPage title={S.editProfile} error={form.error} submitting={form.busy} onSave={form.save}>
+      <AvatarEditor user={user} name={f.name} />
       <FormField
         label={S.name}
         autoComplete="name"
@@ -82,5 +89,96 @@ export default function EditProfile() {
         </>
       )}
     </FormPage>
+  );
+}
+
+/**
+ * The picture with «تغيير الصورة» / «شيل الصورة» (Android EditProfileScreen). A picked file goes through
+ * the crop dialog, then up straight away: it is not part of «حفظ». The answer is the user, stored in
+ * the session so every avatar in the app changes.
+ */
+function AvatarEditor({ user, name }) {
+  const input = useRef(null);
+  const [picked, setPicked] = useState(null);
+  const [viewing, setViewing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const hasPhoto = !!user.avatar_url;
+
+  const save = async (call) => {
+    setBusy(true);
+    setError(null);
+    try {
+      session.setUser((await call()).data);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // the same file can be picked again
+    if (!file) return;
+    setError(null);
+    const image = await loadImage(file);
+    if (image) setPicked(image);
+    else setError(new ApiError(S.errorImageUnreadable));
+  };
+
+  const closeCrop = () => {
+    picked?.close?.();
+    setPicked(null);
+  };
+
+  return (
+    <div>
+      <div className="flex items-center gap-3.5">
+        <div className="relative">
+          <UserAvatar
+            user={{ name: name.trim() || user.name, avatar_url: user.avatar_url }}
+            size={80}
+            onClick={hasPhoto ? () => setViewing(true) : undefined}
+          />
+          {busy && (
+            <div className="absolute inset-0 grid place-items-center rounded-[22px] bg-black/40" role="status">
+              <span className="sr-only">{S.loading}</span>
+              <span className="size-8 rounded-full border-4 border-white border-t-transparent animate-spin" />
+            </div>
+          )}
+        </div>
+        <div className="flex flex-col items-start gap-1.5">
+          <GhostButton type="button" className="h-10" disabled={busy} onClick={() => input.current?.click()}>
+            {S.changePhoto}
+          </GhostButton>
+          {hasPhoto && (
+            <button
+              type="button"
+              className="px-2 py-1 font-semibold text-bad disabled:opacity-50"
+              disabled={busy}
+              onClick={() => save(Api.deleteAvatar)}
+            >
+              {S.removePhoto}
+            </button>
+          )}
+        </div>
+        <input ref={input} type="file" accept="image/*" hidden aria-label={S.changePhoto} onChange={onFile} />
+      </div>
+      <ErrorBanner error={error} />
+
+      {picked && (
+        <AvatarCropDialog
+          image={picked}
+          onCancel={closeCrop}
+          onConfirm={(blob) => {
+            closeCrop();
+            if (blob) save(() => Api.uploadAvatar(blob, imageFileName(blob, "avatar")));
+            else setError(new ApiError(S.errorImageUnreadable));
+          }}
+        />
+      )}
+      {viewing && hasPhoto && <ImageViewer urls={[user.avatar_url]} onClose={() => setViewing(false)} />}
+    </div>
   );
 }

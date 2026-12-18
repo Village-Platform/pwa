@@ -242,6 +242,18 @@ export const S = {
   currentPassword: "كلمة السر الحالية",
   currentPasswordHint: "مطلوبة لو هتغيّر رقم الموبايل.",
   profileSaved: "التعديلات اتحفظت.",
+  // Profile picture
+  changePhoto: "تغيير الصورة",
+  removePhoto: "شيل الصورة",
+  cropPhoto: "قص وتعديل الصورة",
+  rotate: "تدوير",
+  zoom: "تكبير",
+  confirm: "تأكيد",
+  viewPhoto: "عرض الصورة",
+  errorImageUnreadable: "معرفناش نقرا الصورة. اختار صورة تانية.",
+  // feat/owner-item-menu adds `close` too: keep one when merging.
+  close: "قفل",
+  imageCounter: (i: number, n: number) => `${i} من ${n}`,
   // My articles
   myArticles: "أخباري",
   noMyArticles: "لسه مضفتش أي خبر. دوس + عشان تضيف خبر.",

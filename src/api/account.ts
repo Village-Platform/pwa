@@ -20,4 +20,12 @@ export const account = {
   changePassword: (password: string, password_confirmation: string) =>
     api<Envelope<User>>("me", { method: "PATCH", body: { user: { password, password_confirmation } } }),
   deleteAccount: (password: string) => api<null>("me", { method: "DELETE", body: { password } }),
+  /** PNG/JPEG/WEBP up to 2 MB (the server reads the type from the bytes). Answers with the user. */
+  uploadAvatar: (image: Blob, fileName = "avatar.jpg") => {
+    const form = new FormData();
+    form.append("avatar", image, fileName);
+    return api<Envelope<User>>("me/avatar", { method: "PUT", body: form });
+  },
+  /** Fine without a picture too. Answers with the user. */
+  deleteAvatar: () => api<Envelope<User>>("me/avatar", { method: "DELETE" }),
 };
