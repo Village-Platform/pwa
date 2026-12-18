@@ -7,7 +7,8 @@ import Restaurants from "./Restaurants.jsx";
 
 // Food delivery (DorfSys). Menus live under /food/restaurants/ so a slug can never be "cart" or "orders".
 export const routes = [
-  { path: "/food", element: <Restaurants />, guards: ["foodTab"], tab: true },
+  // Not a tab: food opens from Home's carousel and Explore's chips, and the screen has a back button.
+  { path: "/food", element: <Restaurants />, guards: ["foodTab"] },
   { path: "/food/restaurants/:slug", element: <Menu />, guards: ["foodTab"] },
   // Guests may fill the cart; checkout sends them to sign in (and signing out there goes back to the cart).
   { path: "/food/cart", element: <Cart />, guards: ["foodOrdering"] },

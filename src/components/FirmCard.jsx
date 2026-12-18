@@ -4,14 +4,26 @@ import { track } from "../lib/analytics";
 import { S } from "../lib/strings";
 import FavoriteButton from "./FavoriteButton";
 import Icon from "./Icon.jsx";
-import { AdBadge, Badge, FirmVerifiedBadge, PhotoOrMark } from "./ui.jsx";
+import { FirmStatusLine } from "./FirmHours.jsx";
+import { AD_GOLD_LIGHT, AdBadge, Badge, FirmVerifiedBadge, PhotoOrMark } from "./ui.jsx";
 
 /** WhatsApp green, dark enough to read as an icon on the light surface and on the dark one (Android WhatsAppGreen). */
 export const WHATSAPP_GREEN = "#1FA855";
 
 /**
+ * An ad card (Android FirmCard with `advertised`): a soft gold wash fading into the surface, framed by
+ * a 1.5px gold gradient border (two background layers: the wash inside the padding box, the gradient
+ * under the transparent border).
+ */
+const AD_CARD_STYLE = {
+  border: "1.5px solid transparent",
+  background: `linear-gradient(var(--color-highlight), var(--color-surface)) padding-box, linear-gradient(135deg, var(--color-gold), ${AD_GOLD_LIGHT}, var(--color-gold)) border-box`,
+};
+
+/**
  * Explore and Favorites result (Android FirmCard): the first photo (or the mark) with a photo count,
- * the name, the category as a pill, the hours or else the address, a «اتصال» button and WhatsApp (or
+ * the name, the category as a pill (after the gold «إعلان» on an ad), the open / closed line or else the
+ * free-text hours or the address, a «اتصال» button and WhatsApp (or
  * the map when there is no number) as a round secondary action, and the heart at the top end.
  *
  * The whole card opens the firm through a full-size button behind the content; the heart and the
@@ -24,18 +36,33 @@ export default function FirmCard({ firm, onClick }) {
   const photos = firm.attachments ?? [];
   const hours = firm.working_hours?.trim();
   const address = firm.address?.trim();
-  const line = hours ? { icon: "clock", text: hours } : address ? { icon: "place", text: address } : null;
+  // The open / closed line from the firm's hours when the server sent one; otherwise the old free-text
+  // hours, or the address.
+  const hasStatus = !!firm.status_text?.trim();
+  const line = hasStatus
+    ? null
+    : hours
+      ? { icon: "clock", text: hours }
+      : address
+        ? { icon: "place", text: address }
+        : null;
+  const ad = !!firm.advertised;
   const contact = (method) => () => track("contact_firm", { method, firm_id: firm.id });
 
   return (
-    <div className="relative flex gap-3 p-2.5 rounded-[18px] bg-surface border border-line">
+    <div
+      className={`relative flex gap-3 p-2.5 rounded-[18px] ${ad ? "" : "bg-surface border border-line"}`}
+      style={ad ? AD_CARD_STYLE : undefined}
+    >
       <button
         type="button"
         onClick={onClick}
         aria-label={firm.name}
         className="absolute inset-0 rounded-[18px] active:bg-surface2"
       />
-      <div className="relative pointer-events-none size-24 shrink-0 rounded-[14px] overflow-hidden">
+      <div
+        className={`relative pointer-events-none size-24 shrink-0 rounded-[14px] overflow-hidden ${ad ? "border-[1.5px] border-gold" : ""}`}
+      >
         <PhotoOrMark url={firmCover(firm)} className="size-full" />
         {photos.length > 1 && (
           <span className="absolute bottom-1.5 start-1.5 flex items-center gap-[3px] rounded-[10px] bg-black/55 px-[7px] py-0.5 text-white text-[11px] font-semibold">
@@ -59,9 +86,10 @@ export default function FirmCard({ firm, onClick }) {
           </span>
         </div>
         <div className="flex gap-1.5 min-w-0">
-          {firm.advertised && <AdBadge />}
+          {ad && <AdBadge />}
           {firm.category?.name && <Badge tone="gray">{firm.category.name}</Badge>}
         </div>
+        {hasStatus && <FirmStatusLine firm={firm} />}
         {line && (
           <p className="flex items-center gap-[3px] min-w-0 text-xs text-muted">
             <Icon name={line.icon} size={14} />

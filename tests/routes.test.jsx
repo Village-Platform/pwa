@@ -11,7 +11,7 @@ describe("route registry", () => {
   });
 
   it("derives the tab bar paths from the tab flag", () => {
-    expect(new Set(TAB_PATHS)).toEqual(new Set(["/", "/explore", "/news", "/market", "/food"]));
+    expect(new Set(TAB_PATHS)).toEqual(new Set(["/", "/explore", "/news", "/market"]));
   });
 
   it("only uses known guards", () => {

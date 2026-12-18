@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Icon from "../../components/Icon.jsx";
 import { Badge, BrandMark, SurfaceCard } from "../../components/ui.jsx";
 import { subtotalCents, totalCents } from "../../lib/food/cart";
-import { egp } from "../../lib/format";
+import { prefersReducedMotion } from "../../lib/bannerTarget";
+import { arabicNumber, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
 
 // Small pieces shared by the food screens (Android ui/food/FoodScreen.kt internals and ItemSheet.kt).
@@ -103,19 +104,111 @@ export function AlertText({ children }) {
   );
 }
 
-/** "شوف السلة": the item count and the items' total, at the bottom of the menu. */
-export function CartBar({ count, totalCents: total, onClick }) {
+/**
+ * Plays a Web Animation on `el`, then calls `done`. Calls it at once where there is nothing to play: no
+ * element, no Web Animations (jsdom), or the user asked for reduced motion.
+ */
+export function play(el, keyframes, options, done = undefined) {
+  if (!el || typeof el.animate !== "function" || prefersReducedMotion()) return done?.();
+  const animation = el.animate(keyframes, options);
+  if (done) animation.finished.then(done, done);
+}
+
+/** A springy overshoot, close to Compose's DampingRatioMediumBouncy. */
+const BOUNCY = "cubic-bezier(.34,1.56,.64,1)";
+
+/**
+ * "شوف السلة": the item count and the items' total, at the bottom of the menu (Android CartBar). It
+ * slides up with the first item and away with the last, keeping its last numbers while it leaves; the
+ * count pops on every add, where the eye goes next. `cart` is this restaurant's cart, or null.
+ */
+export function CartBar({ cart, count, totalCents: total, onClick }) {
+  const [shown, setShown] = useState(cart ? { count, total } : null);
+  const [leaving, setLeaving] = useState(false);
+  const bar = useRef(null);
+  const badge = useRef(null);
+  // Derived state: follow the cart while there is one (React's "adjust state during render").
+  if (cart && (shown?.count !== count || shown?.total !== total || leaving)) {
+    setShown({ count, total });
+    setLeaving(false);
+  } else if (!cart && shown && !leaving) {
+    setLeaving(true);
+  }
+
+  const visible = !!shown;
+  useLayoutEffect(() => {
+    if (visible && !leaving)
+      play(
+        bar.current,
+        [
+          { transform: "translateY(100%)", opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: 220, easing: "ease-out" },
+      );
+  }, [visible, leaving]);
+  useEffect(() => {
+    if (!leaving) return;
+    let gone = false;
+    play(
+      bar.current,
+      [
+        { transform: "none", opacity: 1 },
+        { transform: "translateY(100%)", opacity: 0 },
+      ],
+      { duration: 180, easing: "ease-in", fill: "forwards" },
+      () => !gone && setShown(null),
+    );
+    return () => {
+      gone = true;
+    };
+  }, [leaving]);
+  const shownCount = shown?.count;
+  useEffect(() => {
+    if (shownCount != null)
+      play(badge.current, [{ transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 320, easing: BOUNCY });
+  }, [shownCount]);
+
+  if (!shown) return null;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 bg-page px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]">
+    <div
+      ref={bar}
+      className="fixed inset-x-0 bottom-0 z-30 bg-page px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]"
+    >
       <button
         type="button"
         onClick={onClick}
+        disabled={leaving}
         className="mx-auto flex w-full max-w-xl min-h-[52px] items-center gap-3 rounded-[14px] bg-primary px-4 text-onPrimary font-bold active:opacity-80"
       >
-        <span className="grid h-7 min-w-7 place-items-center rounded-lg bg-onPrimary/20 px-1 text-sm">{count}</span>
+        <span ref={badge} className="grid h-7 min-w-7 place-items-center rounded-lg bg-onPrimary/20 px-1 text-sm">
+          {arabicNumber(shown.count)}
+        </span>
         <span className="flex-1 text-start text-[15px]">{S.foodViewCart}</span>
-        <span className="text-[15px]">{egp(total)}</span>
+        <span className="text-[15px]">{egp(shown.total)}</span>
       </button>
+    </div>
+  );
+}
+
+/** The round green + with a white ring, on a menu item (the whole row is the button; this only shows it). */
+export function AddCircle({ className = "" }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full border-2 border-surface bg-primary text-onPrimary ${className}`}
+    >
+      <Icon name="plus" size={20} />
+    </span>
+  );
+}
+
+/** The total, small label over a big number, beside a bottom bar's button (cart and checkout). */
+export function BarTotal({ cents }) {
+  return (
+    <div className="shrink-0">
+      <p className="text-xs text-muted">{S.foodTotal}</p>
+      <p className="text-lg font-black">{egp(cents)}</p>
     </div>
   );
 }

@@ -1,21 +1,23 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import Icon from "../../components/Icon.jsx";
 import { GoldButton, MessageBox, ScreenTitle, SurfaceCard, TextArea } from "../../components/ui.jsx";
-import { lineDetails, lineKey, lineTotalCents, totalCents } from "../../lib/food/cart";
+import { itemCount, lineDetails, lineKey, lineTotalCents, totalCents } from "../../lib/food/cart";
 import { retryAfterText } from "../../lib/food/format";
-import { egp } from "../../lib/format";
+import { arabicNumber, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
 import DeliveryPin from "./DeliveryPin.jsx";
-import { AlertText, Totals } from "./parts.jsx";
+import { AlertText, BarTotal, Totals } from "./parts.jsx";
 import { useCheckout } from "./useCheckout";
 
 /** The order screen of a tracking token (Order.jsx). */
 export const orderPath = (token) => `/food/orders/${encodeURIComponent(token)}`;
 
 /**
- * Checkout (Android CheckoutScreen, #82 and #94): the account's name and phone (read-only: DorfSys takes
- * them from the DorfSys token), the address, an optional pin, notes, and the order. Signed-in users
- * only: a guest is sent to sign in first, and signing out here goes back to the cart.
+ * Checkout (Android CheckoutScreen, #82 and #94), in titled parts: where it goes (the address and an
+ * optional pin, the only thing the user must write), the account's name and phone (read-only: DorfSys
+ * takes them from the DorfSys token), notes, and the order. Signed-in users only: a guest is sent to
+ * sign in first, and signing out here goes back to the cart.
  */
 export default function Checkout() {
   const nav = useNavigate();
@@ -48,10 +50,22 @@ export default function Checkout() {
       ) : (
         <>
           <div className="px-4 pt-2 space-y-3.5">
+            <CheckoutSection icon="place" title={S.foodWhereTo} />
+            <TextArea
+              label={S.foodAddress}
+              placeholder={S.foodAddressHint}
+              rows={3}
+              value={state.address}
+              readOnly={!editable}
+              onChange={(e) => co.setAddress(e.target.value)}
+              error={state.addressError}
+            />
+            <DeliveryPin lat={state.lat} lng={state.lng} enabled={editable} onPin={co.setPin} onClear={co.clearPin} />
+
+            <CheckoutSection icon="person" title={S.foodYourDetails} />
             <SurfaceCard className="p-3.5">
               <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0 space-y-0.5">
-                  <p className="text-[13px] text-muted">{S.foodYourDetails}</p>
                   <p className="font-bold text-[15px]">{user.name}</p>
                   <p className="text-sm text-start" dir="ltr">
                     {user.phone}
@@ -68,18 +82,7 @@ export default function Checkout() {
               <p className="text-xs text-muted pt-1">{S.foodDetailsNote}</p>
             </SurfaceCard>
 
-            <TextArea
-              label={S.foodAddress}
-              placeholder={S.foodAddressHint}
-              rows={3}
-              value={state.address}
-              readOnly={!editable}
-              onChange={(e) => co.setAddress(e.target.value)}
-              error={state.addressError}
-            />
-
-            <DeliveryPin lat={state.lat} lng={state.lng} enabled={editable} onPin={co.setPin} onClear={co.clearPin} />
-
+            <CheckoutSection icon="edit" title={S.foodNotesTitle} />
             <TextArea
               label={S.foodNotes}
               placeholder={S.foodNotesHint}
@@ -89,11 +92,14 @@ export default function Checkout() {
               onChange={(e) => co.setNotes(e.target.value)}
             />
 
-            <h2 className="font-bold text-[15px]">{S.foodOrderItems}</h2>
+            <CheckoutSection
+              icon="receipt"
+              title={S.foodOrderSummary(arabicNumber(itemCount(cart)), cart.restaurantName)}
+            />
             <SurfaceCard className="p-3.5 space-y-2">
               {cart.lines.map((line) => (
                 <div key={lineKey(line)} className="flex gap-1 text-sm">
-                  <span className="w-8 shrink-0 text-muted">{line.quantity}×</span>
+                  <span className="w-8 shrink-0 font-bold text-brand">{arabicNumber(line.quantity)}×</span>
                   <div className="flex-1 min-w-0">
                     <p>{line.name}</p>
                     {lineDetails(line) && <p className="text-xs text-muted">{lineDetails(line)}</p>}
@@ -109,24 +115,42 @@ export default function Checkout() {
             <div className="mx-auto max-w-xl space-y-2">
               {message && <AlertText>{message}</AlertText>}
               {state.locked && <p className="text-xs text-muted">{S.foodLockedNote}</p>}
-              <GoldButton
-                className="w-full inline-flex items-center justify-center gap-2"
-                onClick={co.placeOrder}
-                disabled={state.placing}
-                aria-busy={state.placing || undefined}
-              >
-                {state.placing && (
-                  <span
-                    aria-hidden="true"
-                    className="h-4 w-4 animate-spin rounded-full border-2 border-onPrimary border-t-transparent"
-                  />
-                )}
-                {state.locked ? S.foodRetryOrder : S.foodPlaceOrder(egp(totalCents(cart)))}
-              </GoldButton>
+              <div className="flex items-center gap-3.5">
+                <BarTotal cents={totalCents(cart)} />
+                <GoldButton
+                  className="flex-1 inline-flex items-center justify-center gap-2"
+                  onClick={co.placeOrder}
+                  disabled={state.placing}
+                  aria-busy={state.placing || undefined}
+                >
+                  {state.placing && (
+                    <span
+                      aria-hidden="true"
+                      className="h-4 w-4 animate-spin rounded-full border-2 border-onPrimary border-t-transparent"
+                    />
+                  )}
+                  {state.locked ? S.foodRetryOrder : S.foodConfirmOrder}
+                </GoldButton>
+              </div>
             </div>
           </div>
         </>
       )}
     </div>
+  );
+}
+
+/** A checkout part's title: an icon in a soft green circle, then the words. */
+function CheckoutSection({ icon, title }) {
+  return (
+    <h2 className="flex items-center gap-2 pt-1.5 text-base font-black">
+      <span
+        aria-hidden="true"
+        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/12 text-brand"
+      >
+        <Icon name={icon} size={16} />
+      </span>
+      {title}
+    </h2>
   );
 }

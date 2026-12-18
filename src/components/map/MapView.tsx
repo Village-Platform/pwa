@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { loadMapLibre, type MapLibre } from "../../lib/maplibre";
-import { mapStyleUrl, useMapStyle, withArabicLabels, type MapStyle } from "../../lib/mapStyles";
+import { mapStyleUrl, satelliteOnlyStyle, transformMapStyle, useMapStyle, type MapStyle } from "../../lib/mapStyles";
 import type { LatLng } from "../../lib/coordinates";
 import { MarkerLayer } from "./markers";
 import { S } from "../../lib/strings";
@@ -27,9 +27,8 @@ type Props = {
 /** How long the first draw may take before the map is reported as unavailable. */
 const LOAD_TIMEOUT_MS = 15_000;
 
-/** Every style the app loads is relabelled in Arabic; the dark one also gets bright names. */
-const relabel = (style: MapStyle) => (_prev: unknown, next: StyleSpecification) =>
-  withArabicLabels(next, style === "dark");
+/** Every style the app loads is relabelled in Arabic (lib/mapStyles transformMapStyle). */
+const relabel = (style: MapStyle) => (_prev: unknown, next: StyleSpecification) => transformMapStyle(style, next);
 
 /**
  * One MapLibre map in the user's map style (lib/mapStyles), Arabic labels first. North stays up:
@@ -39,6 +38,8 @@ export default function MapView({ center, zoom, interactive = true, onReady, fal
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const shownStyle = useRef<MapStyle | null>(null);
+  // Whether the shown style's document arrived: an error before that means it could not be fetched.
+  const styleArrived = useRef(false);
   const [style] = useMapStyle();
   const [loaded, setLoaded] = useState(false);
   // The map cannot draw here: no WebGL, the map code or its style failed, or nothing drew in time.
@@ -89,8 +90,17 @@ export default function MapView({ center, zoom, interactive = true, onReady, fal
             setFailed(false);
           }
         });
-        // An error before the first draw (style or WebGL context) means nothing will show.
-        map.on("error", fail);
+        map.on("style.load", () => (styleArrived.current = true));
+        map.on("error", () => {
+          // The satellite labels come from the streets style; without it, show the imagery alone.
+          if (!styleArrived.current && shownStyle.current === "satellite") {
+            styleArrived.current = true;
+            map?.setStyle(satelliteOnlyStyle() as StyleSpecification, { diff: false });
+            return;
+          }
+          // An error before the first draw (style or WebGL context) means nothing will show.
+          fail();
+        });
         mapRef.current = map;
         shownStyle.current = style;
         onReady?.({ map, lib, markers: new MarkerLayer(lib, map) });
@@ -113,6 +123,7 @@ export default function MapView({ center, zoom, interactive = true, onReady, fal
     const map = mapRef.current;
     if (!map || shownStyle.current === style) return;
     shownStyle.current = style;
+    styleArrived.current = false;
     map.setStyle(mapStyleUrl(style), { transformStyle: relabel(style) });
   }, [style]);
 

@@ -10,21 +10,44 @@ import { BrandMark, SectionHeader } from "../../components/ui.jsx";
 
 // Home's sections, one component per Android HomeScreen composable, in the same sizes.
 
-/** Greeting, the first name (30 / 800) and the village with a place icon; then the bell and the avatar. */
-export function HomeHeader({ user, firstName, unread, onNotifications }) {
+/**
+ * Greeting, the first name (30 / 800) and, under it, where the phone is now (the village until that is
+ * known); then «ادعم التطبيق» when support is on, the bell and the avatar. A tap on the place asks for
+ * the location, or looks again.
+ */
+export function HomeHeader({ user, firstName, unread, onNotifications, place, onPlace, onSupport }) {
   return (
     <div className="flex items-center gap-2">
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-muted">{greeting(S)}</p>
         <h1 className="text-[30px] leading-10 font-extrabold text-ink truncate">{firstName ?? S.heyGuest}</h1>
-        <p className="flex items-center gap-1 text-sm font-semibold text-brand">
+        <button
+          type="button"
+          onClick={onPlace}
+          className="flex items-center gap-1 max-w-full rounded-full text-sm font-semibold text-brand active:opacity-70"
+        >
           <Icon name="place" size={16} />
-          {S.appName}
-        </p>
+          <span className="truncate">{place || S.appName}</span>
+        </button>
       </div>
+      {onSupport && <SupportButton onClick={onSupport} />}
       <BellButton unread={unread} onClick={onNotifications} />
       <ProfileAvatar user={user} size={42} />
     </div>
+  );
+}
+
+/** «ادعم التطبيق»: a 42 circle like the bell, with the gold hand-and-heart. */
+function SupportButton({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={S.supportMenu}
+      className="shrink-0 w-[42px] h-[42px] rounded-full bg-surface border border-line grid place-items-center text-gold"
+    >
+      <Icon name="volunteerActivism" size={22} />
+    </button>
   );
 }
 

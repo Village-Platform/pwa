@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { Dialog, GhostButton, GoldButton, MessageBox, ScreenTitle, SurfaceCard } from "../../components/ui.jsx";
+import Icon from "../../components/Icon.jsx";
+import { Dialog, GhostButton, GoldButton, ScreenTitle, SurfaceCard } from "../../components/ui.jsx";
 import {
   MAX_ITEMS,
   cartStore,
@@ -8,21 +9,23 @@ import {
   lineDetails,
   lineKey,
   lineTotalCents,
+  totalCents,
   useCart,
   useFlagged,
 } from "../../lib/food/cart";
-import { egp } from "../../lib/format";
+import { arabicNumber, egp } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
-import { AlertText, QuantityStepper, Totals } from "./parts.jsx";
+import { AlertText, BarTotal, QuantityStepper, Totals, play } from "./parts.jsx";
 import { forgetJustPlaced, wasJustPlaced } from "./useCheckout";
 
 export const menuPath = (slug) => `/food/restaurants/${encodeURIComponent(slug)}`;
 
 /**
  * The cart (Android CartScreen): its lines with quantities, the fees and an estimated total. The
- * button goes to checkout, or for a guest to sign in first and then to checkout. Lines DorfSys refused
- * at checkout are marked until removed, and the button waits until they are.
+ * button goes to checkout, or for a guest to sign in first and then to checkout, with the total beside
+ * it whatever the scroll. Lines DorfSys refused at checkout are marked until removed, and the button
+ * waits until they are.
  */
 export default function Cart() {
   const nav = useNavigate();
@@ -52,19 +55,21 @@ export default function Cart() {
         title={S.foodCart}
         subtitle={cart ? S.foodCartFrom(cart.restaurantName) : null}
         action={
+          // Quiet: emptying the cart is rare, and it asks first.
           cart && (
             <button
               type="button"
               onClick={() => setConfirmClear(true)}
-              className="h-10 px-3 rounded-full text-sm font-semibold text-bad active:bg-surface2"
+              aria-label={S.foodClearCart}
+              className="w-12 h-12 grid place-items-center rounded-full text-muted active:bg-surface2"
             >
-              {S.foodClearCart}
+              <Icon name="trash" size={24} />
             </button>
           )
         }
       />
       {!cart ? (
-        <MessageBox text={S.foodCartEmpty} />
+        <EmptyCart onBrowse={() => nav("/food")} />
       ) : (
         <div className="px-4 pt-2 space-y-2.5">
           {refused && <AlertText>{S.foodItemsRefused}</AlertText>}
@@ -77,18 +82,19 @@ export default function Cart() {
               onQuantity={(q) => cartStore.setQuantity(lineKey(line), q)}
             />
           ))}
+          <AddMoreRow onClick={backToMenu} />
           <Totals cart={cart} />
-          <GhostButton className="w-full" onClick={backToMenu}>
-            {S.foodBackToMenu}
-          </GhostButton>
         </div>
       )}
       {cart && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          {/* Refused items go first: DorfSys would refuse the order again. */}
-          <GoldButton className="mx-auto block w-full max-w-xl" disabled={refused} onClick={next}>
-            {user ? S.foodGoToCheckout : S.foodSignInToOrder}
-          </GoldButton>
+          <div className="mx-auto flex max-w-xl items-center gap-3.5">
+            <BarTotal cents={totalCents(cart)} />
+            {/* Refused items go first: DorfSys would refuse the order again. */}
+            <GoldButton className="flex-1" disabled={refused} onClick={next}>
+              {user ? S.foodGoToCheckout : S.foodSignInToOrder}
+            </GoldButton>
+          </div>
         </div>
       )}
       {confirmClear && (
@@ -109,16 +115,74 @@ export default function Cart() {
 
 function CartLineRow({ line, max, unavailable, onQuantity }) {
   const details = lineDetails(line);
+  const card = useRef(null);
+  const removing = useRef(false);
+  // The last one out: the line fades and folds away before it leaves the cart.
+  const change = (q) => {
+    if (q > 0) return onQuantity(q);
+    if (removing.current) return;
+    removing.current = true;
+    const el = card.current;
+    play(
+      el,
+      [
+        { opacity: 1, height: `${el?.offsetHeight ?? 0}px` },
+        { opacity: 0, height: "0px", paddingBlock: "0px" },
+      ],
+      { duration: 200, easing: "ease-in", fill: "forwards" },
+      () => onQuantity(0),
+    );
+  };
   return (
-    <SurfaceCard className="flex items-center gap-2 p-3">
+    <SurfaceCard ref={card} className="flex items-center gap-2 overflow-hidden p-3">
       <div className="flex-1 min-w-0 space-y-0.5">
         <p className="font-bold text-[15px]">{line.name}</p>
         {details && <p className="text-[13px] text-muted">{details}</p>}
-        <p className="font-bold text-sm">{egp(lineTotalCents(line))}</p>
+        <p className="flex items-center gap-1.5">
+          <span className="font-bold text-sm">{egp(lineTotalCents(line))}</span>
+          {/* "50 ج.م × ٢": how the line's total is made, once there is more than one. */}
+          {line.quantity > 1 && (
+            <span className="text-xs text-muted">
+              {S.foodUnitTimes(egp(line.unitPriceCents), arabicNumber(line.quantity))}
+            </span>
+          )}
+        </p>
         {unavailable && <p className="text-[13px] font-bold text-bad">{S.foodLineUnavailable}</p>}
       </div>
       {/* Down to 0 here: the last one removes the line. */}
-      <QuantityStepper quantity={line.quantity} onChange={onQuantity} max={max} min={0} />
+      <QuantityStepper quantity={line.quantity} onChange={change} max={max} min={0} />
     </SurfaceCard>
+  );
+}
+
+/** «زوّد من المنيو»: back to this restaurant's menu, right under the items. */
+function AddMoreRow({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-2.5 rounded-[14px] px-1.5 py-2.5 text-sm font-bold text-brand active:bg-surface2"
+    >
+      <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-primary/12">
+        <Icon name="plus" size={18} />
+      </span>
+      {S.foodAddMore}
+    </button>
+  );
+}
+
+/** An empty cart: a picture, one line, and the way back to the restaurants. */
+function EmptyCart({ onBrowse }) {
+  return (
+    <div className="flex flex-col items-center gap-3.5 px-8 py-12 text-center">
+      <span
+        aria-hidden="true"
+        className="grid h-[88px] w-[88px] place-items-center rounded-full bg-surface2 text-muted"
+      >
+        <Icon name="cart" size={40} />
+      </span>
+      <p className="text-[15px]">{S.foodCartEmpty}</p>
+      <GhostButton onClick={onBrowse}>{S.foodBrowseRestaurants}</GhostButton>
+    </div>
   );
 }

@@ -30,6 +30,8 @@ export type AnalyticsEvent =
   | "listing_contact"
   | "listing_created"
   | "listing_sold"
+  /** Food delivery opened; `entry`: home_card | home_order | home_cart | explore. */
+  | "food_opened"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;

@@ -84,3 +84,18 @@ describe("FirmCard", () => {
     expect(screen.queryByRole("img", { name: S.photosCount(1) })).not.toBeInTheDocument();
   });
 });
+
+describe("FirmCard hours and ads", () => {
+  it("shows the status line in place of the free-text hours", () => {
+    show({ ...FIRM, working_hours: "من ٩", status_text: "مقفول · بيفتح ٩ ص", is_open_now: false });
+    expect(screen.getByText("مقفول · بيفتح ٩ ص")).toHaveClass("text-bad");
+    expect(screen.queryByText("من ٩")).not.toBeInTheDocument();
+    expect(screen.queryByText(FIRM.address)).not.toBeInTheDocument();
+  });
+
+  it("frames an ad in gold with the «إعلان» label", () => {
+    const { container } = show({ ...FIRM, advertised: true });
+    expect(screen.getByText(S.adTag)).toHaveClass("text-onGold");
+    expect(container.firstElementChild.getAttribute("style")).toContain("border-box");
+  });
+});

@@ -28,17 +28,37 @@ import { track } from "../../lib/analytics";
 import { useSupport } from "../../lib/appConfig";
 import { hideHomeCard, useHomeSupportCardVisible } from "../../lib/supportPrompt";
 import SupportCard from "../support/SupportCard.jsx";
+import { useHomePlace } from "../../lib/homePlace";
+import { useFoodFlags } from "../../lib/food/flags";
+import { useCart } from "../../lib/food/cart";
+import { HomeFoodSlide, HomeFoodStrip } from "./HomeFood.jsx";
+import { foodStrip, useActiveFoodOrder } from "./homeFood";
 
 /**
  * Home, as Android's HomeScreen + HomeViewModel: every section from one call, GET /home, with the copy
- * saved on this device shown until it answers. Order: header, search, banners, categories, add-firm
- * card, «جديد في السوق», featured firms, latest news, support card, emergency numbers.
+ * saved on this device shown until it answers. Order: header, search, banners (food delivery's slide
+ * first) with the food strip, categories, add-firm card, «جديد في السوق», featured firms, latest news,
+ * support card, emergency numbers.
+ *
+ * Food has no tab: while the dashboard has it on, it opens from the carousel's first slide, and the
+ * strip under it leads to the order on its way or the cart.
  */
 export default function Home() {
   const nav = useNavigate();
   const { user } = useSession();
   const support = useSupport();
   const supportCardVisible = useHomeSupportCardVisible();
+  const place = useHomePlace();
+  const food = useFoodFlags();
+  const foodOn = food.tab === true;
+  const ordering = foodOn && food.ordering === true;
+  const cart = useCart();
+  const order = useActiveFoodOrder(ordering && !!user);
+  const strip = foodOn ? foodStrip({ ordering, signedIn: !!user, order, cart }) : null;
+  const openFood = (entry, path = "/food", state) => {
+    track("food_opened", { entry });
+    nav(path, state ? { state } : undefined);
+  };
 
   const [saved] = useState(savedHome);
   const feed = useLoad(loadHome);
@@ -68,11 +88,26 @@ export default function Home() {
             firstName={firstName(user?.name) ?? (home?.user?.first_name || null)}
             unread={unread.data ?? home?.user?.unread_notifications_count ?? 0}
             onNotifications={() => nav("/notifications")}
+            place={place.name}
+            onPlace={place.request}
+            onSupport={support ? () => nav("/support") : null}
           />
           <HomeSearchPill onClick={() => nav("/explore?focus=1")} />
         </div>
 
-        <HomeBanners banners={banners.data ?? []} />
+        <HomeBanners
+          banners={banners.data ?? []}
+          leading={foodOn ? <HomeFoodSlide onOpen={() => openFood("home_card")} /> : null}
+        />
+        <HomeFoodStrip
+          strip={strip}
+          onOrder={(o) =>
+            openFood("home_order", `/food/orders/${encodeURIComponent(o.tracking_token)}`, {
+              restaurantName: o.restaurant_name,
+            })
+          }
+          onCart={() => openFood("home_cart", "/food/cart")}
+        />
 
         <InstallBanner />
 

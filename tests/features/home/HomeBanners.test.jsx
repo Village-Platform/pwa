@@ -155,3 +155,27 @@ describe("HomeBanners", () => {
     mm.mockRestore();
   });
 });
+
+describe("HomeBanners leading slide", () => {
+  const showWith = (banners) =>
+    render(
+      <MemoryRouter>
+        <HomeBanners banners={banners} leading={<button type="button">lead</button>} />
+      </MemoryRouter>,
+    );
+
+  it("shows alone, with no dots, when there are no banners", () => {
+    showWith([]);
+    expect(screen.getByTestId("home-leading-slide")).toHaveTextContent("lead");
+    expect(screen.queryAllByTestId("banner-dot")).toHaveLength(0);
+  });
+
+  it("comes first and counts in the dots and the auto-slide", () => {
+    vi.useFakeTimers();
+    showWith([banner({ id: 1 }), banner({ id: 2 })]);
+    expect(screen.getAllByTestId("banner-dot")).toHaveLength(3);
+    expect(currentDot()).toBe(0);
+    act(() => vi.advanceTimersByTime(SLIDE_MS));
+    expect(currentDot()).toBe(1);
+  });
+});

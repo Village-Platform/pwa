@@ -93,3 +93,12 @@ describe("Restaurants", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/food");
   });
 });
+
+describe("Restaurants back", () => {
+  it("has a back button (food is not a tab) that goes Home with no history", async () => {
+    fetchSpy.mockResolvedValue(json(200, { restaurants: [] }));
+    openAt("/food");
+    fireEvent.click(screen.getByRole("button", { name: S.back }));
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+  });
+});

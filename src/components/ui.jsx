@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
 import FavoriteButton from "./FavoriteButton";
@@ -145,9 +145,23 @@ export function FirmVerifiedBadge({ verified, size = 16 }) {
   ) : null;
 }
 
-/** «إعلان» on a firm the server put first in its category as an ad (`Firm.advertised`, Android `AdBadge`). */
+/** The light end of the ad's gold: the label's sheen and the ad card's border (Android AdGoldLight). */
+export const AD_GOLD_LIGHT = "#E9C46A";
+
+/**
+ * «إعلان» on a firm the server put first in its category as an ad (`Firm.advertised`, Android
+ * `AdBadge`): a filled gold pill with a star, so a paid place reads as special at a glance.
+ */
 export function AdBadge() {
-  return <Badge tone="gold">{S.adTag}</Badge>;
+  return (
+    <span
+      className="inline-flex items-center gap-[3px] rounded-full px-2 py-0.5 text-[11px] font-bold text-onGold whitespace-nowrap"
+      style={{ background: `linear-gradient(to right, var(--color-gold), ${AD_GOLD_LIGHT})` }}
+    >
+      <Icon name="star" size={12} />
+      {S.adTag}
+    </span>
+  );
 }
 
 export function ErrorBanner({ error, onRetry }) {
@@ -377,6 +391,8 @@ export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = f
   return (
     <div ref={row} className="flex gap-2 overflow-x-auto no-scrollbar px-4 py-2">
       {items.map((it) => {
+        // An item with `node` is drawn as given (e.g. Explore's food link after «الكل»), never selected.
+        if (it.node) return <Fragment key={it.key}>{it.node}</Fragment>;
         const on = Array.isArray(selected) ? selected.includes(it.value) : it.value === selected;
         return (
           <button

@@ -31,6 +31,8 @@ import UserAvatar from "../../components/UserAvatar.jsx";
 import ImageViewer from "../../components/ImageViewer.jsx";
 import { WHATSAPP_GREEN } from "../../components/FirmCard.jsx";
 import MapPreview from "../../components/map/MapPreview";
+import { FirmStatusLine, FirmWeekHours } from "../../components/FirmHours.jsx";
+import { hasStructuredHours, weekFrom } from "../../lib/firmHours";
 
 /**
  * Which controls to show. The server sends them in `can` (its FirmPolicy); without it, the same
@@ -75,6 +77,11 @@ export default function Firm() {
   const phone = firm.phone?.trim() || null;
   const wa = firm.whatsapp?.trim() || phone;
   const hasCoords = firm.latitude != null && firm.longitude != null;
+  // Structured hours (FirmHour) first: the server's status line and the week, today highlighted.
+  // Otherwise the old free-text hours.
+  const structured = hasStructuredHours(firm);
+  const hoursText = (structured && firm.status_text?.trim()) || firm.working_hours?.trim() || null;
+  const week = !firm.is_24h && firm.hours?.length ? weekFrom(firm.hours) : null;
   const share = () =>
     shareFirm({
       title: firm.name,
@@ -170,7 +177,11 @@ export default function Firm() {
               <h1 className="text-2xl font-extrabold">{firm.name}</h1>
               <FirmVerifiedBadge verified={firm.verified} size={22} />
             </div>
-            {firm.category?.name && <Badge tone="gray">{firm.category.name}</Badge>}
+            <div className="flex items-center gap-2 min-w-0">
+              {firm.category?.name && <Badge tone="gray">{firm.category.name}</Badge>}
+              {/* «مفتوح · بيقفل ١٢ بالليل» from the owner's hours (the server decides). */}
+              <FirmStatusLine firm={firm} className="min-w-0" />
+            </div>
           </div>
 
           <div className="flex gap-2">
@@ -202,12 +213,10 @@ export default function Firm() {
             {firm.address?.trim() && (
               <InfoItem icon="place" label={S.address} value={firm.address.trim()} onCopy={copy} />
             )}
-            <InfoItem
-              icon="clock"
-              label={S.workingHours}
-              value={firm.working_hours?.trim() || S.noWorkingHours}
-              muted={!firm.working_hours?.trim()}
-            />
+            <div>
+              <InfoItem icon="clock" label={S.workingHours} value={hoursText || S.noWorkingHours} muted={!hoursText} />
+              {week && <FirmWeekHours days={week} className="ps-12 pe-3.5 pb-3 -mt-1" />}
+            </div>
             {phone && <InfoItem icon="phoneAndroid" label={S.phone} value={phone} ltr onCopy={copy} />}
           </SurfaceCard>
 

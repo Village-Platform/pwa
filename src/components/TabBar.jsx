@@ -2,17 +2,15 @@ import { NavLink } from "react-router-dom";
 import Icon from "./Icon.jsx";
 import { openAddSheet } from "./AddSheet.jsx";
 import { S } from "../lib/strings";
-import { useFoodFlags } from "../lib/food/flags";
 
 /**
- * The tabs, in DOM order (RTL puts the first at the right): Home, (Food), Explore, +, Market, News.
- * `when` names a condition that must hold for the tab to show; ADD marks the slot of the + action.
+ * The tabs, in DOM order (RTL puts the first at the right): Home, Explore, +, Market, News. Always
+ * these five (Android AppNavigation): food delivery has no tab, it opens from Home's carousel and
+ * Explore's chips. ADD marks the slot of the + action.
  */
 const ADD = "add";
 const TABS = [
   { to: "/", icon: "home", iconOn: "homeFilled", label: S.tabHome, end: true },
-  // Food sits after Home while the server lets this user browse restaurants (Android foodTabOn).
-  { to: "/food", icon: "restaurant", iconOn: "restaurantFilled", label: S.tabFood, when: "foodTab" },
   { to: "/explore", icon: "explore", iconOn: "exploreFilled", label: S.tabExplore },
   ADD,
   { to: "/market", icon: "shoppingBag", iconOn: "shoppingBagFilled", label: S.tabMarket },
@@ -25,15 +23,13 @@ const TABS = [
  * the selected tab, and opens the add sheet.
  */
 export default function TabBar() {
-  const on = { foodTab: useFoodFlags().tab === true };
-  const slots = TABS.filter((t) => t === ADD || !t.when || on[t.when]);
   return (
     <nav className="fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line pb-safe">
       <div
         className="max-w-xl mx-auto grid h-[68px] px-1.5"
-        style={{ gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}
       >
-        {slots.map((t) => (t === ADD ? <AddButton key={ADD} /> : <Tab key={t.to} tab={t} />))}
+        {TABS.map((t) => (t === ADD ? <AddButton key={ADD} /> : <Tab key={t.to} tab={t} />))}
       </div>
     </nav>
   );
