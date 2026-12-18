@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Home from "@/features/home/Home.jsx";
 import { Api } from "@/api/endpoints";
@@ -45,7 +45,7 @@ describe("Home emergency card", () => {
     expect(card).toHaveTextContent(S.emergencyNumbers);
     for (const n of ["123", "122", "180"]) expect(card).toHaveTextContent(n);
     expect(card.querySelectorAll("a")).toHaveLength(0);
-    expect(Api.emergencyNumbers).toHaveBeenCalled();
+    await waitFor(() => expect(Api.emergencyNumbers).toHaveBeenCalled());
     fireEvent.click(card);
     expect(screen.getByTestId("where")).toHaveTextContent("/emergency");
   });

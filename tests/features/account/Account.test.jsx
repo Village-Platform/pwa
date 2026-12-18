@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Account from "@/features/account/Account.jsx";
+import { __setAppConfigForTest } from "@/lib/appConfig";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
@@ -75,5 +76,50 @@ describe("Appearance", () => {
 
     fireEvent.click(screen.getByRole("button", { name: S.ok }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("الدعم والتواصل", () => {
+  const config = (support, contact) => ({ features: {}, support, contact });
+  const SUPPORT = { instapay: "village@instapay", instapay_link: null, vodafone_cash: null, message: null };
+
+  beforeEach(() => {
+    session.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("is hidden while the config is unknown or sends nothing", () => {
+    __setAppConfigForTest(null);
+    open();
+    expect(screen.queryByText(S.sectionSupport)).not.toBeInTheDocument();
+    __setAppConfigForTest(config(undefined, { facebook_url: "", whatsapp: " " }));
+    expect(screen.queryByText(S.sectionSupport)).not.toBeInTheDocument();
+  });
+
+  it("shows each row only when its value is set", () => {
+    __setAppConfigForTest(config(SUPPORT, { facebook_url: null, whatsapp: "01012345678" }));
+    open();
+    expect(screen.getByText(S.sectionSupport)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.supportMenu })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: S.contactFacebook })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: S.contactWhatsapp })).toHaveAttribute("href", "https://wa.me/201012345678");
+  });
+
+  it("links the Facebook page, without support when no account is set", () => {
+    __setAppConfigForTest(
+      config({ ...SUPPORT, instapay: null }, { facebook_url: "https://fb.test/v", whatsapp: null }),
+    );
+    open();
+    expect(screen.queryByRole("button", { name: S.supportMenu })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: S.contactFacebook })).toHaveAttribute("href", "https://fb.test/v");
+  });
+
+  it("shows for a signed-in user too", async () => {
+    session.signIn({ token: "t", user: USER });
+    mockServer();
+    __setAppConfigForTest(config(SUPPORT, null));
+    open();
+    expect(await screen.findByText("7")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.supportMenu })).toBeInTheDocument();
   });
 });

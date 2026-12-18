@@ -21,6 +21,9 @@ export type AnalyticsEvent =
   | "article_submit"
   | "push_enable"
   | "update_offered"
+  | "support_opened"
+  | "support_action"
+  | "contact_us"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;

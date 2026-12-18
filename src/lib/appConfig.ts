@@ -141,12 +141,37 @@ export function useFlag(key: string): boolean | null {
   return config ? config.features[key] === true : null;
 }
 
-// TODO(feat/support-contact-us): decide when support counts as available (Android's rules) and
-// apply them here; for now these return the server's values as they are.
-/** The support details, or null when unknown or not sent. */
-export const useSupport = (): SupportConfig | null => useSnapshot()?.support ?? null;
-/** The contact details, or null when unknown or not sent. */
-export const useContact = (): ContactConfig | null => useSnapshot()?.contact ?? null;
+// Android's rules (data/config AppConfigDto): support is available when at least one account
+// (InstaPay or Vodafone Cash) is set, contact when the Facebook page or the WhatsApp number is set.
+// A blank value counts as not set.
+const filled = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
+
+/** Support with blank values as null, or null when no account is set. */
+export function supportAvailable(s: SupportConfig | null | undefined): SupportConfig | null {
+  if (!s) return null;
+  const out: SupportConfig = {
+    instapay: filled(s.instapay),
+    instapay_link: filled(s.instapay_link),
+    vodafone_cash: filled(s.vodafone_cash),
+    message: filled(s.message),
+  };
+  return out.instapay || out.vodafone_cash ? out : null;
+}
+
+/** Contact with blank values as null, or null when neither channel is set. */
+export function contactAvailable(c: ContactConfig | null | undefined): ContactConfig | null {
+  if (!c) return null;
+  const out: ContactConfig = { facebook_url: filled(c.facebook_url), whatsapp: filled(c.whatsapp) };
+  return out.facebook_url || out.whatsapp ? out : null;
+}
+
+/**
+ * The support details, or null when unknown or unavailable: entry points stay hidden until the
+ * server says so (Android's `supportOn`).
+ */
+export const useSupport = (): SupportConfig | null => supportAvailable(useSnapshot()?.support);
+/** The contact details (blanks as null), or null when unknown or neither channel is set. */
+export const useContact = (): ContactConfig | null => contactAvailable(useSnapshot()?.contact);
 
 /** Re-read when a screen needs the freshest answer (e.g. a gated screen opened from a deep link). */
 export function useRefreshFeatures() {

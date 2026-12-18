@@ -145,6 +145,21 @@ export const S = {
   adTag: "إعلان",
   underReview: "تحت المراجعة",
 
+  // Optional support and contact us (values from GET app_config)
+  supportTitle: "ادعمنا",
+  supportMenu: "ادعم التطبيق",
+  supportHeadline: "التطبيق مجاني وهيفضل مجاني",
+  supportOptional: "الدعم اختياري خالص، ومفيش أي حاجة في التطبيق مقفولة عليه.",
+  supportInstapay: "إنستاباي",
+  supportVodafoneCash: "فودافون كاش",
+  supportOpenInstapay: "افتح إنستاباي",
+  supportCopyAccount: "انسخ",
+  supportCopied: "اتنسخ ✓",
+  supportThanks: "شكرًا من قلبنا ❤️",
+  sectionSupport: "الدعم والتواصل",
+  contactFacebook: "صفحتنا على فيسبوك",
+  contactWhatsapp: "كلمنا واتساب",
+
   // Firms (owner)
   editFirm: "تعديل المنشأة",
   manageFirm: "إدارة المنشأة",

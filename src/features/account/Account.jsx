@@ -3,6 +3,9 @@ import ThemeDialog from "./ThemeDialog.jsx";
 import { useNavigate } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { isReviewer } from "../../components/RequireReviewer.jsx";
+import { track } from "../../lib/analytics";
+import { useContact, useSupport } from "../../lib/appConfig";
+import { whatsappUrl } from "../../lib/format";
 import { useLoad } from "../../lib/hooks";
 import { detachPush } from "../../lib/push";
 import { session, useSession } from "../../lib/session";
@@ -79,6 +82,7 @@ function GuestProfile({ onAbout, onAppearance }) {
         <Row icon="android" label={S.androidApp} href={PLAY_URL} />
         <Row icon="info" label={S.aboutApp} onClick={onAbout} />
       </SurfaceCard>
+      <ReachUs />
     </div>
   );
 }
@@ -141,6 +145,7 @@ function Profile({ user, onAbout, onAppearance }) {
           <Row icon="info" label={S.aboutApp} onClick={onAbout} />
           <Row icon="deleteForever" label={S.deleteAccount} onClick={() => nav("/delete-account")} />
         </SurfaceCard>
+        <ReachUs />
         <DangerButton className="w-full" onClick={() => setConfirmLogout(true)}>
           {S.logout}
         </DangerButton>
@@ -166,7 +171,43 @@ function Profile({ user, onAbout, onAppearance }) {
   );
 }
 
-/** One menu row: a button, or an external link when `href` is set (Play Store). */
+/**
+ * الدعم والتواصل (Android's ReachUsRows): support, the Facebook page and WhatsApp, each shown only
+ * while the server sends its value. Hidden as a whole when none is set. The Play row above stands in
+ * for "rate the app" on the web.
+ */
+function ReachUs() {
+  const nav = useNavigate();
+  const support = useSupport();
+  const contact = useContact();
+  if (!support && !contact) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="px-1 text-sm font-bold text-muted">{S.sectionSupport}</h2>
+      <SurfaceCard className="overflow-hidden divide-y divide-line">
+        {support && <Row icon="volunteerActivism" label={S.supportMenu} onClick={() => nav("/support")} />}
+        {contact?.facebook_url && (
+          <Row
+            icon="groups"
+            label={S.contactFacebook}
+            href={contact.facebook_url}
+            onClick={() => track("contact_us", { channel: "facebook" })}
+          />
+        )}
+        {contact?.whatsapp && (
+          <Row
+            icon="chat"
+            label={S.contactWhatsapp}
+            href={whatsappUrl(contact.whatsapp)}
+            onClick={() => track("contact_us", { channel: "whatsapp" })}
+          />
+        )}
+      </SurfaceCard>
+    </section>
+  );
+}
+
+/** One menu row: a button, or an external link when `href` is set (`onClick` then only tracks). */
 function Row({ icon, label, onClick, href, trailing }) {
   const inner = (
     <>
@@ -178,7 +219,7 @@ function Row({ icon, label, onClick, href, trailing }) {
   );
   const cls = "w-full flex items-center gap-3 px-3.5 py-3.5 text-start active:bg-surface2";
   return href ? (
-    <a href={href} target="_blank" rel="noreferrer" className={cls}>
+    <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className={cls}>
       {inner}
     </a>
   ) : (
