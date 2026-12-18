@@ -93,6 +93,10 @@ function headers(token: string | null | undefined): Record<string, string> {
     // Counted by the server per platform and version (Observability::Requests).
     "X-App-Platform": APP_PLATFORM,
     "X-App-Version": APP_VERSION,
+    // The platform the server's feature-flag rules match on (FeatureFlags::Context reads X-Platform,
+    // else the registered device's platform). Android always has a registered device; a browser only
+    // has one once push is on, so send it on every call.
+    "X-Platform": APP_PLATFORM,
   };
   if (token) h.Authorization = `Bearer ${token}`;
   return h;

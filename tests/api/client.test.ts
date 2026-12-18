@@ -30,6 +30,8 @@ describe("api client", () => {
     expect(init.headers.Authorization).toBe("Bearer guest-1");
     expect(init.headers["X-Installation-Id"]).toBe(installationId());
     expect(init.headers["X-App-Platform"]).toBe("ios");
+    // Feature-flag platform rules match on X-Platform (backend FeatureFlags::Context).
+    expect(init.headers["X-Platform"]).toBe("ios");
     expect(init.headers["X-App-Version"]).toBe(APP_VERSION);
   });
 
