@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { useLoad, usePaged } from "@/lib/hooks";
+import { useLoad, usePaged, useShare } from "@/lib/hooks";
 
 describe("useLoad", () => {
   it("loads data and reloads on demand", async () => {
@@ -57,5 +57,19 @@ describe("refresh promises", () => {
       answers[0]("old"); // arrives late
     });
     expect(result.current.data).toBe("new");
+  });
+});
+
+describe("useShare", () => {
+  it("shares a signed text without a separate link", async () => {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    const { result } = renderHook(() => useShare());
+    result.current({ title: "t", text: "body\n\nlink", contentType: "article", id: 1 });
+    expect(share).toHaveBeenCalledWith({ title: "t", text: "body\n\nlink", url: undefined });
+    result.current();
+    expect(share).toHaveBeenLastCalledWith({ title: undefined, text: undefined, url: location.href });
+    // @ts-expect-error -- removing the stub
+    delete navigator.share;
   });
 });
