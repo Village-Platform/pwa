@@ -475,6 +475,8 @@ export const S = {
   mapStyleLight: "فاتح",
   mapStyleDark: "ليلي",
   mapStylePick: "شكل الخريطة",
+  // Web only: no WebGL, or the map server is unreachable.
+  mapUnavailable: "الخريطة مش بتظهر على الجهاز ده دلوقتي.",
   mapAttribution: "© OpenStreetMap contributors",
   mapPickerTitle: "حدد مكان المنشأة",
   mapPickerHint: "حرّك الخريطة أو اسحب الدبوس لحد المكان المظبوط",

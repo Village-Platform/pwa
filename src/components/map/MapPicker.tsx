@@ -50,7 +50,11 @@ export default function MapPickerDialog({
   const panel = useModal(dismiss);
 
   const here = useCurrentLocation(
-    ({ lat, lng }) => mapRef.current?.easeTo({ center: [lng, lat], zoom: 17, duration: 600 }),
+    ({ lat, lng }) => {
+      // Without a map (no WebGL) the fix is still the answer: the confirm button sends the centre.
+      if (mapRef.current) mapRef.current.easeTo({ center: [lng, lat], zoom: 17, duration: 600 });
+      else setCenter({ lat, lng });
+    },
     (message) => toast(message),
   );
 

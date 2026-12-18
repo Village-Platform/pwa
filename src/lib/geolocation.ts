@@ -6,15 +6,21 @@ import type { LatLng } from "./coordinates";
 
 /**
  * Always a fresh fix (maximumAge 0: a cached one may be from far away), from GPS when the phone has
- * it, and up to 30 s to get one, as Android waits for each provider.
+ * it, and up to 30 s overall, as Android waits for each provider.
  */
 export const GEO_OPTIONS: PositionOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 30_000 };
 
+/** A fix this precise (metres) is used at once: Android's MAX_CACHED_FIX_ACCURACY_M, good enough to pin a door. */
+export const GOOD_ACCURACY_M = 50;
+/** How long to keep listening for a better fix before settling for the best one so far. */
+export const SETTLE_MS = 20_000;
 /**
- * A fix less accurate than this (metres) is refused: the web's version of Android's "precise location
- * required". iOS with "Precise Location" off reports kilometres; a real GPS or Wi-Fi fix is far below.
+ * The roughest fix accepted when nothing better came in time. Rougher (a Wi-Fi/IP or cell guess, or iOS
+ * with "Precise Location" off) is the wrong street in a village: refused like Android's "precise location".
  */
-export const MAX_ACCURACY_M = 1000;
+export const MAX_ACCURACY_M = 200;
+/** A fix older than this may be from somewhere else (Android MAX_CACHED_FIX_AGE_MS, the #87 bug). */
+export const MAX_FIX_AGE_MS = 60_000;
 
 /** A failure with the Arabic message to show. */
 export class LocationError extends Error {}
@@ -26,18 +32,50 @@ export function locationErrorMessage(code: number) {
   return S.locationNotFound;
 }
 
-/** The phone's position now. Rejects with a LocationError whose message is ready to show. */
-export function currentPosition(geo: Geolocation | undefined = navigator.geolocation): Promise<LatLng> {
+/**
+ * The phone's position now. Browsers often answer first with a rough network guess and refine it with
+ * GPS a few seconds later, so this listens (watchPosition) instead of taking the first answer: it
+ * resolves with the first fix within GOOD_ACCURACY_M, else after SETTLE_MS with the most precise one if
+ * it is within MAX_ACCURACY_M. Stale fixes are ignored. Rejects with a LocationError ready to show.
+ */
+export function currentPosition(
+  geo: Geolocation | undefined = navigator.geolocation,
+  now: () => number = Date.now,
+): Promise<LatLng> {
   return new Promise((resolve, reject) => {
     if (!geo) return reject(new LocationError(S.locationNotFound));
-    geo.getCurrentPosition(
-      ({ coords }) => {
-        if (coords.accuracy > MAX_ACCURACY_M) reject(new LocationError(S.locationPreciseRequired));
-        else resolve({ lat: coords.latitude, lng: coords.longitude });
+    let best: GeolocationPosition | null = null;
+    let done = false;
+    let watch: number | null = null;
+    const finish = (fn: () => void) => {
+      if (done) return;
+      done = true;
+      if (watch != null) geo.clearWatch(watch);
+      clearTimeout(timer);
+      fn();
+    };
+    const settle = () =>
+      finish(() => {
+        if (best && best.coords.accuracy <= MAX_ACCURACY_M)
+          resolve({ lat: best.coords.latitude, lng: best.coords.longitude });
+        else reject(new LocationError(best ? S.locationPreciseRequired : S.locationNotFound));
+      });
+    const timer = setTimeout(settle, SETTLE_MS);
+    watch = geo.watchPosition(
+      (pos) => {
+        if (now() - pos.timestamp > MAX_FIX_AGE_MS) return;
+        if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
+        if (pos.coords.accuracy <= GOOD_ACCURACY_M) settle();
       },
-      (e) => reject(new LocationError(locationErrorMessage(e.code))),
+      (e) => {
+        // A timeout after a usable fix still ends well; a denial or no fix at all is the error.
+        if (e.code === 3 && best) settle();
+        else finish(() => reject(new LocationError(locationErrorMessage(e.code))));
+      },
       GEO_OPTIONS,
     );
+    // An answer given during the call itself finished before `watch` was set: stop listening now.
+    if (done) geo.clearWatch(watch);
   });
 }
 

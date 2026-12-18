@@ -4,6 +4,7 @@ import { loadMapLibre, type MapLibre } from "../../lib/maplibre";
 import { mapStyleUrl, useMapStyle, withArabicLabels, type MapStyle } from "../../lib/mapStyles";
 import type { LatLng } from "../../lib/coordinates";
 import { MarkerLayer } from "./markers";
+import { S } from "../../lib/strings";
 
 /** What a screen gets once its map exists: the map itself, the library, and a marker layer. */
 export type MapContext = { map: MapLibreMap; lib: MapLibre; markers: MarkerLayer };
@@ -23,6 +24,9 @@ type Props = {
   children?: ReactNode;
 };
 
+/** How long the first draw may take before the map is reported as unavailable. */
+const LOAD_TIMEOUT_MS = 15_000;
+
 /** Every style the app loads is relabelled in Arabic; the dark one also gets bright names. */
 const relabel = (style: MapStyle) => (_prev: unknown, next: StyleSpecification) =>
   withArabicLabels(next, style === "dark");
@@ -37,13 +41,19 @@ export default function MapView({ center, zoom, interactive = true, onReady, fal
   const shownStyle = useRef<MapStyle | null>(null);
   const [style] = useMapStyle();
   const [loaded, setLoaded] = useState(false);
+  // The map cannot draw here: no WebGL, the map code or its style failed, or nothing drew in time.
+  const [failed, setFailed] = useState(false);
   // The first render's props build the map; later changes go through the map itself.
   const init = useRef({ center, zoom, interactive, style, onReady });
 
   useEffect(() => {
     let cancelled = false;
     let map: MapLibreMap | null = null;
+    let drawn = false;
     const { center, zoom, interactive, style, onReady } = init.current;
+    const fail = () => !cancelled && !drawn && setFailed(true);
+    // A blocked or very slow style/tile server leaves an empty frame: say so instead of staying blank.
+    const giveUp = setTimeout(fail, LOAD_TIMEOUT_MS);
     loadMapLibre()
       .then((lib) => {
         if (cancelled || !container.current) return;
@@ -71,16 +81,28 @@ export default function MapView({ center, zoom, interactive = true, onReady, fal
             credits?.setAttribute("open", "");
           });
         }
-        map.once("load", () => !cancelled && setLoaded(true));
+        map.once("load", () => {
+          drawn = true;
+          clearTimeout(giveUp);
+          if (!cancelled) {
+            setLoaded(true);
+            setFailed(false);
+          }
+        });
+        // An error before the first draw (style or WebGL context) means nothing will show.
+        map.on("error", fail);
         mapRef.current = map;
         shownStyle.current = style;
         onReady?.({ map, lib, markers: new MarkerLayer(lib, map) });
       })
       .catch(() => {
-        // No WebGL, or the map code could not load: the fallback stays.
+        // No WebGL, or the map code could not load: the fallback stays, with a note.
+        clearTimeout(giveUp);
+        fail();
       });
     return () => {
       cancelled = true;
+      clearTimeout(giveUp);
       map?.remove();
       mapRef.current = null;
     };
@@ -99,6 +121,14 @@ export default function MapView({ center, zoom, interactive = true, onReady, fal
       {/* Not absolute: MapLibre makes its container position: relative. */}
       <div ref={container} className="h-full w-full" dir="ltr" />
       {!loaded && fallback && <div className="absolute inset-0">{fallback}</div>}
+      {!loaded && failed && (
+        <p
+          role="status"
+          className="absolute inset-x-3 top-3 mx-auto w-fit max-w-full rounded-full bg-surface/95 px-3 py-1 text-center text-xs font-semibold text-muted shadow-sm"
+        >
+          {S.mapUnavailable}
+        </p>
+      )}
       {children}
     </div>
   );

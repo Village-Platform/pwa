@@ -54,8 +54,14 @@ describe("LocationPicker", () => {
   });
 
   it("fills in the GPS fix", async () => {
-    const getCurrentPosition = vi.fn((ok) => ok({ coords: { latitude: 30.3601234, longitude: 31.2173, accuracy: 8 } }));
-    Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition }, configurable: true });
+    const watchPosition = vi.fn((ok) => {
+      ok({ coords: { latitude: 30.3601234, longitude: 31.2173, accuracy: 8 }, timestamp: Date.now() });
+      return 1;
+    });
+    Object.defineProperty(navigator, "geolocation", {
+      value: { watchPosition, clearWatch: vi.fn() },
+      configurable: true,
+    });
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: S.useCurrentLocation }));
     expect(await screen.findByText(S.locationSet)).toBeInTheDocument();
@@ -63,8 +69,14 @@ describe("LocationPicker", () => {
   });
 
   it("shows why the GPS failed", async () => {
-    const getCurrentPosition = vi.fn((_ok, fail) => fail({ code: 1 }));
-    Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition }, configurable: true });
+    const watchPosition = vi.fn((_ok, fail) => {
+      fail({ code: 1 });
+      return 1;
+    });
+    Object.defineProperty(navigator, "geolocation", {
+      value: { watchPosition, clearWatch: vi.fn() },
+      configurable: true,
+    });
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: S.useCurrentLocation }));
     expect(await screen.findByText(S.locationPermissionRequired)).toBeInTheDocument();
