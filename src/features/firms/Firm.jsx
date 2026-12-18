@@ -15,6 +15,7 @@ import {
   Dialog,
   ErrorBanner,
   FirmSubtitle,
+  FirmVerifiedBadge,
   GhostButton,
   ScreenTitle,
   SkeletonRows,
@@ -87,7 +88,10 @@ export default function Firm() {
           </p>
         )}
         <div className="space-y-0.5">
-          <h1 className="text-2xl font-black">{firm.name}</h1>
+          <div className="flex items-center gap-1.5">
+            <h1 className="text-2xl font-black">{firm.name}</h1>
+            <FirmVerifiedBadge verified={firm.verified} size={22} />
+          </div>
           <FirmSubtitle firm={firm} />
         </div>
 

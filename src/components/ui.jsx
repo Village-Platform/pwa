@@ -106,15 +106,30 @@ export function Badge({ children, tone = "green", icon }) {
 }
 
 /**
- * "موثّق" beside a person's name. Pass the API's `verified` flag (a super admin's grant, backend
- * #236); `undefined` from an older API renders nothing.
+ * The verified check beside a person's name: an icon only, gold (Android `VerifiedBadge`). Pass the
+ * API's `verified` flag (a super admin's grant, backend #236); `undefined` from an older API renders
+ * nothing.
  */
-export function VerifiedBadge({ verified }) {
+export function VerifiedBadge({ verified, size = 16 }) {
   return verified === true ? (
-    <Badge tone="brand" icon="verified">
-      {S.verified}
-    </Badge>
+    <span role="img" aria-label={S.verified} title={S.verified} className="inline-flex shrink-0 text-gold">
+      <Icon name="verified" size={size} />
+    </span>
   ) : null;
+}
+
+/** The same check beside a place's name, in brand green (Android `FirmVerifiedBadge`, `Firm.verified`). */
+export function FirmVerifiedBadge({ verified, size = 16 }) {
+  return verified === true ? (
+    <span role="img" aria-label={S.verified} title={S.verified} className="inline-flex shrink-0 text-brand">
+      <Icon name="verified" size={size} />
+    </span>
+  ) : null;
+}
+
+/** «إعلان» on a firm the server put first in its category as an ad (`Firm.advertised`, Android `AdBadge`). */
+export function AdBadge() {
+  return <Badge tone="gold">{S.adTag}</Badge>;
 }
 
 export function ErrorBanner({ error, onRetry }) {
@@ -183,8 +198,18 @@ export function FirmRow({ firm, onClick }) {
       <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
         <IconTile url={firm.category?.icon_url} />
         <div className="flex-1 min-w-0">
-          <p className="font-bold truncate">{firm.name}</p>
-          <FirmSubtitle firm={firm} />
+          <div className="flex items-center gap-1 min-w-0">
+            <p className="font-bold truncate">{firm.name}</p>
+            <FirmVerifiedBadge verified={firm.verified} size={16} />
+          </div>
+          {firm.advertised ? (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <AdBadge />
+              <FirmSubtitle firm={firm} />
+            </div>
+          ) : (
+            <FirmSubtitle firm={firm} />
+          )}
         </div>
       </SurfaceCard>
     </button>

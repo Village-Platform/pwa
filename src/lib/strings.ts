@@ -119,6 +119,9 @@ export const S = {
   deleteAccount: "حذف الحساب",
   /** A super admin's grant (`verified` from the API). */
   verified: "موثّق",
+  // verified-badges-ads
+  /** On a firm the server put first in its category as an ad. */
+  adTag: "إعلان",
   underReview: "تحت المراجعة",
 
   // Firms (owner)

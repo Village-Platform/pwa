@@ -1,7 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { AlertBox, Dialog, FilterChipsRow, FormField, Segmented } from "@/components/ui.jsx";
+import {
+  AlertBox,
+  Dialog,
+  FilterChipsRow,
+  FirmRow,
+  FirmVerifiedBadge,
+  FormField,
+  Segmented,
+  VerifiedBadge,
+} from "@/components/ui.jsx";
+import { S } from "@/lib/strings";
 
 const inRouter = (ui) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
@@ -91,5 +101,37 @@ describe("toggle buttons", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "أ" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("VerifiedBadge / FirmVerifiedBadge", () => {
+  it.each([
+    ["VerifiedBadge", VerifiedBadge, "text-gold"],
+    ["FirmVerifiedBadge", FirmVerifiedBadge, "text-brand"],
+  ])("%s is an icon named «موثّق» only when verified is true", (_, Badge, tint) => {
+    const { rerender } = render(<Badge verified />);
+    const img = screen.getByRole("img", { name: S.verified });
+    expect(img).toHaveClass(tint);
+    expect(img).not.toHaveTextContent(S.verified);
+    for (const verified of [false, undefined]) {
+      rerender(<Badge verified={verified} />);
+      expect(screen.queryByRole("img", { name: S.verified })).toBeNull();
+    }
+  });
+});
+
+describe("FirmRow", () => {
+  const firm = { id: 1, name: "صيدلية", address: null, category: { id: 2, name: "صيدليات" } };
+
+  it("shows the ad tag and the firm badge from the API flags", () => {
+    render(<FirmRow firm={{ ...firm, advertised: true, verified: true }} />);
+    expect(screen.getByText(S.adTag)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: S.verified })).toHaveClass("text-brand");
+  });
+
+  it("shows neither without the flags", () => {
+    render(<FirmRow firm={firm} />);
+    expect(screen.queryByText(S.adTag)).toBeNull();
+    expect(screen.queryByRole("img", { name: S.verified })).toBeNull();
   });
 });
