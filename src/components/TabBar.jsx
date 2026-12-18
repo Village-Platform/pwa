@@ -5,6 +5,8 @@ import { S } from "../lib/strings";
 const TABS = [
   { to: "/", icon: "home", label: S.tabHome, end: true },
   { to: "/explore", icon: "explore", label: S.tabExplore },
+  // TODO(feat/bottom-nav-add-sheet): the new bar (Home, Explore, +, Market, News) replaces this one.
+  { to: "/market", icon: "shoppingBag", label: S.tabMarket },
   { to: "/news", icon: "news", label: S.tabNews },
   { to: "/account", icon: "person", label: S.tabAccount },
 ];
@@ -12,7 +14,7 @@ const TABS = [
 export default function TabBar() {
   return (
     <nav className="fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line pb-safe">
-      <div className="max-w-xl mx-auto grid grid-cols-4">
+      <div className="max-w-xl mx-auto grid grid-cols-5">
         {TABS.map((t) => (
           <NavLink
             key={t.to}

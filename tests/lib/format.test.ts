@@ -5,6 +5,7 @@ import {
   kindLabel,
   kindTone,
   notificationAction,
+  notificationIcon,
   normalizeDigits,
   parseCoordinates,
   relativeTime,
@@ -125,6 +126,16 @@ describe("notificationAction", () => {
   it("opens the inbox for a screen it does not know", () => {
     expect(notificationAction(n({ screen: "something_new", id: "1" }), { plansOn: true })).toBe("/notifications");
     expect(notificationAction(n({ screen: "toString" }), { plansOn: true })).toBe("/notifications");
+  });
+
+  it("routes listing notifications", () => {
+    const opts = { plansOn: true };
+    expect(notificationAction(n({ screen: "my_listing", id: "7" }, "listing_approved"), opts)).toBe("/market/7");
+    expect(notificationAction(n({ screen: "my_listing", id: "7" }, "listing_rejected"), opts)).toBe("/my-listings");
+    expect(notificationAction(n({ screen: "my_listing" }, "listing_approved"), opts)).toBe("/my-listings");
+    // Without a screen, a listing kind wins over the "expir" subscription guess.
+    expect(notificationAction(n(undefined, "listing_expiring"), opts)).toBe("/my-listings");
+    expect(notificationIcon("listing_approved")).toBe("shoppingBag");
   });
 
   it("drops plan targets while the plans feature is off", () => {

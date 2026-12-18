@@ -9,7 +9,8 @@ import { ErrorBanner, MessageBox, SkeletonRows } from "./ui.jsx";
  *   <PagedList list={list} empty={S.noFirms} renderItem={(f) => <FirmRow key={f.id} firm={f} />} />
  *
  * `items` overrides list.items (e.g. a client-side filter); the empty message follows it.
- * `skeletons` is how many placeholder rows to show: [first load, loading more].
+ * `skeletons` is how many placeholder rows to show: [first load, loading more]; `skeleton(count)`
+ * draws them (default: firm-sized rows; a grid passes its own).
  * `empty` may be a string or a node.
  */
 export default function PagedList({
@@ -18,6 +19,7 @@ export default function PagedList({
   renderItem,
   empty,
   skeletons = [5, 2],
+  skeleton = (count) => <SkeletonRows count={count} />,
   className = "px-4 space-y-2",
 }) {
   // Re-check after every page: on a tall screen the end of the list can still be visible.
@@ -25,7 +27,7 @@ export default function PagedList({
   return (
     <>
       <div className={className}>{items.map(renderItem)}</div>
-      {list.loading && <SkeletonRows count={list.items.length ? skeletons[1] : skeletons[0]} />}
+      {list.loading && skeleton(list.items.length ? skeletons[1] : skeletons[0])}
       <ErrorBanner error={list.error} onRetry={list.retry} />
       {!list.loading &&
         !list.error &&

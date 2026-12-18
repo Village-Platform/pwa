@@ -21,6 +21,11 @@ export type AnalyticsEvent =
   | "article_submit"
   | "subscription_request"
   | "push_enable"
+  | "market_opened"
+  | "listing_viewed"
+  | "listing_contact"
+  | "listing_created"
+  | "listing_sold"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;

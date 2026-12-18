@@ -33,7 +33,7 @@ type Toggle = (id: number) => Promise<Envelope<FavoriteToggle>>;
 /** [save, unsave] per kind. */
 const FAVORITE_CALLS: Partial<Record<FavoriteKind, readonly [Toggle, Toggle]>> = {
   firm: [Api.favoriteFirm, Api.unfavoriteFirm],
-  // TODO(feat/marketplace-browse): listing: [Api.favoriteListing, Api.unfavoriteListing],
+  listing: [Api.favoriteListing, Api.unfavoriteListing],
 };
 
 const favKey = (kind: FavoriteKind, id: number) => `${kind}:${id}`;

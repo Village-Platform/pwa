@@ -9,6 +9,7 @@ import { routes as notifications } from "./features/notifications/routes.jsx";
 import { routes as plans } from "./features/plans/routes.jsx";
 import { routes as review } from "./features/review/routes.jsx";
 import { routes as favorites } from "./features/favorites/routes.jsx";
+import { routes as market } from "./features/market/routes.jsx";
 
 /**
  * Every screen, composed from the features. Each feature owns its screens and its `routes.jsx`
@@ -27,7 +28,17 @@ import { routes as favorites } from "./features/favorites/routes.jsx";
  * Order does not matter: React Router ranks routes by specificity (/firms/new beats /firms/:id).
  * Tab order in the bar is set by components/TabBar.jsx, not here.
  */
-export const routes = [...home, ...firms, ...news, ...account, ...notifications, ...plans, ...review, ...favorites];
+export const routes = [
+  ...home,
+  ...firms,
+  ...news,
+  ...account,
+  ...notifications,
+  ...plans,
+  ...review,
+  ...favorites,
+  ...market,
+];
 
 const GUARDS = {
   user: ({ children }) => <RequireUser>{children}</RequireUser>,

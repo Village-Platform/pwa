@@ -64,7 +64,11 @@ export default defineConfig({
             // Only GETs are cached; auth, writes and the notification inbox always go to the network.
             urlPattern: ({ url, request }) =>
               request.method === "GET" &&
-              /\/api\/v1\/(categories|firms|articles|app_config)/.test(url.pathname) &&
+              // Market lists (`listings` and `listings?…`) but never a listing's page (`listings/12`): it
+              // carries the seller's phone for the signed-in user.
+              /\/api\/v1\/(categories|firms|articles|app_config|listing_categories|listings(?!\/))/.test(
+                url.pathname,
+              ) &&
               !url.pathname.endsWith("/icon") &&
               // Owner- and reviewer-specific lists must never be served from a shared cache.
               !url.searchParams.has("mine") &&
@@ -75,6 +79,16 @@ export default defineConfig({
               networkTimeoutSeconds: 3,
               expiration: { maxEntries: 200, maxAgeSeconds: 24 * 3600 },
               cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // Listing photo variants never change (docs/marketplace-api.md): keep them once fetched.
+            urlPattern: ({ url }) => url.pathname.includes("/rails/active_storage/representations/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "listing-photos",
+              expiration: { maxEntries: 300, maxAgeSeconds: 30 * 24 * 3600 },
+              cacheableResponse: { statuses: [0, 200] },
             },
           },
           {
