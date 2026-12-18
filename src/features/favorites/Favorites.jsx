@@ -5,7 +5,8 @@ import { usePaged } from "../../lib/hooks";
 import { S } from "../../lib/strings";
 import PagedList from "../../components/PagedList.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
-import { FilterChipsRow, FirmRow, ScreenTitle } from "../../components/ui.jsx";
+import { FilterChipsRow, ScreenTitle } from "../../components/ui.jsx";
+import FirmCard from "../../components/FirmCard.jsx";
 import ListingCard, { gridSkeleton, LISTING_GRID } from "../market/ListingCard.jsx";
 
 /**
@@ -32,9 +33,10 @@ function SavedFirms() {
       {/* Unsaving keeps the row (its heart turns empty) until the next reload, like Android. */}
       <PagedList
         list={list}
+        className="px-4 space-y-2.5"
         skeletons={[6, 2]}
         empty={S.favoritesEmptyFirms}
-        renderItem={(f) => <FirmRow key={f.id} firm={f} favorite onClick={() => nav(`/firms/${f.id}`)} />}
+        renderItem={(f) => <FirmCard key={f.id} firm={f} onClick={() => nav(`/firms/${f.id}`)} />}
       />
     </PullToRefresh>
   );

@@ -41,8 +41,16 @@ export const S = {
   exploreFiltersClear: "مسح",
   exploreFiltersApply: "عرض النتايج",
   exploreFilterCategories: "الأقسام",
-  exploreCount: (n: number) => `${n} منشأة`,
+  /** `n` is already formatted (Arabic-Indic digits, Android arabicNumber()). */
+  exploreCount: (n: string) => `${n} منشأة`,
   exploreEmpty: "مفيش نتايج.\nجرّب كلمة تانية أو شيل الفلتر.",
+  // firm card and firm page (Android FirmCard, FirmDetailScreen)
+  exploreSearchLabel: "دوّر في الأماكن",
+  clearSearch: "مسح البحث",
+  openMap: "الخريطة",
+  directions: "الطريق",
+  noWorkingHours: "صاحب المنشأة لسه مضافش المواعيد",
+  photosCount: (n: number) => `${n} صور`,
   retry: "جرّب تاني",
   back: "رجوع",
   loading: "بيحمّل…",

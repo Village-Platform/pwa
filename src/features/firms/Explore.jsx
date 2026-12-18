@@ -7,7 +7,9 @@ import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import PagedList from "../../components/PagedList.jsx";
 import { ProfileAvatar } from "../../components/UserAvatar.jsx";
-import { FilterChipsRow, FirmRow, ScreenTitle, SearchPill } from "../../components/ui.jsx";
+import { CategoryImage, FilterChipsRow, ScreenTitle, SearchPill } from "../../components/ui.jsx";
+import FirmCard from "../../components/FirmCard.jsx";
+import { arabicNumber } from "../../lib/market";
 import FilterSheet from "./FilterSheet.jsx";
 import { formatCategoryIds, parseCategoryIds } from "./categoryIds";
 
@@ -42,7 +44,15 @@ export default function Explore() {
     [query, categoryKey],
   );
 
-  const chips = [{ value: null, label: S.all }, ...(cats.data || []).map((c) => ({ value: c.id, label: c.name }))];
+  // «الكل» leads with a grid icon, every category with its image (Android CategoryRow).
+  const chips = [
+    { value: null, label: S.all, icon: <Icon name="gridView" size={18} /> },
+    ...(cats.data || []).map((c) => ({
+      value: c.id,
+      label: c.name,
+      icon: <CategoryImage url={c.icon_url} size={22} className="rounded-md" />,
+    })),
+  ];
   const setCategories = (ids) =>
     setParams(
       (p) => {
@@ -61,7 +71,13 @@ export default function Explore() {
       <ScreenTitle title={S.tabExplore} back={false} lead={<ProfileAvatar user={user} />} />
       <div className="px-4 pt-3 flex items-center gap-2">
         <div className="flex-1 min-w-0">
-          <SearchPill value={q} onChange={setQ} placeholder={S.exploreHint} autoFocus={params.get("focus") === "1"} />
+          <SearchPill
+            value={q}
+            onChange={setQ}
+            placeholder={S.exploreHint}
+            aria-label={S.exploreSearchLabel}
+            autoFocus={params.get("focus") === "1"}
+          />
         </div>
         <FilterButton count={categoryIds.length} onClick={() => setSheetOpen(true)} />
       </div>
@@ -73,13 +89,14 @@ export default function Explore() {
         scrollToSelected
       />
       {!list.loading && !list.error && list.items.length > 0 && (
-        <p className="px-4 text-sm text-muted mb-2">{S.exploreCount(list.total)}</p>
+        <p className="px-4 text-sm text-muted mb-2">{S.exploreCount(arabicNumber(list.total))}</p>
       )}
       <PagedList
         list={list}
+        className="px-4 space-y-2.5"
         skeletons={[6, 2]}
         empty={<p className="text-center text-muted py-12 px-6 whitespace-pre-line">{S.exploreEmpty}</p>}
-        renderItem={(f) => <FirmRow key={f.id} firm={f} favorite onClick={() => nav(`/firms/${f.id}`)} />}
+        renderItem={(f) => <FirmCard key={f.id} firm={f} onClick={() => nav(`/firms/${f.id}`)} />}
       />
       {sheetOpen && (
         <FilterSheet
@@ -105,7 +122,7 @@ function FilterButton({ count, onClick }) {
       onClick={onClick}
       aria-label={on ? `${S.exploreFilters} (${count})` : S.exploreFilters}
       className={`relative shrink-0 w-[52px] h-[52px] rounded-full grid place-items-center border ${
-        on ? "bg-primary text-onPrimary border-primary" : "bg-surface2 text-ink border-line"
+        on ? "bg-primary text-onPrimary border-primary" : "bg-surface text-ink border-line"
       }`}
     >
       <Icon name="tune" />
@@ -114,7 +131,7 @@ function FilterButton({ count, onClick }) {
           aria-hidden="true"
           className="absolute top-1 end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-gold text-onGold text-[11px] font-bold grid place-items-center"
         >
-          {count}
+          {arabicNumber(count)}
         </span>
       )}
     </button>
