@@ -130,9 +130,7 @@ describe("notificationAction", () => {
     expect(notificationAction(push, { foodOrderingOn: true })).toBe("/food/orders/trk%2F1");
     expect(notificationAction(push, { foodOrderingOn: null })).toBe("/food/orders/trk%2F1");
     expect(notificationAction(push, { foodOrderingOn: false })).toBe("/notifications");
-    expect(notificationAction(n({ screen: "food_order" }), { foodOrderingOn: true })).toBe(
-      "/notifications",
-    );
+    expect(notificationAction(n({ screen: "food_order" }), { foodOrderingOn: true })).toBe("/notifications");
   });
 
   it("opens the inbox for a screen it does not know", () => {

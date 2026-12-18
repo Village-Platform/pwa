@@ -73,9 +73,15 @@ describe("HomeBanners", () => {
     expect(open).toHaveBeenCalledWith("https://a.b/x", "_blank", "noopener,noreferrer");
   });
 
-  it("leaves invalid and listing destinations untappable", () => {
-    show([banner({ destination: "javascript:alert(1)" }), banner({ id: 2, title: "سوق", destination: "listing:7" })]);
+  it("leaves invalid destinations untappable", () => {
+    show([banner({ destination: "javascript:alert(1)" })]);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("opens a listing banner in the market", () => {
+    show([banner({ destination: "listing:7" })]);
+    fireEvent.click(screen.getByRole("button", { name: "عرض" }));
+    expect(screen.getByTestId("where").textContent).toBe("/market/7");
   });
 
   it("moves to the next banner every 5 seconds and wraps around", () => {

@@ -6,6 +6,7 @@ import { track } from "../../lib/analytics";
 import { usePaged } from "../../lib/hooks";
 import { listingPrice, listingPriceSpoken, listingTitle } from "../../lib/market";
 import { S } from "../../lib/strings";
+import { recordPositive } from "../../lib/supportPrompt";
 import Icon from "../../components/Icon.jsx";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import PagedList from "../../components/PagedList.jsx";
@@ -57,6 +58,7 @@ export default function MyListings() {
     try {
       const result = await call();
       setChanged((m) => new Map(m).set(id, result?.data ?? "removed"));
+      recordPositive();
       toast(done);
       return result;
     } catch (e) {

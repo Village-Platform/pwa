@@ -1,7 +1,9 @@
 import { useState } from "react";
 import Icon from "./Icon.jsx";
-import { BrandMark, LetterAvatar, SurfaceCard, VerifiedBadge } from "./ui.jsx";
+import UserAvatar from "./UserAvatar.jsx";
+import { BrandMark, SurfaceCard, VerifiedBadge } from "./ui.jsx";
 import { assetUrl } from "../api/client";
+import { useEngagement, withEngagement } from "../lib/engagement";
 import { collapseWhitespace, relativeTime } from "../lib/format";
 
 /**
@@ -11,51 +13,89 @@ import { collapseWhitespace, relativeTime } from "../lib/format";
  *
  * `post` is a full `Article` (`body`, `attachments`) or the short shape of `GET /home`'s
  * `latest_news.items` (`excerpt`, `cover_url`), so Home can move to that endpoint without changes here.
+ * `onAuthor(id)` makes the author's picture and name open their profile (beside the card's own button).
  */
-export default function PostCard({ post, onClick }) {
+export default function PostCard({ post, onClick, onAuthor }) {
   const title = post.title?.trim() ? post.title : "";
   const text = collapseWhitespace(post.excerpt ?? post.body);
   const cover = post.cover_url ?? post.attachments?.[0]?.url;
   const author = post.author;
-  // TODO(feat/article-engagement): the live count from the engagement store once comments are posted here.
-  const comments = post.comments_count ?? 0;
+  // Comments written or deleted on the article page during this run count at once.
+  const comments = withEngagement(post, useEngagement()).comments_count ?? 0;
+
+  const byline = author && (
+    <>
+      <span className="shrink-0 me-2">
+        <UserAvatar user={author} size={32} />
+      </span>
+      <span className="min-w-0 truncate text-sm font-bold text-ink">{author.name}</span>
+      <span className="ms-1">
+        <VerifiedBadge verified={author.verified} size={16} />
+      </span>
+      <span className="w-1.5 shrink-0" />
+    </>
+  );
+  const meta = (
+    <>
+      <span className="shrink-0 text-muted">{relativeTime(post.published_at || post.created_at)}</span>
+      {comments > 0 && (
+        <span className="ms-auto shrink-0 flex items-center gap-1 ps-2 text-muted" data-testid="comments-count">
+          <Icon name="chatBubbleOutline" size={14} />
+          {comments}
+        </span>
+      )}
+    </>
+  );
+  const content = (
+    <div className="flex items-start gap-2.5">
+      <div className="flex-1 min-w-0 space-y-0.5">
+        {title && <h3 className="text-[15px] font-bold leading-snug line-clamp-2">{title}</h3>}
+        {text && (
+          <p className={`text-sm leading-[19px] ${title ? "text-muted line-clamp-2" : "text-ink line-clamp-3"}`}>
+            {text}
+          </p>
+        )}
+      </div>
+      {cover && <Thumbnail url={cover} />}
+    </div>
+  );
+
+  // With `onAuthor` the byline is its own button, so the card cannot be one button (no nested buttons).
+  if (author && onAuthor) {
+    return (
+      <SurfaceCard className="p-3 rounded-[14px] space-y-2">
+        <div className="flex items-center min-w-0 text-xs">
+          <button
+            type="button"
+            onClick={() => onAuthor(author.id)}
+            className="flex items-center min-w-0 text-start rounded-lg active:bg-surface2"
+          >
+            {byline}
+          </button>
+          <button
+            type="button"
+            onClick={onClick}
+            className="flex-1 flex items-center min-w-0 self-stretch"
+            tabIndex={-1}
+          >
+            {meta}
+          </button>
+        </div>
+        <button type="button" onClick={onClick} className="block w-full text-start active:opacity-80">
+          {content}
+        </button>
+      </SurfaceCard>
+    );
+  }
 
   return (
     <button onClick={onClick} className="block w-full text-start">
       <SurfaceCard className="p-3 rounded-[14px] space-y-2 active:bg-surface2">
         <div className="flex items-center min-w-0 text-xs">
-          {author && (
-            <>
-              {/* TODO(feat/public-user-profile): UserAvatar with author.avatar_url, and a link to /users/:id. */}
-              <span className="rounded-full overflow-hidden shrink-0 me-2">
-                <LetterAvatar name={author.name} size={32} />
-              </span>
-              <span className="min-w-0 truncate text-sm font-bold text-ink">{author.name}</span>
-              <span className="ms-1">
-                <VerifiedBadge verified={author.verified} size={16} />
-              </span>
-              <span className="w-1.5 shrink-0" />
-            </>
-          )}
-          <span className="shrink-0 text-muted">{relativeTime(post.published_at || post.created_at)}</span>
-          {comments > 0 && (
-            <span className="ms-auto shrink-0 flex items-center gap-1 ps-2 text-muted" data-testid="comments-count">
-              <Icon name="chatBubbleOutline" size={14} />
-              {comments}
-            </span>
-          )}
+          {byline}
+          {meta}
         </div>
-        <div className="flex items-start gap-2.5">
-          <div className="flex-1 min-w-0 space-y-0.5">
-            {title && <h3 className="text-[15px] font-bold leading-snug line-clamp-2">{title}</h3>}
-            {text && (
-              <p className={`text-sm leading-[19px] ${title ? "text-muted line-clamp-2" : "text-ink line-clamp-3"}`}>
-                {text}
-              </p>
-            )}
-          </div>
-          {cover && <Thumbnail url={cover} />}
-        </div>
+        {content}
       </SurfaceCard>
     </button>
   );

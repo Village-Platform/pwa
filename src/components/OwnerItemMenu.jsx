@@ -20,8 +20,8 @@ export default function OwnerItemMenu({
   deleteBody,
   onEdit,
   onDelete,
-  busy,
-  overPhoto,
+  busy = false,
+  overPhoto = false,
 }) {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);

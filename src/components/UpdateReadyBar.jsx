@@ -21,7 +21,8 @@ export default function UpdateReadyBar({ aboveTabs = false }) {
     <div
       className={`fixed inset-x-0 z-40 px-3 ${
         aboveTabs
-          ? "bottom-[calc(4rem+env(safe-area-inset-bottom))]"
+          ? // Above the 68px tab bar and its hairline.
+            "bottom-[calc(69px+0.5rem+env(safe-area-inset-bottom))]"
           : "bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
       }`}
     >

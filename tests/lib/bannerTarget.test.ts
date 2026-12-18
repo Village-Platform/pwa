@@ -40,9 +40,9 @@ describe("bannerPath", () => {
     expect(bannerPath({ kind: "category", id: 3 })).toBe("/explore?category=3");
   });
 
-  it("has no path for a web link or a listing (no marketplace yet)", () => {
+  it("opens a listing in the market, and has no path for a web link", () => {
+    expect(bannerPath({ kind: "listing", id: 7 })).toBe("/market/7");
     expect(bannerPath({ kind: "web", url: "https://a.b" })).toBeNull();
-    expect(bannerPath({ kind: "listing", id: 7 })).toBeNull();
   });
 });
 

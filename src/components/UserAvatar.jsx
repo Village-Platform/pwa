@@ -10,7 +10,7 @@ import { LetterAvatar } from "./ui.jsx";
  * (Android UserAvatar). `user` is a User or a PublicUser: `{ name, avatar_url }`. With `onClick` it is a
  * button that opens the picture.
  */
-export default function UserAvatar({ user, size = 56, onClick }) {
+export default function UserAvatar({ user, size = 56, onClick = undefined }) {
   const url = assetUrl(user?.avatar_url);
   // Remember which URL failed, so a new picture gets its own try.
   const [failed, setFailed] = useState(null);

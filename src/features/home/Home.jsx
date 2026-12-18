@@ -10,14 +10,7 @@ import PostCard from "../../components/PostCard.jsx";
 import NewInMarket from "./NewInMarket.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { ProfileAvatar } from "../../components/UserAvatar.jsx";
-import {
-  ErrorBanner,
-  FirmRow,
-  IconTile,
-  SearchPill,
-  SectionHeader,
-  SkeletonRows,
-} from "../../components/ui.jsx";
+import { ErrorBanner, FirmRow, IconTile, SearchPill, SectionHeader, SkeletonRows } from "../../components/ui.jsx";
 import { asset } from "../../lib/asset";
 import EmergencyHomeCard from "../emergency/EmergencyHomeCard";
 import { refreshEmergency } from "../emergency/store";
@@ -140,7 +133,12 @@ export default function Home() {
             <SectionHeader title={S.homeLatestNews} seeAllLabel={S.homeAllNews} onSeeAll={() => nav("/news")} />
             <div className="px-4 space-y-2.5">
               {news.data.map((a) => (
-                <PostCard key={a.id} post={a} onClick={() => nav(`/news/${a.id}`)} />
+                <PostCard
+                  key={a.id}
+                  post={a}
+                  onClick={() => nav(`/news/${a.id}`)}
+                  onAuthor={(id) => nav(`/users/${id}`)}
+                />
               ))}
             </div>
           </>

@@ -2,10 +2,10 @@ import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { Api } from "../../api/endpoints";
 import { usePaged } from "../../lib/hooks";
-import { relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
 import PagedList from "../../components/PagedList.jsx";
-import { FilterChipsRow, NewsRow, ScreenTitle } from "../../components/ui.jsx";
+import PostCard from "../../components/PostCard.jsx";
+import { FilterChipsRow, ScreenTitle } from "../../components/ui.jsx";
 
 const KINDS = [
   { value: null, label: S.all },
@@ -26,12 +26,8 @@ export default function News() {
         list={list}
         empty={S.noNews}
         renderItem={(a) => (
-          <NewsRow
-            key={a.id}
-            article={a}
-            relative={relativeTime(a.published_at)}
-            onClick={() => nav(`/news/${a.id}`)}
-          />
+          // The feed is post cards, like Android's news feed (author, time, text, photo, comments).
+          <PostCard key={a.id} post={a} onClick={() => nav(`/news/${a.id}`)} onAuthor={(id) => nav(`/users/${id}`)} />
         )}
       />
     </div>

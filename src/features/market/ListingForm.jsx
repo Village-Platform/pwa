@@ -7,6 +7,7 @@ import { useLoad } from "../../lib/hooks";
 import { encodeImage, LISTING_PHOTO_PX, loadImage } from "../../lib/images";
 import { arabicNumber, MY_LISTINGS_PATH } from "../../lib/market";
 import { S } from "../../lib/strings";
+import { recordPositive } from "../../lib/supportPrompt";
 import Icon from "../../components/Icon.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
 import { toast } from "../../components/Toast.jsx";
@@ -208,6 +209,7 @@ export default function ListingForm() {
           category_id: res.data.category?.id,
           photos: draft.photos.length,
         });
+        recordPositive();
         forgetDraft();
         release(draft.photos);
         setSent(true);
@@ -215,6 +217,7 @@ export default function ListingForm() {
         // The photos are sent only when they changed, so a text edit never uploads them again.
         const photos = photosChanged(draft.photos, original.photos) ? photoParts(draft.photos) : null;
         const res = await Api.updateListing(listingId, input, photos, setProgress);
+        recordPositive();
         const sentBack = res.data.status === "pending" && listing?.status !== "pending";
         toast(sentBack ? S.listingFormSentBack : S.listingFormSaved);
         setOriginal(draft);

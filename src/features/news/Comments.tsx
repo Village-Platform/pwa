@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useId, useRef, useState, type Ref } from "react";
+import { useCallback, useEffect, useRef, useState, type Ref } from "react";
+import { useNavigate } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
 import type { Comment } from "../../api/types";
 import Icon from "../../components/Icon.jsx";
+import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
+import UserAvatar from "../../components/UserAvatar.jsx";
 import LinkifiedText from "../../components/LinkifiedText";
 import { toast } from "../../components/Toast.jsx";
-import { Dialog, GhostButton, GoldButton, LetterAvatar, Modal, VerifiedBadge } from "../../components/ui.jsx";
+import { GhostButton, GoldButton, LetterAvatar, Modal, VerifiedBadge } from "../../components/ui.jsx";
 import { engagement } from "../../lib/engagement";
 import { relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
@@ -245,144 +248,59 @@ function CommentCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const nav = useNavigate();
   const author = comment.author;
   const name = author?.name ?? S.commentRemovedUser;
   return (
     <article className="w-full rounded-[14px] bg-surface2 ps-3 pe-1 pt-2 pb-3">
       <div className="flex items-center gap-2">
-        {/* TODO(feat/public-user-profile): show the author's UserAvatar, and make the avatar and name a
-            link to /users/:id (none for a removed account). */}
-        <span className="shrink-0 overflow-hidden rounded-full" aria-hidden="true">
-          <LetterAvatar name={name} size={36} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1">
-            <span className="truncate text-sm font-bold">{name}</span>
-            <VerifiedBadge verified={author?.verified} />
+        {author ? (
+          <button
+            type="button"
+            onClick={() => nav(`/users/${author.id}`)}
+            className="min-w-0 flex-1 flex items-center gap-2 text-start"
+          >
+            <UserAvatar user={author} size={36} />
+            <CommentByline name={name} verified={author.verified} comment={comment} />
+          </button>
+        ) : (
+          // A removed account: no picture and nothing to open.
+          <div className="min-w-0 flex-1 flex items-center gap-2">
+            <span className="shrink-0 overflow-hidden rounded-full" aria-hidden="true">
+              <LetterAvatar name={name} size={36} />
+            </span>
+            <CommentByline name={name} verified={false} comment={comment} />
           </div>
-          <p className="text-[11px] text-muted">
-            {relativeTime(comment.created_at)}
-            {comment.edited && <span className="ms-1.5">{S.commentEdited}</span>}
-          </p>
+        )}
+        <div className="self-start">
+          <OwnerItemMenu
+            label={S.comment}
+            deleteTitle={S.commentDeleteTitle}
+            deleteBody={S.commentDeleteBody}
+            onEdit={comment.can?.update ? onEdit : undefined}
+            onDelete={comment.can?.destroy ? onDelete : undefined}
+            busy={busy}
+          />
         </div>
-        <CommentMenu
-          disabled={busy}
-          onEdit={comment.can?.update ? onEdit : undefined}
-          onDelete={comment.can?.destroy ? onDelete : undefined}
-        />
       </div>
       <LinkifiedText text={comment.body} className="mt-2 pe-2 text-sm leading-[22px] whitespace-pre-line break-words" />
     </article>
   );
 }
 
-/**
- * The comment's ⋮: «تعديل» and «حذف» (which asks first), each when the server allows it; nothing when
- * neither is. TODO(feat/owner-item-menu): use its OwnerItemMenu (Android uses OwnerItemMenu here too).
- */
-function CommentMenu({
-  disabled,
-  onEdit,
-  onDelete,
-}: {
-  disabled: boolean;
-  onEdit?: () => void;
-  onDelete?: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-
-  useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const onDown = (e: Event) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      button.current?.focus();
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  if (!onEdit && !onDelete) return null;
-  const item = "flex h-12 w-full items-center px-4 text-start active:bg-surface2";
+/** The author's name with the check, then the time (and «متعدّل»). */
+function CommentByline({ name, verified, comment }: { name: string; verified?: boolean; comment: Comment }) {
   return (
-    <div ref={root} className="relative shrink-0 self-start">
-      <button
-        ref={button}
-        type="button"
-        aria-label={S.comment}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
-        className="grid size-10 place-items-center rounded-full text-muted active:bg-surface disabled:opacity-40"
-      >
-        <Icon name="moreVert" size={20} />
-      </button>
-      {open && (
-        <div
-          id={menuId}
-          role="menu"
-          aria-label={S.comment}
-          className="absolute top-full end-0 z-30 mt-1 min-w-36 rounded-xl border border-line bg-surface py-1 shadow-lg"
-        >
-          {onEdit && (
-            <button
-              type="button"
-              role="menuitem"
-              className={item}
-              onClick={() => {
-                setOpen(false);
-                onEdit();
-              }}
-            >
-              {S.edit}
-            </button>
-          )}
-          {onDelete && (
-            <button
-              type="button"
-              role="menuitem"
-              className={`${item} text-bad`}
-              onClick={() => {
-                setOpen(false);
-                setConfirm(true);
-              }}
-            >
-              {S.delete}
-            </button>
-          )}
-        </div>
-      )}
-      {confirm && onDelete && (
-        <Dialog
-          danger
-          busy={false}
-          title={S.commentDeleteTitle}
-          body={S.commentDeleteBody}
-          confirm={S.delete}
-          onCancel={() => setConfirm(false)}
-          onConfirm={() => {
-            setConfirm(false);
-            onDelete();
-          }}
-        >
-          {null}
-        </Dialog>
-      )}
-    </div>
+    <span className="min-w-0 flex-1">
+      <span className="flex items-center gap-1">
+        <span className="truncate text-sm font-bold">{name}</span>
+        <VerifiedBadge verified={verified} />
+      </span>
+      <span className="block text-[11px] text-muted">
+        {relativeTime(comment.created_at)}
+        {comment.edited && <span className="ms-1.5">{S.commentEdited}</span>}
+      </span>
+    </span>
   );
 }
 

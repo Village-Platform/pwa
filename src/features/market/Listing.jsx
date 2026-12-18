@@ -17,6 +17,7 @@ import {
 import { useRequireUser } from "../../lib/requireUser";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
+import { recordPositive } from "../../lib/supportPrompt";
 import FavoriteButton from "../../components/FavoriteButton";
 import Icon from "../../components/Icon.jsx";
 import ImageViewer from "../../components/ImageViewer.jsx";
@@ -98,6 +99,7 @@ export default function Listing() {
     setDeleteError(null);
     try {
       await Api.deleteListing(listing.id);
+      recordPositive();
       toast(S.listingDeleted);
       back();
     } catch (e) {

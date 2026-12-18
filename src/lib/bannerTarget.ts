@@ -31,9 +31,7 @@ export function bannerPath(t: BannerTarget): string | null {
     case "category":
       return `/explore?category=${t.id}`;
     case "listing":
-      // TODO(feat/marketplace-browse): return the listing route once the marketplace lands.
-      // Until then a listing banner is not tappable.
-      return null;
+      return `/market/${t.id}`;
     default:
       return null;
   }

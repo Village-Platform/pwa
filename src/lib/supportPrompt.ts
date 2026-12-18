@@ -86,7 +86,7 @@ export function startSupportPrompt() {
   });
 }
 
-/** Something the person set out to do worked (a firm or article saved or deleted). */
+/** Something the person set out to do worked (a firm, article or listing saved, deleted or sold). */
 export function recordPositive() {
   const s = read();
   if (!supportSheetDue(s.sessions, s.lastShownMs, Date.now(), false)) return;
