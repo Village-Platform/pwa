@@ -148,3 +148,19 @@ body {
 .no-scrollbar {
   scrollbar-width: none;
 }
+
+/*
+ * Android's text line (Compose Text in the theme's bodyLarge): 28sp, or Noto Sans Arabic's own height
+ * when that is taller (2.125em, 34px at 16px). The food screens use it, measured against the Android
+ * app. Unlayered on purpose: it wins over the line heights the text-* utilities set inside. A text that
+ * Android gives its own lineHeight sets it inline.
+ */
+.compose-text,
+.compose-text * {
+  line-height: max(28px, 2.125em);
+}
+/* Android's small styles (bodySmall, labelMedium: a 16sp line), where the font's own height wins:
+   ScreenTitle's subtitle and a field's label. */
+.compose-text .compose-small {
+  line-height: max(16px, 2.125em);
+}

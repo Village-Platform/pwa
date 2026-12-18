@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
-import { Dialog, ErrorBanner, MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
+import { Dialog, MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { variantName } from "../../lib/food/model";
 import { CANCELLED, OUT_FOR_DELIVERY, PENDING, STEPS, orderHint, statusIcon, statusLabel } from "../../lib/food/status";
 import { clockTime, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
 import DriverMapCard from "./DriverMapCard.jsx";
-import { AlertText } from "./parts.jsx";
+import { AlertText, errorText } from "./parts.jsx";
 import { useOrderWatch } from "./useOrderWatch";
 
 /**
@@ -24,7 +24,7 @@ export default function Order() {
   const order = watch.order;
 
   return (
-    <div className="pb-6">
+    <div className="compose-text pb-6">
       <ScreenTitle title={order?.restaurant_name?.trim() || routeName || S.foodOrderTitle} />
       {order ? (
         <OrderBody
@@ -37,7 +37,7 @@ export default function Order() {
       ) : watch.notFound ? (
         <MessageBox text={S.foodOrderNotFound} />
       ) : watch.error ? (
-        <ErrorBanner error={watch.error} onRetry={watch.retry} />
+        <MessageBox text={errorText(watch.error)} onRetry={watch.retry} />
       ) : (
         <SkeletonRows count={3} />
       )}

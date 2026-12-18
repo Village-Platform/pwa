@@ -3,15 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { toast } from "../../components/Toast.jsx";
-import {
-  Badge,
-  Dialog,
-  ErrorBanner,
-  FilterChipsRow,
-  MessageBox,
-  ScreenTitle,
-  SkeletonRows,
-} from "../../components/ui.jsx";
+import { Badge, Dialog, FilterChipsRow, MessageBox, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
 import { MAX_ITEMS, cartStore, itemCount, subtotalCents, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
 import { initialChoice, isComplete, toLine } from "../../lib/food/itemChoice";
@@ -19,7 +11,7 @@ import { deliveryFeeText, isSimpleItem, itemPriceText, restaurantCanOrder, resta
 import { arabicNumber } from "../../lib/format";
 import { S } from "../../lib/strings";
 import ItemSheet from "./ItemSheet.jsx";
-import { AddCircle, CartBar, CartButton, OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
+import { AddCircle, CartBar, CartButton, OfflineBanner, OpenBadge, RestaurantLogo, errorText } from "./parts.jsx";
 import { useMenu } from "./useFood";
 
 /**
@@ -74,7 +66,7 @@ export default function Menu() {
   for (const l of cartHere?.lines ?? []) inCart.set(l.menuItemId, (inCart.get(l.menuItemId) ?? 0) + l.quantity);
 
   return (
-    <div className={cartHere ? "pb-24" : "pb-6"}>
+    <div className={`compose-text ${cartHere ? "pb-24" : "pb-6"}`}>
       <ScreenTitle
         title={restaurant ? restaurantName(restaurant) : ""}
         action={orderingOn && <CartButton count={itemCount(cart)} onClick={openCart} />}
@@ -83,7 +75,7 @@ export default function Menu() {
         {load.loading && !data ? (
           <SkeletonRows />
         ) : !data ? (
-          <ErrorBanner error={load.error} onRetry={load.reload} />
+          <MessageBox text={errorText(load.error)} onRetry={load.reload} />
         ) : (
           <MenuContent
             restaurant={data.restaurant}
@@ -147,6 +139,7 @@ function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, inCart, 
             items={categories.map((c) => ({ value: c.id, label: c.name }))}
             selected={current}
             onSelect={jump}
+            minTouchTarget
           />
         </div>
       )}
@@ -162,7 +155,7 @@ function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, inCart, 
               <h2
                 id={`food-category-${category.id}`}
                 ref={headerRef(category.id)}
-                className="text-lg font-black pt-3 pb-0.5"
+                className="text-lg font-extrabold pt-3 pb-0.5"
               >
                 {category.name}
               </h2>
@@ -252,10 +245,10 @@ function useScrollSpy(categories) {
 /** The restaurant as a card: logo, name, address, and whether it takes orders and what delivery costs. */
 function RestaurantHeader({ restaurant }) {
   return (
-    <div className="flex items-center gap-3.5 rounded-[18px] border border-line bg-surface p-3.5">
+    <div className="flex items-center gap-3.5 rounded-[18px] border border-line bg-surface p-[13px]">
       <RestaurantLogo url={restaurant.logo_url} size={68} />
       <div className="flex-1 min-w-0 space-y-1">
-        <p className="truncate text-lg font-black">{restaurantName(restaurant)}</p>
+        <p className="truncate text-lg font-extrabold">{restaurantName(restaurant)}</p>
         {restaurant.address?.trim() && (
           <p className="flex items-center gap-[3px] text-[13px] text-muted">
             <Icon name="place" size={14} />
@@ -288,10 +281,12 @@ function MenuItemRow({ item, canOrder, inCart, onClick }) {
       <div className="flex-1 min-w-0 space-y-1">
         <p className="font-bold text-[15px]">{item.name}</p>
         {item.description.trim() && (
-          <p className="text-[13px] leading-[18px] text-muted line-clamp-2">{item.description}</p>
+          <p className="text-[13px] text-muted line-clamp-2" style={{ lineHeight: "18px", paddingBlock: "5px" }}>
+            {item.description}
+          </p>
         )}
-        <div className="flex items-center gap-2 pt-0.5">
-          <span className="font-black text-[15px]">{itemPriceText(item)}</span>
+        <div className="flex items-center gap-2 pt-1.5">
+          <span className="font-extrabold text-[15px]">{itemPriceText(item)}</span>
           {inCart > 0 && <Badge tone="green">{S.foodInCart(arabicNumber(inCart))}</Badge>}
         </div>
       </div>
@@ -312,8 +307,9 @@ function MenuItemRow({ item, canOrder, inCart, onClick }) {
       {canOrder && <span className="sr-only">{S.foodAddItem(item.name)}</span>}
     </>
   );
-  const className = `w-full min-h-[88px] flex items-center gap-3 rounded-2xl bg-surface p-3 text-start ${
-    inCart > 0 ? "border-[1.5px] border-primary" : "border border-line"
+  const className = `w-full min-h-[88px] flex items-center gap-3 rounded-2xl bg-surface text-start ${
+    // Android draws the border inside the 12dp padding, so the web's border comes out of it.
+    inCart > 0 ? "border-[1.5px] border-primary p-[10.5px]" : "border border-line p-[11px]"
   }`;
   return canOrder ? (
     <button type="button" onClick={onClick} className={`${className} active:bg-surface2`}>
