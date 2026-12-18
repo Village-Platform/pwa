@@ -123,6 +123,8 @@ export interface Firm {
   /** The signed-in user saved it (false for guests). The engagement store overlays this run's changes. */
   is_favorite?: boolean;
   can?: Partial<FirmCan>;
+  /** Up to five photos; the first is the card's cover. Missing on older API versions. */
+  attachments?: Attachment[];
 }
 
 /** The body of create / update. Nulls are sent on purpose: a cleared field is cleared on the server. */

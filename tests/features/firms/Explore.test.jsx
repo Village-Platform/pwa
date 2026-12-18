@@ -95,7 +95,7 @@ describe("Explore", () => {
     expect(decodeURIComponent(screen.getByTestId("where").textContent)).toBe("?category=2,7");
     await waitFor(() => expect(firmQueries().at(-1).searchParams.getAll("f[category_id_in][]")).toEqual(["2", "7"]));
     const button = screen.getByRole("button", { name: `${S.exploreFilters} (2)` });
-    expect(button).toHaveTextContent("2");
+    expect(button).toHaveTextContent("٢");
     expect(screen.getByRole("button", { name: "مطاعم", pressed: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "صيدليات", pressed: true })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: S.all, pressed: false })).toBeInTheDocument();
@@ -133,5 +133,53 @@ describe("Explore", () => {
   it("shows the empty message with a hint to drop the filter", async () => {
     open("/explore");
     expect(await screen.findByText(/مفيش نتايج\./)).toBeInTheDocument();
+  });
+});
+
+describe("Explore results (Android FirmCard)", () => {
+  const FIRMS = [
+    {
+      id: 1,
+      name: "صيدلية النور",
+      phone: "01012345678",
+      whatsapp: null,
+      address: "شارع المحطة",
+      latitude: 30.36,
+      longitude: 31.21,
+      category: { id: 2, name: "صيدليات", icon_url: "/api/v1/categories/2/icon" },
+    },
+  ];
+  beforeEach(() => {
+    spy.mockImplementation(async (url) =>
+      String(url).includes("/categories")
+        ? json(200, { data: [{ id: 2, name: "صيدليات", icon_url: "/api/v1/categories/2/icon" }] })
+        : json(200, { data: FIRMS, meta: { total_pages: 1, total: 79 } }),
+    );
+  });
+
+  it("writes the count in Arabic-Indic digits", async () => {
+    open("/explore");
+    expect(await screen.findByText("٧٩ منشأة")).toBeInTheDocument();
+  });
+
+  it("shows each firm as a card with call and WhatsApp", async () => {
+    open("/explore");
+    expect(await screen.findByRole("button", { name: "صيدلية النور" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: S.call })).toHaveAttribute("href", "tel:01012345678");
+    expect(screen.getByRole("link", { name: S.whatsapp })).toHaveAttribute("href", "https://wa.me/201012345678");
+  });
+
+  it("puts the category image on its chip", async () => {
+    open("/explore");
+    const chip = await screen.findByRole("button", { name: "صيدليات" });
+    await waitFor(() => expect(chip.querySelector("img")?.getAttribute("src")).toContain("/categories/2/icon"));
+    expect(screen.getByRole("button", { name: S.all }).querySelector("svg")).not.toBeNull();
+  });
+
+  it("names the search field and clears it", async () => {
+    open("/explore?q=صيدلية");
+    const field = await screen.findByRole("searchbox", { name: S.exploreSearchLabel });
+    fireEvent.click(screen.getByRole("button", { name: S.clearSearch }));
+    expect(field).toHaveValue("");
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
 import FavoriteButton from "./FavoriteButton";
@@ -208,6 +208,66 @@ export function IconTile({ url, size = 48 }) {
 }
 
 /**
+ * A category image from the API, or the app mark when there is none or it fails (Android
+ * CategoryImage). No background of its own: the filter chips draw it bare.
+ */
+export function CategoryImage({ url, size, className = "" }) {
+  const src = assetUrl(url);
+  const [failedSrc, setFailedSrc] = useState(null);
+  return (
+    <span
+      className={`grid place-items-center overflow-hidden shrink-0 ${className}`}
+      style={{ width: size, height: size }}
+    >
+      {src && failedSrc !== src ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="w-full h-full object-contain p-[8%]"
+          onError={() => setFailedSrc(src)}
+        />
+      ) : (
+        <BrandMark className="w-2/3 h-2/3 object-contain" />
+      )}
+    </span>
+  );
+}
+
+/**
+ * A photo slot (Android PhotoOrMark): the app mark on `surface2` when there is no photo, while it
+ * loads and when it fails, so a firm without photos still looks finished. `url` may be relative to
+ * the API host. Fills its parent; `markFraction` is the mark's share of the shorter side.
+ */
+export function PhotoOrMark({ url, markFraction = 0.42, className = "", onClick, label }) {
+  const src = assetUrl(url);
+  const [failedSrc, setFailedSrc] = useState(null);
+  const pct = `${Math.round(markFraction * 100)}%`;
+  const body = (
+    <>
+      <BrandMark className="object-contain" style={{ width: pct, height: pct }} />
+      {src && failedSrc !== src && (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 w-full h-full object-cover"
+          onError={() => setFailedSrc(src)}
+        />
+      )}
+    </>
+  );
+  const cls = `relative grid place-items-center overflow-hidden bg-surface2 ${className}`;
+  return onClick ? (
+    <button type="button" onClick={onClick} aria-label={label} className={cls}>
+      {body}
+    </button>
+  ) : (
+    <div className={cls}>{body}</div>
+  );
+}
+
+/**
  * A firm card. `favorite` adds the heart at its end (Explore and Favorites; Home's featured row has
  * none, like Android's FirmTile). The heart is a sibling of the row's button, not inside it.
  */
@@ -287,7 +347,8 @@ export function NewsRow({ article, onClick, relative }) {
 }
 
 /** `selected` is one value, or an array of values when several chips can be on at once (Explore's
-    filter). `scrollToSelected` brings the first selected chip into view when the selection changes. */
+    filter). `scrollToSelected` brings the first selected chip into view when the selection changes.
+    An item's optional `icon` (a node) leads its label, as on Explore's category chips. */
 export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = false }) {
   const row = useRef(null);
   const selectionKey = JSON.stringify(selected ?? null);
@@ -305,10 +366,11 @@ export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = f
             key={String(it.value)}
             aria-pressed={on}
             onClick={() => onSelect(it.value)}
-            className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-bold ${
+            className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-bold flex items-center gap-1.5 ${
               on ? "bg-primary text-onPrimary" : "bg-surface2 text-muted"
             }`}
           >
+            {it.icon}
             {it.label}
           </button>
         );
@@ -318,16 +380,20 @@ export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = f
 }
 
 /**
+ * The design system's search field (Android SearchField / SearchPill): a 50-high pill on `surface`
+ * with a line border (primary while focused), a search icon, and a clear button once there is text.
+ * `aria-label` names the field for screen readers when the placeholder is only an example.
  * @param {{ value?: string, onChange?: (v: string) => void, placeholder?: string, autoFocus?: boolean,
  *   onClick?: () => void, readOnly?: boolean, "aria-label"?: string }} props
  */
 export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, readOnly, "aria-label": ariaLabel }) {
+  const canClear = !readOnly && !!onChange && !!value;
   return (
     <label
-      className="flex items-center gap-2 h-12 rounded-xl bg-surface2 border border-line px-4 text-muted"
+      className={`flex items-center gap-2 h-[50px] rounded-full bg-surface border border-line focus-within:border-primary ps-4 ${canClear ? "pe-1" : "pe-4"} text-muted`}
       onClick={onClick}
     >
-      <Icon name="search" />
+      <Icon name="search" size={20} />
       <input
         type="search"
         value={value}
@@ -337,8 +403,18 @@ export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, r
         autoFocus={autoFocus}
         readOnly={readOnly}
         enterKeyHint="search"
-        className="flex-1 min-w-0 bg-transparent outline-hidden text-ink placeholder:text-muted text-base"
+        className="flex-1 min-w-0 bg-transparent outline-hidden text-ink placeholder:text-muted text-[15px] [&::-webkit-search-cancel-button]:appearance-none"
       />
+      {canClear && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label={S.clearSearch}
+          className="size-10 shrink-0 grid place-items-center rounded-full active:bg-surface2"
+        >
+          <Icon name="close" size={20} />
+        </button>
+      )}
     </label>
   );
 }
@@ -570,11 +646,12 @@ export function FormPage({
   );
 }
 
-export function BrandMark({ className = "h-10" }) {
+/** The logo mark: green on light pages, cream on dark ones (Android BrandMark). */
+export function BrandMark({ className = "h-10", style = undefined }) {
   return (
     <>
-      <img src={asset("brand/mark_green.png")} alt="" className={`${className} dark:hidden`} />
-      <img src={asset("brand/mark_cream.png")} alt="" className={`${className} hidden dark:block`} />
+      <img src={asset("brand/mark_green.png")} alt="" style={style} className={`${className} dark:hidden`} />
+      <img src={asset("brand/mark_cream.png")} alt="" style={style} className={`${className} hidden dark:block`} />
     </>
   );
 }

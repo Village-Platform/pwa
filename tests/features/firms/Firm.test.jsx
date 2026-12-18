@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Firm from "@/features/firms/Firm.jsx";
 import MyFirms from "@/features/firms/MyFirms.jsx";
@@ -95,9 +95,9 @@ function openFirm(firm) {
 }
 
 describe("firm location", () => {
-  it("routes the contact map tile to Google Maps directions", async () => {
+  it("routes «الطريق» to Google Maps directions", async () => {
     openFirm(PLACED);
-    const tile = await screen.findByRole("link", { name: S.location });
+    const tile = await screen.findByRole("link", { name: S.directions });
     expect(tile).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=30.3601,31.2173");
   });
 
@@ -200,5 +200,90 @@ describe("firm page owner menu", () => {
     openFirm();
     await screen.findByText(ACTIVE.name);
     expect(screen.queryByRole("button", { name: S.manageFirm })).not.toBeInTheDocument();
+  });
+});
+
+describe("firm page layout (Android FirmDetailScreen)", () => {
+  it("shows the category as a pill, not «category · address»", async () => {
+    openFirm(PLACED);
+    await screen.findByRole("heading", { name: PLACED.name, level: 1 });
+    expect(screen.getByText("صيدليات")).toBeInTheDocument();
+    expect(screen.queryByText("·")).not.toBeInTheDocument();
+  });
+
+  it("greys the call and WhatsApp buttons without a number", async () => {
+    openFirm({ ...PLACED, phone: null, whatsapp: null });
+    await screen.findByRole("heading", { name: PLACED.name, level: 1 });
+    expect(screen.queryByRole("link", { name: S.call })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: S.whatsapp })).not.toBeInTheDocument();
+    expect(screen.getByText(S.call).closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("link", { name: S.directions })).toBeInTheDocument();
+  });
+
+  it("lists address, hours and phone with labels, and copies the address", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    openFirm({ ...PLACED, working_hours: "من ٩ الصبح لـ ١١ بالليل" });
+    expect(await screen.findByText(S.address)).toBeInTheDocument();
+    expect(screen.getByText(S.workingHours)).toBeInTheDocument();
+    expect(screen.getByText("من ٩ الصبح لـ ١١ بالليل")).toBeInTheDocument();
+    expect(screen.getByText(S.phone)).toBeInTheDocument();
+    const copyButtons = screen.getAllByRole("button", { name: S.copy });
+    expect(copyButtons).toHaveLength(2);
+    fireEvent.click(copyButtons[0]);
+    expect(writeText).toHaveBeenCalledWith("شارع المحطة");
+    fireEvent.click(copyButtons[1]);
+    expect(writeText).toHaveBeenLastCalledWith("01012345678");
+    delete navigator.clipboard;
+  });
+
+  it("says the owner has not added hours, and leaves out a missing address and phone", async () => {
+    openFirm({ ...PLACED, address: null, phone: null, working_hours: null });
+    expect(await screen.findByText(S.noWorkingHours)).toBeInTheDocument();
+    expect(screen.queryByText(S.address)).not.toBeInTheDocument();
+    expect(screen.queryByText(S.phone)).not.toBeInTheDocument();
+  });
+
+  it("puts the description in a card under «عن المنشأة»", async () => {
+    openFirm({ ...PLACED, description: "أدوية ومستلزمات" });
+    expect(await screen.findByRole("heading", { name: S.aboutFirm })).toBeInTheDocument();
+    expect(screen.getByText("أدوية ومستلزمات")).toBeInTheDocument();
+    expect(document.querySelector("hr")).toBeNull();
+  });
+
+  it("orders the header buttons back, share, heart like Android", async () => {
+    openFirm(PLACED);
+    await screen.findByRole("heading", { name: PLACED.name, level: 1 });
+    const back = screen.getByRole("button", { name: S.back });
+    const bar = back.parentElement;
+    const names = within(bar)
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual([S.back, S.share, S.favoriteAdd]);
+  });
+
+  it("shows the mark without photos, and a photo pager that opens the viewer with them", async () => {
+    openFirm(PLACED);
+    await screen.findByRole("heading", { name: PLACED.name, level: 1 });
+    expect(screen.queryByRole("button", { name: S.viewPhoto })).not.toBeInTheDocument();
+    expect(document.querySelector('img[src*="brand_scene"]')).toBeNull();
+    expect(document.querySelector('img[src*="mark_green"]')).not.toBeNull();
+  });
+
+  it("pages through photo attachments", async () => {
+    openFirm({
+      ...PLACED,
+      attachments: [
+        { id: 1, url: "/rails/a.jpg" },
+        { id: 2, url: "/rails/b.jpg" },
+      ],
+    });
+    const photos = await screen.findAllByRole("button", { name: S.viewPhoto });
+    expect(photos).toHaveLength(2);
+    expect(screen.getByText(S.imageCounter(1, 2))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.imageCounter(2, 2) }));
+    expect(screen.getByRole("button", { name: S.imageCounter(2, 2) })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(photos[1]);
+    expect(screen.getByRole("dialog", { name: S.viewPhoto })).toBeInTheDocument();
   });
 });

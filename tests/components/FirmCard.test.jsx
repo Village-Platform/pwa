@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import FirmCard from "@/components/FirmCard.jsx";
+import { S } from "@/lib/strings";
+
+const FIRM = {
+  id: 4,
+  name: "مخبز الأمل",
+  phone: "01011112222",
+  whatsapp: "01033334444",
+  address: "شارع الجامع",
+  working_hours: null,
+  latitude: 30.3,
+  longitude: 31.2,
+  category: { id: 5, name: "مخابز", icon_url: null },
+};
+
+const show = (firm, onClick = vi.fn()) =>
+  render(
+    <MemoryRouter>
+      <FirmCard firm={firm} onClick={onClick} />
+    </MemoryRouter>,
+  );
+
+beforeEach(() => vi.restoreAllMocks());
+
+describe("FirmCard", () => {
+  it("opens the firm from the card, not from its actions", () => {
+    const open = vi.fn();
+    show(FIRM, open);
+    fireEvent.click(screen.getByRole("link", { name: S.call }));
+    fireEvent.click(screen.getByRole("button", { name: S.favoriteAdd }));
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: FIRM.name }));
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("shows name, category pill and address with call and WhatsApp", () => {
+    show(FIRM);
+    expect(screen.getByRole("heading", { name: FIRM.name })).toBeInTheDocument();
+    expect(screen.getByText("مخابز")).toBeInTheDocument();
+    expect(screen.getByText("شارع الجامع")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: S.call })).toHaveAttribute("href", "tel:01011112222");
+    expect(screen.getByRole("link", { name: S.whatsapp })).toHaveAttribute("href", "https://wa.me/201033334444");
+    expect(screen.queryByRole("link", { name: S.openMap })).not.toBeInTheDocument();
+  });
+
+  it("prefers the working hours to the address", () => {
+    show({ ...FIRM, working_hours: "٩ الصبح – ١١ بالليل" });
+    expect(screen.getByText("٩ الصبح – ١١ بالليل")).toBeInTheDocument();
+    expect(screen.queryByText("شارع الجامع")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the map without a number", () => {
+    show({ ...FIRM, phone: null, whatsapp: null });
+    expect(screen.queryByRole("link", { name: S.call })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: S.openMap })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/search/?api=1&query=30.3,31.2",
+    );
+  });
+
+  it("has no actions without a number or a location", () => {
+    show({ ...FIRM, phone: null, whatsapp: null, latitude: null, longitude: null });
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("shows the first photo with the photo count, or the mark", () => {
+    const { unmount } = show({
+      ...FIRM,
+      attachments: [
+        { id: 1, url: "/rails/one.jpg" },
+        { id: 2, url: "/rails/two.jpg" },
+      ],
+    });
+    const imgs = [...document.querySelectorAll("img")].map((i) => i.getAttribute("src"));
+    expect(imgs.some((s) => s?.endsWith("/rails/one.jpg"))).toBe(true);
+    expect(imgs.some((s) => s?.endsWith("/rails/two.jpg"))).toBe(false);
+    expect(screen.getByRole("img", { name: S.photosCount(2) })).toBeInTheDocument();
+    unmount();
+    show(FIRM);
+    expect(document.querySelector('img[src*="mark_green"]')).not.toBeNull();
+    expect(screen.queryByRole("img", { name: S.photosCount(1) })).not.toBeInTheDocument();
+  });
+});
