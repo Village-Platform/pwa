@@ -210,12 +210,18 @@ export const S = {
   commentsLoadMore: "شوف تعليقات أكتر",
   loginToComment: "سجّل دخولك عشان تعلّق.",
   loginToReact: "سجّل دخولك عشان تتفاعل.",
-  /** Android plurals `comments_count`: one, two, few (3–10), other. */
+  /** Android plurals `comments_count` (Arabic rules: one, two, few 3–10, other), the number in Arabic digits. */
   commentsCount: (n: number) => {
     if (n === 1) return "تعليق واحد";
     if (n === 2) return "تعليقين";
-    return new Intl.PluralRules("ar").select(n) === "few" ? `${n} تعليقات` : `${n} تعليق`;
+    const digits = new Intl.NumberFormat("ar-EG").format(n);
+    return new Intl.PluralRules("ar").select(n) === "few" ? `${digits} تعليقات` : `${digits} تعليق`;
   },
+  // news-feed
+  showMore: "عرض المزيد",
+  showLess: "عرض أقل",
+  /** Over the last photo of a post's grid: how many more there are. */
+  moreImages: (n: number) => `+${n}`,
   // marketplace-browse
   tabMarket: "السوق",
   marketTitle: "سوق أجهور",

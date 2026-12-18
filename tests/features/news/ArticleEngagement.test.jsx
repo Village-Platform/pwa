@@ -103,9 +103,9 @@ describe("article reactions", () => {
         json(200, { data: { article_id: 5, reactions: { like: 3 }, reactions_count: 3, my_reaction: "like" } }),
     });
     renderArticle();
-    expect(await screen.findByText("2")).toBeInTheDocument();
+    expect(await screen.findByText("٢")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: S.reactLike }));
-    expect(await screen.findByText("3")).toBeInTheDocument();
+    expect(await screen.findByText("٣")).toBeInTheDocument();
     // Find the PUT itself: another request (app config, comments) can come after it under load.
     const put = spy.mock.calls.findIndex(([, init]) => init?.method === "PUT");
     expect(put).toBeGreaterThanOrEqual(0);
@@ -154,7 +154,7 @@ describe("article comments", () => {
     expect(screen.getByText(S.commentEdited)).toBeInTheDocument();
     expect(screen.getByText(S.commentRemovedUser)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "https://example.com" })).toBeInTheDocument();
-    expect(screen.getByText("3 تعليقات")).toBeInTheDocument();
+    expect(screen.getByText("٣ تعليقات")).toBeInTheDocument();
     // Neither may be changed by this viewer: no ⋮, only the action bar's «تعليق».
     expect(screen.getAllByRole("button", { name: S.comment })).toHaveLength(1);
   });
@@ -216,7 +216,7 @@ describe("article comments", () => {
     expect(await screen.findByText("تعليقي")).toBeInTheDocument();
     expect(JSON.parse(String(sent(spy, -1).init.body))).toEqual({ body: "تعليقي" });
     expect(field).toHaveValue("");
-    expect(screen.getByText("4 تعليقات")).toBeInTheDocument();
+    expect(screen.getByText("٤ تعليقات")).toBeInTheDocument();
   });
 
   it("keeps the text and toasts when sending fails", async () => {
