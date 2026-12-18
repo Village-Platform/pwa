@@ -20,14 +20,13 @@ describe("fieldErrors", () => {
 });
 
 describe("errorAction", () => {
-  it("points a missing subscription at the plans screen", () => {
-    expect(errorAction({ code: "subscription_required" })).toMatchObject({ to: "/plans", needs: "plans" });
-  });
   it("points a full pending queue at my firms", () => {
     expect(errorAction({ code: "too_many_pending" })).toMatchObject({ to: "/my-firms" });
   });
   it("has nothing for other codes", () => {
     expect(errorAction({ code: "rate_limited" })).toBeNull();
+    // Removed with plans (backend #267): no longer a known code.
+    expect(errorAction({ code: "subscription_required" })).toBeNull();
     expect(errorAction(undefined)).toBeNull();
   });
 });

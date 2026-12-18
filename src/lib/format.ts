@@ -82,20 +82,11 @@ export function validCoordinates(latitude: string, longitude: string) {
 export const greeting = (S: { goodMorning: string; goodEvening: string }) =>
   new Date().getHours() < 12 ? S.goodMorning : S.goodEvening;
 
-/** 24900 piasters -> "249 ج.م" (same as egp() in the Android app). */
-export function egp(cents: number) {
-  const pounds = cents / 100;
-  return `${Number.isInteger(pounds) ? pounds : pounds.toFixed(2)} ${S.currency}`;
-}
-
 export const firmStatusTone = (s: string): Tone => (s === "pending" ? "gold" : s === "suspended" ? "red" : "green");
-export const subscriptionTone = (s: string): Tone =>
-  (({ current: "green", scheduled: "gold", pending: "gold", rejected: "red" }) as Record<string, Tone>)[s] || "gray";
 export const kindTone = (k: string): Tone => (k === "announcement" ? "brand" : k === "article" ? "gray" : "green");
 
 /** Icon name for a notification row, from the server's kind (Common.kt notificationIcon). */
 export function notificationIcon(kind = "") {
-  if (kind.includes("payment") || kind.includes("subscription")) return "card";
   if (kind.includes("firm")) return "storefront";
   if (kind.includes("article") || kind.includes("news")) return "news";
   if (kind.includes("invit")) return "handshake";
@@ -104,30 +95,26 @@ export function notificationIcon(kind = "") {
 
 /**
  * Where a notification tap leads: the server's destination (data.screen + data.id), else a guess
- * from its kind. Same table as Android's parseNotificationAction. Returns a path, or null.
- * Plans / payments targets are dropped while the plans flag is off.
+ * from its kind. Same table as Android's NotificationClickAction. Returns a path, or null (a category
+ * screen without an id). Anything it does not know opens the inbox.
  */
-export function notificationAction(n: AppNotification, { plansOn }: { plansOn: boolean | null }) {
+export function notificationAction(n: AppNotification) {
   const screen = n.data?.screen;
   const id = n.data?.id;
-  let to: string | null = null;
+  let to: string | null = "/notifications";
   if (screen && screen !== "none") {
     const targets: Record<string, string | null> = {
       article: id ? `/news/${id}` : "/news",
       firm: id ? `/firms/${id}` : "/my-firms",
       category: id ? `/explore?category=${id}` : null,
-      subscription: "/payments",
     };
     // A screen this app does not know yet opens the inbox (the contract that keeps old apps safe).
     to = Object.hasOwn(targets, screen) ? targets[screen] : "/notifications";
   } else if (n.kind) {
     const k = n.kind;
-    if (k.includes("expir") || k.includes("renew")) to = "/plans";
-    else if (k.includes("payment") || k.includes("subscription")) to = "/payments";
-    else if (k.includes("firm")) to = "/my-firms";
+    if (k.includes("firm")) to = "/my-firms";
     else if (k.includes("article") || k.includes("news")) to = "/news";
   }
-  if (!plansOn && (to === "/plans" || to === "/payments")) return null;
   return to;
 }
 

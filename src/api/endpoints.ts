@@ -2,7 +2,6 @@ import { catalog } from "./catalog";
 import { account } from "./account";
 import { notifications } from "./notifications";
 import { owner } from "./owner";
-import { plans } from "./plans";
 import { config } from "./config";
 import { review } from "./review";
 import { devices } from "./devices";
@@ -17,7 +16,6 @@ export const Api = {
   ...account,
   ...notifications,
   ...owner,
-  ...plans,
   ...config,
   ...review,
   ...devices,
