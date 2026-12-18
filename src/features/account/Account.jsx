@@ -27,6 +27,7 @@ import {
   ErrorBanner,
   GhostButton,
   GoldButton,
+  ScreenTitle,
   SurfaceCard,
 } from "../../components/ui.jsx";
 
@@ -38,7 +39,9 @@ export default function Account() {
   const [about, setAbout] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   return (
-    <div className="pb-8 pt-safe">
+    <div className="pb-8">
+      {/* A pushed screen now (opened from the Home / Explore avatar), so it has a back button. */}
+      <ScreenTitle title={S.tabAccount} />
       {user ? (
         <Profile user={user} onAbout={() => setAbout(true)} onAppearance={() => setThemeOpen(true)} />
       ) : (
@@ -60,11 +63,11 @@ export default function Account() {
 function GuestProfile({ onAbout, onAppearance }) {
   const nav = useNavigate();
   return (
-    <div className="px-5 pt-5 space-y-4">
+    <div className="px-5 pt-2 space-y-4">
       <div className="flex justify-center">
         <BrandMark className="h-28" />
       </div>
-      <h1 className="text-2xl font-black">{S.guestProfileTitle}</h1>
+      <h2 className="text-2xl font-black">{S.guestProfileTitle}</h2>
       <p className="text-muted">{S.guestProfileBodyFull}</p>
       <div className="space-y-2">
         <CheckLine>{S.benefitFirms}</CheckLine>

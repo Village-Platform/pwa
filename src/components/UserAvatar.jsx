@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { assetUrl } from "../api/client";
 import { S } from "../lib/strings";
+import Icon from "./Icon.jsx";
 import { LetterAvatar } from "./ui.jsx";
 
 /**
@@ -37,6 +39,25 @@ export default function UserAvatar({ user, size = 56, onClick }) {
       style={{ borderRadius: radius }}
     >
       {face}
+    </button>
+  );
+}
+
+/**
+ * The button that opens حسابي (Android ProfileAvatar), at the end of the Home header and the start of
+ * Explore's: the signed-in user's picture or letter in a circle, or a person icon on surface2 for a guest.
+ */
+export function ProfileAvatar({ user, size = 42 }) {
+  const nav = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => nav("/account")}
+      aria-label={user ? S.homeProfileDescription(user.name) : S.tabAccount}
+      className="shrink-0 rounded-full overflow-hidden grid place-items-center bg-surface2 text-muted"
+      style={{ width: size, height: size }}
+    >
+      {user ? <UserAvatar user={user} size={size} /> : <Icon name="person" size={size * 0.5} />}
     </button>
   );
 }

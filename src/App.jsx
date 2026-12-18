@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import TabBar from "./components/TabBar.jsx";
 import ToastHost from "./components/Toast.jsx";
 import UpdateReadyBar from "./components/UpdateReadyBar.jsx";
+import AddSheetHost from "./components/AddSheet.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import { useOnline } from "./lib/hooks";
 import { trackScreen } from "./lib/analytics";
@@ -62,6 +63,7 @@ function Shell() {
       </ErrorBoundary>
       {showTabs && <TabBar />}
       <UpdateReadyBar aboveTabs={showTabs} />
+      <AddSheetHost />
       <ToastHost />
       <SupportPromptHost />
     </div>

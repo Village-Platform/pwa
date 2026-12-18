@@ -3,14 +3,17 @@ import { useEffect, useState } from "react";
 import Icon from "../../components/Icon.jsx";
 import { Api } from "../../api/endpoints";
 import { useDebounced, useLoad, usePaged } from "../../lib/hooks";
+import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import PagedList from "../../components/PagedList.jsx";
+import { ProfileAvatar } from "../../components/UserAvatar.jsx";
 import { FilterChipsRow, FirmRow, ScreenTitle, SearchPill } from "../../components/ui.jsx";
 import FilterSheet from "./FilterSheet.jsx";
 import { formatCategoryIds, parseCategoryIds } from "./categoryIds";
 
 export default function Explore() {
   const nav = useNavigate();
+  const { user } = useSession();
   const [params, setParams] = useSearchParams();
   // The category filter lives in the URL too (?category=3,7, sorted), like Android's multi-select.
   const categoryKey = formatCategoryIds(parseCategoryIds(params.get("category")));
@@ -55,7 +58,7 @@ export default function Explore() {
 
   return (
     <div className="pb-6">
-      <ScreenTitle title={S.tabExplore} back={false} />
+      <ScreenTitle title={S.tabExplore} back={false} lead={<ProfileAvatar user={user} />} />
       <div className="px-4 pt-3 flex items-center gap-2">
         <div className="flex-1 min-w-0">
           <SearchPill value={q} onChange={setQ} placeholder={S.exploreHint} autoFocus={params.get("focus") === "1"} />

@@ -15,9 +15,10 @@ import { useModal } from "../lib/useModal";
 /**
  * `subtitle` makes the bar 4rem tall instead of 3.5rem (sticky bars below it must use that height).
  * `onBack` replaces the back button's default (history back, else Home): a form asks first.
- * @param {{ title: string, subtitle?: string, back?: boolean, action?: import("react").ReactNode, onBack?: () => void }} props
+ * `lead`: shown at the start in place of the back button (Explore's profile avatar).
+ * @param {{ title: string, subtitle?: string, back?: boolean, action?: import("react").ReactNode, onBack?: () => void, lead?: import("react").ReactNode }} props
  */
-export function ScreenTitle({ title, subtitle, back = true, action, onBack }) {
+export function ScreenTitle({ title, subtitle, back = true, action, onBack, lead }) {
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
@@ -31,13 +32,14 @@ export function ScreenTitle({ title, subtitle, back = true, action, onBack }) {
             <Icon name="back" />
           </button>
         )}
+        {lead && <div className="ps-2">{lead}</div>}
         {subtitle ? (
-          <div className={`flex-1 min-w-0 ${back ? "" : "px-2"}`}>
+          <div className={`flex-1 min-w-0 ${back || lead ? "" : "px-2"}`}>
             <h1 className="text-xl font-black truncate">{title}</h1>
             <p className="text-sm text-muted truncate">{subtitle}</p>
           </div>
         ) : (
-          <h1 className={`flex-1 text-xl font-black truncate ${back ? "" : "px-2"}`}>{title}</h1>
+          <h1 className={`flex-1 text-xl font-black truncate ${back || lead ? "" : "px-2"}`}>{title}</h1>
         )}
         {action}
       </div>
