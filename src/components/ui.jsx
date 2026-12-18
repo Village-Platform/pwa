@@ -13,7 +13,8 @@ import { useModal } from "../lib/useModal";
 // Web counterparts of the Android ui/components widgets (same names where they exist there).
 
 /** `onBack` replaces the back button's default (history back, else Home): a form asks first. */
-export function ScreenTitle({ title, back = true, action, onBack }) {
+/** `lead`: shown at the start in place of the back button (Explore's profile avatar). */
+export function ScreenTitle({ title, back = true, action, onBack, lead }) {
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
@@ -27,7 +28,8 @@ export function ScreenTitle({ title, back = true, action, onBack }) {
             <Icon name="back" />
           </button>
         )}
-        <h1 className={`flex-1 text-xl font-black truncate ${back ? "" : "px-2"}`}>{title}</h1>
+        {lead && <div className="ps-2">{lead}</div>}
+        <h1 className={`flex-1 text-xl font-black truncate ${back || lead ? "" : "px-2"}`}>{title}</h1>
         {action}
       </div>
     </header>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import UserAvatar from "@/components/UserAvatar.jsx";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import UserAvatar, { ProfileAvatar } from "@/components/UserAvatar.jsx";
 import { S } from "@/lib/strings";
 
 describe("UserAvatar", () => {
@@ -24,5 +25,28 @@ describe("UserAvatar", () => {
     render(<UserAvatar user={{ name: "Ali", avatar_url: "/rails/a.webp" }} onClick={onClick} />);
     fireEvent.click(screen.getByRole("button", { name: S.viewPhoto }));
     expect(onClick).toHaveBeenCalled();
+  });
+});
+
+describe("ProfileAvatar", () => {
+  const at = (user) =>
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<ProfileAvatar user={user} />} />
+          <Route path="/account" element={<p>account page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  it("names حسابي for a guest and opens it", () => {
+    at(null);
+    fireEvent.click(screen.getByRole("button", { name: S.tabAccount }));
+    expect(screen.getByText("account page")).toBeInTheDocument();
+  });
+
+  it("reads the signed-in user's name and shows their letter", () => {
+    at({ name: "Ali", avatar_url: null });
+    expect(screen.getByRole("button", { name: S.homeProfileDescription("Ali") })).toHaveTextContent("A");
   });
 });

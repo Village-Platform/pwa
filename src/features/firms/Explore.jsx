@@ -2,12 +2,15 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { Api } from "../../api/endpoints";
 import { useDebounced, useLoad, usePaged } from "../../lib/hooks";
+import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import PagedList from "../../components/PagedList.jsx";
+import { ProfileAvatar } from "../../components/UserAvatar.jsx";
 import { FilterChipsRow, FirmRow, ScreenTitle, SearchPill } from "../../components/ui.jsx";
 
 export default function Explore() {
   const nav = useNavigate();
+  const { user } = useSession();
   const [params, setParams] = useSearchParams();
   const categoryParam = Number(params.get("category"));
   const categoryId = Number.isInteger(categoryParam) && categoryParam > 0 ? categoryParam : null;
@@ -35,7 +38,7 @@ export default function Explore() {
 
   return (
     <div className="pb-6">
-      <ScreenTitle title={S.tabExplore} back={false} />
+      <ScreenTitle title={S.tabExplore} back={false} lead={<ProfileAvatar user={user} />} />
       <div className="px-4 pt-3">
         <SearchPill value={q} onChange={setQ} placeholder={S.exploreHint} autoFocus={params.get("focus") === "1"} />
       </div>

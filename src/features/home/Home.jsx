@@ -8,8 +8,8 @@ import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
+import { ProfileAvatar } from "../../components/UserAvatar.jsx";
 import {
-  BrandMark,
   ErrorBanner,
   FirmRow,
   IconTile,
@@ -49,7 +49,7 @@ export default function Home() {
             </div>
             <button
               onClick={() => nav("/notifications")}
-              className="relative w-[42px] h-[42px] rounded-[14px] bg-surface2 grid place-items-center"
+              className="relative w-[42px] h-[42px] rounded-full bg-surface border border-line grid place-items-center"
               aria-label={S.notifications}
             >
               <Icon name="bell" />
@@ -59,7 +59,7 @@ export default function Home() {
                 </span>
               )}
             </button>
-            <BrandMark className="h-10 w-10 object-contain" />
+            <ProfileAvatar user={user} />
           </div>
           <div className="mt-3" onClick={() => nav("/explore?focus=1")}>
             <SearchPill placeholder={S.searchHint} readOnly />

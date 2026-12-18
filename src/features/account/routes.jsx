@@ -5,7 +5,8 @@ import { ChangePassword, DeleteAccount } from "./AccountSecurity.jsx";
 import EditProfile from "./EditProfile.jsx";
 
 export const routes = [
-  { path: "/account", element: <Account />, tab: true },
+  // حسابي is a pushed screen opened from the avatar in the Home and Explore headers (no tab).
+  { path: "/account", element: <Account /> },
   { path: "/login", element: <Login /> },
   { path: "/register", element: <Register /> },
   // Appearance is a dialog in حسابي now and topic settings were removed: old links land there.
