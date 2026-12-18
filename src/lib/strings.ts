@@ -251,8 +251,6 @@ export const S = {
   confirm: "تأكيد",
   viewPhoto: "عرض الصورة",
   errorImageUnreadable: "معرفناش نقرا الصورة. اختار صورة تانية.",
-  // feat/owner-item-menu adds `close` too: keep one when merging.
-  close: "قفل",
   imageCounter: (i: number, n: number) => `${i} من ${n}`,
   // My articles
   myArticles: "أخباري",
