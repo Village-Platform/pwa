@@ -416,19 +416,28 @@ export function LetterAvatar({ name, size = 56 }) {
 }
 
 /** Confirm dialog. `danger` paints the confirm button red (delete, logout). */
-/** The backdrop and panel shared by Dialog and AlertBox: role=dialog, focus kept inside, Escape closes. */
-export function Modal({ title, lead, onClose, className = "", children }) {
+/**
+ * The backdrop and panel shared by Dialog and AlertBox: role=dialog, focus kept inside, Escape closes.
+ * `sheet`: a bottom sheet (Android ModalBottomSheet) instead of a centred dialog. `labelledBy`: the id of
+ * the heading that names it, when it draws its own instead of `title`.
+ */
+export function Modal({ title, lead, onClose, className = "", sheet = false, labelledBy, children }) {
   const ref = useModal(onClose);
   const titleId = useId();
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 grid place-items-center p-6" onClick={onClose}>
+    <div
+      className={`fixed inset-0 z-50 bg-black/50 grid ${sheet ? "items-end justify-items-center" : "place-items-center p-6"}`}
+      onClick={onClose}
+    >
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
+        aria-labelledby={title ? titleId : labelledBy}
         tabIndex={-1}
-        className={`w-full max-w-sm rounded-2xl bg-surface p-5 outline-hidden ${className}`}
+        className={`w-full bg-surface outline-hidden ${
+          sheet ? "max-w-xl rounded-t-3xl max-h-[92vh] flex flex-col pb-safe" : "max-w-sm rounded-2xl p-5"
+        } ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
         {lead}

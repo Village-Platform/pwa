@@ -1,0 +1,79 @@
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import PullToRefresh from "../../components/PullToRefresh.jsx";
+import { toast } from "../../components/Toast.jsx";
+import { ErrorBanner, MessageBox, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
+import { deliveryFeeText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
+import { S } from "../../lib/strings";
+import { OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
+import { useRestaurants } from "./useFood";
+
+/** The Food tab: the DorfSys restaurants listed in Aghour, open ones first (Android FoodScreen). */
+export default function Restaurants() {
+  const nav = useNavigate();
+  const list = useRestaurants();
+  const restaurants = list.data ?? [];
+
+  // A failed pull to refresh keeps the list on screen and says why.
+  const { error, data } = list;
+  useEffect(() => {
+    if (error && data) toast(error.message || S.genericError);
+  }, [error, data]);
+
+  return (
+    <div className="pb-6">
+      <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
+        <div className="flex items-center gap-2 ps-4 pe-3 pt-5 pb-2.5">
+          <div className="flex-1 min-w-0">
+            <h1 className="text-2xl font-black">{S.foodTitle}</h1>
+            <p className="text-[13px] text-muted mt-0.5">{S.foodSubtitle}</p>
+          </div>
+          {/* TODO(feat/food-checkout): the cart, only when ordering is on:
+              {useFoodFlags().ordering === true && <CartButton count={itemCount} onClick={() => nav("/food/cart")} />} */}
+        </div>
+      </header>
+      <PullToRefresh onRefresh={list.refresh}>
+        {list.loading && !list.data ? (
+          <SkeletonRows />
+        ) : list.error && !list.data ? (
+          <ErrorBanner error={list.error} onRetry={list.reload} />
+        ) : restaurants.length === 0 ? (
+          <MessageBox text={S.foodEmpty} />
+        ) : (
+          <div className="px-4 pt-1 space-y-2.5">
+            {list.offline && <OfflineBanner />}
+            {restaurants.map((r) => (
+              <RestaurantRow
+                key={r.slug}
+                restaurant={r}
+                onClick={() => nav(`/food/restaurants/${encodeURIComponent(r.slug)}`)}
+              />
+            ))}
+          </div>
+        )}
+      </PullToRefresh>
+    </div>
+  );
+}
+
+function RestaurantRow({ restaurant, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="w-full text-start">
+      <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
+        <RestaurantLogo url={restaurant.logo_url} size={56} />
+        <div className="flex-1 min-w-0 space-y-1">
+          <p className="font-bold truncate">{restaurantName(restaurant)}</p>
+          {restaurant.address?.trim() && (
+            <p dir="auto" className="text-[13px] text-muted truncate">
+              {restaurant.address}
+            </p>
+          )}
+          <div className="flex items-center gap-2">
+            <OpenBadge open={restaurantCanOrder(restaurant)} />
+            <span className="text-xs text-muted">{deliveryFeeText(restaurant.delivery_fee_cents)}</span>
+          </div>
+        </div>
+      </SurfaceCard>
+    </button>
+  );
+}
