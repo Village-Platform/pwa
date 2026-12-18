@@ -117,6 +117,16 @@ export function validCoordinates(latitude: string, longitude: string) {
   return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180;
 }
 
+// Compound first names (Android Common.kt NAME_PREFIXES): «أبو أحمد», not «أبو».
+const NAME_PREFIXES = new Set(["أم", "ام", "أبو", "ابو", "عبد"]);
+
+/** The first name to greet with (Android firstName()): "عبد الله" for "عبد الله محمد"; null when empty. */
+export function firstName(name: string | null | undefined): string | null {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return null;
+  return words.length > 1 && NAME_PREFIXES.has(words[0]) ? `${words[0]} ${words[1]}` : words[0];
+}
+
 export const greeting = (S: { goodMorning: string; goodEvening: string }) =>
   new Date().getHours() < 12 ? S.goodMorning : S.goodEvening;
 

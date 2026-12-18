@@ -20,10 +20,10 @@ export const S = {
   addOptionSellHint: "جديد أو مستعمل في سوق أجهور",
   /** The avatar button that opens حسابي, read with the signed-in user's name. */
   homeProfileDescription: (n: string) => `حسابي: ${n}`,
-  heyGuest: "يا أهلاً بيك",
+  heyGuest: "أهلاً بيك",
   greetingUser: (n: number) => `أهلاً، ${n}`,
   homeSubtitle: "دوّر على أي خدمة في البلد واتصل بيها على طول",
-  searchHint: "دوّر على دكتور، صيدلية، مطعم…",
+  searchHint: "محتاج إيه؟ دكتور، صيدلية، سباك…",
   exploreHint: "دوّر باسم المحل أو الخدمة…",
   sectionCategories: "الأقسام",
   featuredFirms: "أماكن مميزة",
@@ -142,6 +142,9 @@ export const S = {
   goodMorning: "صباح الخير",
   goodEvening: "مساء الخير",
   addYourFirm: "ضيف منشأتك",
+  // home-parity (Android HomeScreen)
+  homeAddFirmBody: "ضيفه ببلاش وخلّي أهل القرية يوصلولك",
+  notificationsUnreadDescription: (n: string) => `الإشعارات، ${n} جديدة`,
   // Home banners
   homeBanners: "الإعلانات الرئيسية",
   bannerPlayVideo: "شغّل الفيديو",

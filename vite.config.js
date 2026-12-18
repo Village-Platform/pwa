@@ -103,6 +103,7 @@ export default defineConfig({
             // Read-only API data: show the last answer offline, refresh when online.
             // Only GETs are cached; auth, writes and the notification inbox always go to the network.
             // app_config is left out: it differs per user, and lib/appConfig.ts keeps its own offline copy.
+            // home is left out too: its `user` part is per caller; features/home/homeData.ts keeps a copy without it.
             urlPattern: ({ url, request }) =>
               request.method === "GET" &&
               // Market lists (`listings` and `listings?…`) but never a listing's page (`listings/12`): it

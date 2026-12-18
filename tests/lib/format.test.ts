@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  firstName,
   clockTime,
   displayTitle,
   egp,
@@ -186,5 +187,16 @@ describe("clockTime", () => {
     expect(clockTime(new Date(2026, 11, 17, 11, 59).toISOString())).toBe("17 ديسمبر 11:59 ص");
     expect(clockTime(null)).toBe("");
     expect(clockTime("nope")).toBe("");
+  });
+});
+
+describe("firstName", () => {
+  it("takes the first word, or two for a compound name, as Android", () => {
+    expect(firstName("  علي   حسن ")).toBe("علي");
+    expect(firstName("عبد الله محمد")).toBe("عبد الله");
+    expect(firstName("أبو أحمد")).toBe("أبو أحمد");
+    expect(firstName("عبد")).toBe("عبد");
+    expect(firstName("  ")).toBeNull();
+    expect(firstName(null)).toBeNull();
   });
 });

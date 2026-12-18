@@ -16,7 +16,7 @@ export default function EmergencyHomeCard() {
   }, []);
 
   return (
-    <div className="px-4 mt-6">
+    <div className="px-4 mt-[22px]">
       <button
         type="button"
         onClick={() => nav("/emergency")}
