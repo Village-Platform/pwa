@@ -72,19 +72,21 @@ describe("Article owner menu", () => {
 
 describe("Article", () => {
   it("opens the author's profile", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-      json(200, {
-        data: {
-          id: 3,
-          title: "خبر",
-          body: "نص",
-          kind: "news",
-          published_at: "2020-01-01T00:00:00Z",
-          review_status: "approved",
-          rejection_reason: null,
-          author: { id: 7, name: "سعيد", verified: false, avatar_url: null },
-        },
-      }),
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      String(url).includes("/comments")
+        ? json(200, { data: [], meta: { total_pages: 1 } })
+        : json(200, {
+            data: {
+              id: 3,
+              title: "خبر",
+              body: "نص",
+              kind: "news",
+              published_at: "2020-01-01T00:00:00Z",
+              review_status: "approved",
+              rejection_reason: null,
+              author: { id: 7, name: "سعيد", verified: false, avatar_url: null },
+            },
+          }),
     );
     render(
       <MemoryRouter initialEntries={["/news/3"]}>

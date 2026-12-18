@@ -1,7 +1,12 @@
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
+import { isPublished } from "../../api/catalog";
 import { useLoad, useShare } from "../../lib/hooks";
+import { useEngagement, withEngagement } from "../../lib/engagement";
+import { useRequireUser } from "../../lib/requireUser";
+import { useSession } from "../../lib/session";
+import { useEngagementActions } from "../../lib/useEngagementActions";
 import { formatDate, kindLabel, kindTone } from "../../lib/format";
 import { S } from "../../lib/strings";
 import { articleShareText, deepLink, shareSignature } from "../../lib/shareTexts";
@@ -12,8 +17,10 @@ import UserAvatar from "../../components/UserAvatar.jsx";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import { toast } from "../../components/Toast.jsx";
 import { canDelete, canEdit } from "../../lib/access";
-import { useSession } from "../../lib/session";
 import { recordPositive } from "../../lib/supportPrompt";
+import EngagementCounts from "../../components/engagement/EngagementCounts";
+import PostActionBar from "../../components/engagement/PostActionBar";
+import { CommentInputBar, CommentsSection, useComments } from "./Comments";
 import { Badge, ErrorBanner, ScreenTitle, SkeletonRows, VerifiedBadge } from "../../components/ui.jsx";
 
 export default function Article() {
@@ -24,6 +31,32 @@ export default function Article() {
   const { data: loaded, error, loading, reload } = useLoad(() => Api.article(id).then((r) => r.data), [id]);
   const [override, setOverride] = useState(null); // article after approve / reject
   const a = override?.id === loaded?.id ? override : loaded;
+  const requireUser = useRequireUser();
+  const engaged = useEngagement();
+  const live = a ? withEngagement(a, engaged) : null;
+  // Reactions and comments only on a public article (approved and published).
+  const open = !!a && isPublished(a);
+  const canWrite = open && (!user || !!a.can?.comment);
+
+  const inputRef = useRef(null);
+  const commentsRef = useRef(null);
+  const focusInput = useCallback(() => inputRef.current?.focus(), []);
+  const actions = useEngagementActions(a, { onComment: focusInput });
+  const liveCount = useRef(0);
+  liveCount.current = live?.comments_count ?? 0;
+  const comments = useComments(open ? a.id : null, () => liveCount.current);
+
+  // ?comments=1 (a feed's comment button, a notification): once the comments are in, scroll to them
+  // and, for a user who may comment, focus the field.
+  const [params] = useSearchParams();
+  const wantsComments = params.get("comments") === "1" || params.get("comments") === "true";
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!wantsComments || scrolled.current || !comments.state.loaded) return;
+    scrolled.current = true;
+    commentsRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    if (user && a?.can?.comment) inputRef.current?.focus({ preventScroll: true });
+  }, [wantsComments, comments.state.loaded, user, a]);
 
   const shareArticle = useShare();
   const share = () =>
@@ -48,7 +81,7 @@ export default function Article() {
   };
 
   return (
-    <div className="pb-8">
+    <div className={canWrite ? "pb-24" : "pb-8"}>
       <ScreenTitle
         title={S.newsTitle}
         action={
@@ -105,6 +138,36 @@ export default function Article() {
             </div>
           )}
         </article>
+      )}
+      {open && (
+        <div className="mt-6">
+          <EngagementCounts article={live} />
+          <PostActionBar
+            myReaction={live.my_reaction}
+            onReact={actions.onReact}
+            onComment={actions.onComment}
+            onShare={share}
+          />
+          <div className="mx-4 mb-4 border-t border-line" />
+          <div ref={commentsRef} className="scroll-mt-16">
+            <CommentsSection
+              state={comments.state}
+              onRetry={comments.load}
+              onLoadMore={comments.loadMore}
+              onEdit={comments.edit}
+              onDelete={comments.remove}
+            />
+          </div>
+        </div>
+      )}
+      {canWrite && (
+        <CommentInputBar
+          signedIn={!!user}
+          sending={comments.state.sending}
+          onRequireSignIn={() => requireUser(S.loginToComment, () => {})}
+          onSend={comments.send}
+          inputRef={inputRef}
+        />
       )}
     </div>
   );
