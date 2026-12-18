@@ -106,8 +106,10 @@ describe("article reactions", () => {
     expect(await screen.findByText("2")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: S.reactLike }));
     expect(await screen.findByText("3")).toBeInTheDocument();
-    expect(sent(spy, -1).init.method).toBe("PUT");
-    expect(JSON.parse(String(sent(spy, -1).init.body))).toEqual({ kind: "like" });
+    // Find the PUT itself: another request (app config, comments) can come after it under load.
+    const put = spy.mock.calls.findIndex(([, init]) => init?.method === "PUT");
+    expect(put).toBeGreaterThanOrEqual(0);
+    expect(JSON.parse(String(sent(spy, put).init.body))).toEqual({ kind: "like" });
     expect(screen.getByRole("button", { name: S.reactLike })).toHaveAttribute("aria-pressed", "true");
   });
 

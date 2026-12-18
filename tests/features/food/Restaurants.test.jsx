@@ -82,7 +82,8 @@ describe("Restaurants", () => {
     setFood({ browsing: false });
     openAt("/food");
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
-    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes("dorfsys"))).toBe(false);
+    // Match the DorfSys host from the fixtures, not "dorfsys": the API itself can live on aghour.dorfsys.com.
+    expect(fetchSpy.mock.calls.some(([url]) => String(url).includes("api.dorfsys.test"))).toBe(false);
   });
 
   it("stays open while the config is unknown", () => {
