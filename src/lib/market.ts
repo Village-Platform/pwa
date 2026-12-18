@@ -63,8 +63,7 @@ export function formatMonthYear(iso: string | null | undefined) {
 export const whatsappMessageUrl = (link: string, title: string) =>
   `${link}?text=${encodeURIComponent(S.listingWhatsappMessage(title))}`;
 
-// TODO(feat/marketplace-sell): the My listings screen. Notifications, the market's bag button and
-// «إدارة الإعلان» already lead here.
+/** The My listings screen. Notifications, the market's bag button and «إدارة الإعلان» lead here. */
 export const MY_LISTINGS_PATH = "/my-listings";
 
 /**

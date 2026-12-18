@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import {
+  changesReviewedFields,
+  cleanPriceInput,
+  DESCRIPTION_MAX,
+  draftFrom,
+  EMPTY_DRAFT,
+  hasChanges,
+  isComplete,
+  movePhoto,
+  parsePrice,
+  photoParts,
+  photosChanged,
+  toInput,
+  type FormPhoto,
+  type ListingDraft,
+} from "@/features/market/listingDraft";
+
+const blob = new Blob(["x"], { type: "image/webp" });
+const picked = (key: string): FormPhoto => ({ kind: "new", key, blob, preview: `blob:${key}` });
+const kept = (id: number): FormPhoto => ({ kind: "existing", id, url: `/rails/${id}.webp` });
+
+const complete: ListingDraft = {
+  ...EMPTY_DRAFT,
+  title: "غسالة توشيبا",
+  categoryId: 2,
+  priceType: "fixed",
+  price: "4500",
+  photos: [picked("a")],
+};
+
+describe("listing draft", () => {
+  it("reads Arabic, Persian and English digits", () => {
+    expect(parsePrice("4500")).toBe(4500);
+    expect(parsePrice("٤٥٠٠")).toBe(4500);
+    expect(parsePrice("۴۵۰۰")).toBe(4500);
+    expect(parsePrice("٤٬٥٠٠")).toBe(4500);
+    expect(parsePrice("1٢5٠")).toBe(1250);
+    expect(parsePrice("")).toBeNull();
+    expect(parsePrice("ببلاش")).toBeNull();
+    expect(parsePrice("1234567890")).toBeNull();
+  });
+
+  it("keeps only digits in the price field", () => {
+    expect(cleanPriceInput("٤٬٥٠٠ ج")).toBe("٤٥٠٠");
+    expect(cleanPriceInput("4,500")).toBe("4500");
+    expect(cleanPriceInput("1234567890")).toBe("123456789");
+  });
+
+  it("is complete with a photo, a title or a description, a category and a price", () => {
+    expect(isComplete(complete)).toBe(true);
+    expect(isComplete({ ...complete, price: "٤٥٠٠" })).toBe(true);
+    expect(isComplete({ ...complete, photos: [] })).toBe(false);
+    expect(isComplete({ ...complete, title: " ab " })).toBe(false);
+    expect(isComplete({ ...complete, categoryId: null })).toBe(false);
+    expect(isComplete({ ...complete, price: "" })).toBe(false);
+    expect(isComplete({ ...complete, price: "0" })).toBe(false);
+    expect(isComplete({ ...complete, price: "٠" })).toBe(false);
+    expect(isComplete({ ...complete, priceType: "free", price: "" })).toBe(true);
+    expect(isComplete({ ...complete, description: "a".repeat(DESCRIPTION_MAX + 1) })).toBe(false);
+    // The title is optional when there is a description (the model's rule), never without both.
+    expect(isComplete({ ...complete, title: "  ", description: "غسالة شغالة كويس" })).toBe(true);
+    expect(isComplete({ ...complete, title: "", description: " " })).toBe(false);
+  });
+
+  it("tells the edits a reviewer sees again", () => {
+    const loaded = { ...complete, photos: [kept(12)] };
+    expect(
+      changesReviewedFields(
+        { ...loaded, description: "وصف جديد", locationNote: "شارع المدرسة", condition: "new" },
+        loaded,
+      ),
+    ).toBe(false);
+    expect(changesReviewedFields({ ...loaded, price: "٤٥٠٠" }, loaded)).toBe(false);
+    expect(changesReviewedFields({ ...loaded, photos: [] }, loaded)).toBe(false);
+    expect(changesReviewedFields({ ...loaded, title: "غسالة شارب" }, loaded)).toBe(true);
+    expect(changesReviewedFields({ ...loaded, price: "4000" }, loaded)).toBe(true);
+    expect(changesReviewedFields({ ...loaded, priceType: "negotiable" }, loaded)).toBe(true);
+    expect(changesReviewedFields({ ...loaded, photos: [...loaded.photos, picked("b")] }, loaded)).toBe(true);
+    const two = { ...loaded, photos: [kept(12), kept(13)] };
+    expect(changesReviewedFields({ ...two, photos: [kept(13), kept(12)] }, two)).toBe(false);
+    const free = { ...loaded, priceType: "free" as const, price: "" };
+    expect(changesReviewedFields({ ...free, price: "99" }, free)).toBe(false);
+  });
+
+  it("compares photo lists by content and order", () => {
+    expect(photosChanged([kept(1), kept(2)], [kept(1), kept(2)])).toBe(false);
+    expect(photosChanged([kept(2), kept(1)], [kept(1), kept(2)])).toBe(true);
+    expect(photosChanged([kept(1)], [kept(1), kept(2)])).toBe(true);
+    expect(hasChanges(EMPTY_DRAFT, EMPTY_DRAFT)).toBe(false);
+    expect(hasChanges({ ...EMPTY_DRAFT, title: "x" }, EMPTY_DRAFT)).toBe(true);
+  });
+
+  it("fills the form from a listing, photos by position", () => {
+    const d = draftFrom({
+      title: "تلاجة",
+      category: { id: 3, name: "أجهزة", icon: null },
+      condition: null,
+      price_type: "negotiable",
+      price: 7000,
+      description: null,
+      location_note: "جنب الجامع",
+      images: [
+        { id: 9, position: 1, url: "/b", thumb_url: "/tb" },
+        { id: 8, position: 0, url: "/a", thumb_url: "/ta" },
+      ],
+    });
+    expect(d).toMatchObject({ title: "تلاجة", categoryId: 3, condition: "used", price: "7000", description: "" });
+    expect(d.photos.map((p) => (p.kind === "existing" ? p.id : null))).toEqual([8, 9]);
+  });
+
+  it("turns into the request", () => {
+    expect(toInput({ ...complete, price: "٤٥٠٠", condition: "like_new" })).toMatchObject({
+      price: 4500,
+      categoryId: 2,
+      condition: "like_new",
+    });
+    expect(toInput({ ...complete, priceType: "free", price: "12" }).price).toBeNull();
+    expect(photoParts([kept(12), picked("a")])).toEqual([12, blob]);
+  });
+
+  it("moves a photo", () => {
+    const [a, b, c] = [kept(1), kept(2), kept(3)];
+    expect(movePhoto([a, b, c], 2, 1)).toEqual([a, c, b]);
+    expect(movePhoto([a, b, c], 0, 1)).toEqual([b, a, c]);
+    expect(movePhoto([a, b, c], 0, -1)).toEqual([a, b, c]);
+  });
+});

@@ -12,14 +12,15 @@ import { useModal } from "../lib/useModal";
 
 // Web counterparts of the Android ui/components widgets (same names where they exist there).
 
-export function ScreenTitle({ title, back = true, action }) {
+/** `onBack` replaces the back button's default (history back, else Home): a form asks first. */
+export function ScreenTitle({ title, back = true, action, onBack }) {
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
       <div className="flex items-center gap-2 h-14 px-2">
         {back && (
           <button
-            onClick={() => (history.length > 1 ? nav(-1) : nav("/"))}
+            onClick={onBack ?? (() => (history.length > 1 ? nav(-1) : nav("/")))}
             className="p-2 rounded-full active:bg-surface2"
             aria-label={S.back}
           >

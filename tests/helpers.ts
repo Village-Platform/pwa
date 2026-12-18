@@ -23,3 +23,62 @@ export function sent(spy: { mock: { calls: unknown[][] } }, index = -1) {
   const [url, init] = call as [URL | string, SentInit | undefined];
   return { url: new URL(String(url)), init: { headers: {}, ...init } as SentInit };
 }
+
+/**
+ * A stand-in for XMLHttpRequest (api/client upload()). `FakeXhr.last` is the newest request; drive it
+ * with progress() and respond(), or fail it with fail() / timeOut(). `FakeXhr.reply` answers every
+ * request as soon as it is sent.
+ */
+export class FakeXhr {
+  static all: FakeXhr[] = [];
+  static reply: ((xhr: FakeXhr) => void) | null = null;
+  static get last() {
+    return FakeXhr.all.at(-1);
+  }
+  static install() {
+    FakeXhr.all = [];
+    FakeXhr.reply = null;
+    globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest;
+  }
+
+  method = "";
+  url = "";
+  headers: Record<string, string> = {};
+  body: FormData | null = null;
+  timeout = 0;
+  status = 0;
+  responseText = "";
+  upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = {
+    onprogress: null,
+  };
+  onload: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  ontimeout: (() => void) | null = null;
+
+  open(method: string, url: string) {
+    this.method = method;
+    this.url = url;
+  }
+  setRequestHeader(k: string, v: string) {
+    this.headers[k] = v;
+  }
+  send(body: FormData) {
+    this.body = body;
+    FakeXhr.all.push(this);
+    FakeXhr.reply?.(this);
+  }
+  progress(loaded: number, total: number) {
+    this.upload.onprogress?.({ lengthComputable: true, loaded, total });
+  }
+  respond(status: number, body?: unknown) {
+    this.status = status;
+    this.responseText = body === undefined ? "" : JSON.stringify(body);
+    this.onload?.();
+  }
+  fail() {
+    this.onerror?.();
+  }
+  timeOut() {
+    this.ontimeout?.();
+  }
+}

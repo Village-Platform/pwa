@@ -49,6 +49,11 @@ describe("route registry", () => {
     expect(routes.find((r) => r.path === "/review").guards).toEqual(["reviewer"]);
   });
 
+  it("keeps selling for signed-in users", () => {
+    for (const path of ["/market/new", "/market/:id/edit", "/my-listings"])
+      expect(routes.find((r) => r.path === path).guards).toEqual(["user"]);
+  });
+
   it("keeps favorites for signed-in users", () => {
     expect(routes.find((r) => r.path === "/favorites").guards).toEqual(["user"]);
   });
