@@ -11,7 +11,8 @@ import { useModal } from "../lib/useModal";
 
 // Web counterparts of the Android ui/components widgets (same names where they exist there).
 
-export function ScreenTitle({ title, back = true, action }) {
+/** The top bar: back, the title (and an optional `subtitle` under it), and an optional action. */
+export function ScreenTitle({ title, subtitle, back = true, action }) {
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
@@ -25,7 +26,14 @@ export function ScreenTitle({ title, back = true, action }) {
             <Icon name="back" />
           </button>
         )}
-        <h1 className={`flex-1 text-xl font-black truncate ${back ? "" : "px-2"}`}>{title}</h1>
+        {subtitle ? (
+          <div className={`flex-1 min-w-0 ${back ? "" : "px-2"}`}>
+            <h1 className="text-xl font-black truncate">{title}</h1>
+            <p className="text-xs text-muted truncate">{subtitle}</p>
+          </div>
+        ) : (
+          <h1 className={`flex-1 text-xl font-black truncate ${back ? "" : "px-2"}`}>{title}</h1>
+        )}
         {action}
       </div>
     </header>

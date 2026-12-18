@@ -3,15 +3,19 @@ import { useNavigate } from "react-router-dom";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { toast } from "../../components/Toast.jsx";
 import { ErrorBanner, MessageBox, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
+import { itemCount, useCart } from "../../lib/food/cart";
+import { useFoodFlags } from "../../lib/food/flags";
 import { deliveryFeeText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
 import { S } from "../../lib/strings";
-import { OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
+import { CartButton, OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
 import { useRestaurants } from "./useFood";
 
 /** The Food tab: the DorfSys restaurants listed in Aghour, open ones first (Android FoodScreen). */
 export default function Restaurants() {
   const nav = useNavigate();
   const list = useRestaurants();
+  const orderingOn = useFoodFlags().ordering === true;
+  const cart = useCart();
   const restaurants = list.data ?? [];
 
   // A failed pull to refresh keeps the list on screen and says why.
@@ -28,8 +32,7 @@ export default function Restaurants() {
             <h1 className="text-2xl font-black">{S.foodTitle}</h1>
             <p className="text-[13px] text-muted mt-0.5">{S.foodSubtitle}</p>
           </div>
-          {/* TODO(feat/food-checkout): the cart, only when ordering is on:
-              {useFoodFlags().ordering === true && <CartButton count={itemCount} onClick={() => nav("/food/cart")} />} */}
+          {orderingOn && <CartButton count={itemCount(cart)} onClick={() => nav("/food/cart")} />}
         </div>
       </header>
       <PullToRefresh onRefresh={list.refresh}>

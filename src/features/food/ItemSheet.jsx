@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Badge, GoldButton, Modal } from "../../components/ui.jsx";
+import { MAX_ITEMS } from "../../lib/food/cart";
 import { egp } from "../../lib/format";
 import {
   isComplete,
@@ -13,16 +14,13 @@ import { variantName } from "../../lib/food/model";
 import { S } from "../../lib/strings";
 import { QuantityStepper } from "./parts.jsx";
 
-/** Most items in one cart (DorfSys MaxOnlineOrderItems). TODO(feat/food-checkout): import from lib/food/cart. */
-const MAX_ITEMS = 30;
-
 /**
  * Choose a size and extras for one item (Android ItemSheet). Every group says its rule (required or
  * optional, one or up to N), and the price follows the picks. `choice` is an ItemChoice from
  * lib/food/itemChoice; `onChange(next)` replaces it.
  *
- * `onAdd` puts the choice in the cart. Without it (this branch: the cart lands in feat/food-checkout)
- * the sheet only shows the choices and their price, with no quantity and no add button.
+ * `onAdd` puts the choice in the cart. Without it the sheet only shows the choices and their price,
+ * with no quantity and no add button.
  */
 export default function ItemSheet({ choice, onChange, onAdd, onDismiss }) {
   const item = choice.item;
