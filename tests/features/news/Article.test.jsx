@@ -99,4 +99,39 @@ describe("Article", () => {
     fireEvent.click(await screen.findByRole("button", { name: /سعيد/ }));
     expect(await screen.findByText("profile 7")).toBeInTheDocument();
   });
+
+  it("matches Android: «الأخبار» title, date under the author, no kind badge, photos that open the viewer", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      String(url).includes("/comments")
+        ? json(200, { data: [], meta: { total_pages: 1 } })
+        : json(200, {
+            data: {
+              id: 3,
+              title: "افتتاح المدرسة",
+              body: "نص",
+              kind: "news",
+              published_at: "2026-12-17T10:00:00Z",
+              review_status: "approved",
+              rejection_reason: null,
+              author: { id: 7, name: "سعيد", verified: true, avatar_url: null },
+              attachments: [{ id: 1, url: "/rails/active_storage/blobs/proxy/x/a.jpg", content_type: "image/jpeg" }],
+            },
+          }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/news/3"]}>
+        <Routes>
+          <Route path="/news/:id" element={<Article />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const author = await screen.findByRole("button", { name: /سعيد/ });
+    expect(screen.getByRole("heading", { level: 1, name: S.tabNews })).toBeInTheDocument();
+    expect(author).toHaveTextContent("2026/12/17");
+    expect(screen.queryByText(S.kind.news)).toBeNull();
+    const photo = screen.getByRole("button", { name: S.viewPhoto });
+    expect(photo.querySelector('img[src$="/proxy/x/a.jpg"]')).not.toBeNull();
+    fireEvent.click(photo);
+    expect(screen.getByRole("dialog", { name: S.viewPhoto })).toBeInTheDocument();
+  });
 });

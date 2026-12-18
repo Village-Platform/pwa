@@ -24,10 +24,11 @@ describe("S.commentsCount", () => {
   it("follows the Android plurals", () => {
     expect(S.commentsCount(1)).toBe("تعليق واحد");
     expect(S.commentsCount(2)).toBe("تعليقين");
-    expect(S.commentsCount(3)).toBe("3 تعليقات");
-    expect(S.commentsCount(10)).toBe("10 تعليقات");
-    expect(S.commentsCount(11)).toBe("11 تعليق");
-    expect(S.commentsCount(100)).toBe("100 تعليق");
-    expect(S.commentsCount(103)).toBe("103 تعليقات");
+    expect(S.commentsCount(3)).toBe("٣ تعليقات");
+    expect(S.commentsCount(10)).toBe("١٠ تعليقات");
+    expect(S.commentsCount(11)).toBe("١١ تعليق");
+    expect(S.commentsCount(100)).toBe("١٠٠ تعليق");
+    expect(S.commentsCount(103)).toBe("١٠٣ تعليقات");
+    expect(S.commentsCount(1234)).toBe("١٬٢٣٤ تعليق");
   });
 });

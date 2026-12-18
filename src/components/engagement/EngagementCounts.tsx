@@ -1,4 +1,5 @@
 import type { Article } from "../../api/types";
+import { arabicNumber } from "../../lib/market";
 import { topReactions } from "../../lib/reactions";
 import { S } from "../../lib/strings";
 import Icon from "../Icon.jsx";
@@ -6,7 +7,7 @@ import Icon from "../Icon.jsx";
 /**
  * The counts over the action bar (Android `EngagementCounts`): at the start the most chosen reactions
  * and their total, at the end the comments count, which opens the comments when `onComments` is set.
- * Nothing when the article has neither.
+ * Nothing when the article has neither. Numbers in Arabic digits, like Android's `arabicNumber`.
  */
 export default function EngagementCounts({
   article,
@@ -31,7 +32,7 @@ export default function EngagementCounts({
               <Icon name={r.icon} size={11} />
             </span>
           ))}
-          <span className="ms-1">{reactions}</span>
+          <span className="ms-1">{arabicNumber(reactions)}</span>
         </>
       )}
       <span className="flex-1" />

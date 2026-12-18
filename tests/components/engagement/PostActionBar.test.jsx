@@ -79,7 +79,7 @@ describe("EngagementCounts", () => {
         onComments={onComments}
       />,
     );
-    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("٣")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "تعليقين" }));
     expect(onComments).toHaveBeenCalled();
   });
