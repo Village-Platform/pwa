@@ -177,3 +177,26 @@ describe("failures", () => {
     expect(result.current).toBe(false);
   });
 });
+
+describe("support and contact availability", () => {
+  const support = (over = {}) => ({ instapay: null, instapay_link: null, vodafone_cash: null, message: null, ...over });
+
+  it("needs an InstaPay or Vodafone Cash account", async () => {
+    const { supportAvailable } = await load();
+    expect(supportAvailable(null)).toBeNull();
+    expect(supportAvailable(undefined)).toBeNull();
+    expect(supportAvailable(support({ instapay: " ", message: "x", instapay_link: "https://ipn.eg/x" }))).toBeNull();
+    expect(supportAvailable(support({ vodafone_cash: "01012345678", instapay: "" }))).toEqual(
+      support({ vodafone_cash: "01012345678" }),
+    );
+    expect(supportAvailable(support({ instapay: " a@instapay ", message: "  " }))?.instapay).toBe("a@instapay");
+  });
+
+  it("needs a Facebook page or a WhatsApp number", async () => {
+    const { contactAvailable } = await load();
+    expect(contactAvailable(null)).toBeNull();
+    expect(contactAvailable({ facebook_url: " ", whatsapp: "" })).toBeNull();
+    expect(contactAvailable({ facebook_url: "", whatsapp: "010" })).toEqual({ facebook_url: null, whatsapp: "010" });
+    expect(contactAvailable({ facebook_url: "https://fb.test", whatsapp: null })?.facebook_url).toBe("https://fb.test");
+  });
+});
