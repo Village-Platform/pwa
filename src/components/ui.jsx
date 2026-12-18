@@ -11,11 +11,15 @@ import { useModal } from "../lib/useModal";
 
 // Web counterparts of the Android ui/components widgets (same names where they exist there).
 
-export function ScreenTitle({ title, back = true, action }) {
+/**
+ * `subtitle` makes the bar 4rem tall instead of 3.5rem (sticky bars below it must use that height).
+ * @param {{ title: string, subtitle?: string, back?: boolean, action?: import("react").ReactNode }} props
+ */
+export function ScreenTitle({ title, subtitle, back = true, action }) {
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
-      <div className="flex items-center gap-2 h-14 px-2">
+      <div className={`flex items-center gap-2 px-2 ${subtitle ? "h-16" : "h-14"}`}>
         {back && (
           <button
             onClick={() => (history.length > 1 ? nav(-1) : nav("/"))}
@@ -25,7 +29,14 @@ export function ScreenTitle({ title, back = true, action }) {
             <Icon name="back" />
           </button>
         )}
-        <h1 className={`flex-1 text-xl font-black truncate ${back ? "" : "px-2"}`}>{title}</h1>
+        {subtitle ? (
+          <div className={`flex-1 min-w-0 ${back ? "" : "px-2"}`}>
+            <h1 className="text-xl font-black truncate">{title}</h1>
+            <p className="text-sm text-muted truncate">{subtitle}</p>
+          </div>
+        ) : (
+          <h1 className={`flex-1 text-xl font-black truncate ${back ? "" : "px-2"}`}>{title}</h1>
+        )}
         {action}
       </div>
     </header>
@@ -275,7 +286,11 @@ export function FilterChipsRow({ items, selected, onSelect }) {
   );
 }
 
-export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, readOnly }) {
+/**
+ * @param {{ value?: string, onChange?: (v: string) => void, placeholder?: string, autoFocus?: boolean,
+ *   onClick?: () => void, readOnly?: boolean, "aria-label"?: string }} props
+ */
+export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, readOnly, "aria-label": ariaLabel }) {
   return (
     <label
       className="flex items-center gap-2 h-12 rounded-xl bg-surface2 border border-line px-4 text-muted"
@@ -287,6 +302,7 @@ export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, r
         value={value}
         onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder}
+        aria-label={ariaLabel}
         autoFocus={autoFocus}
         readOnly={readOnly}
         enterKeyHint="search"

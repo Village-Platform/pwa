@@ -83,3 +83,15 @@ describe("public profiles", () => {
     expect([q.get("f[author_id_eq]"), q.get("page"), q.get("per_page")]).toEqual(["7", "1", "20"]);
   });
 });
+
+describe("emergency directory", () => {
+  it("reads GET emergency_numbers", async () => {
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => json(200, { data: { categories: [], filters: [] } }));
+    const res = await Api.emergencyNumbers();
+    expect(lastCall(spy).url.pathname).toMatch(/\/emergency_numbers$/);
+    expect(lastCall(spy).init.method ?? "GET").toBe("GET");
+    expect(res.data.categories).toEqual([]);
+  });
+});

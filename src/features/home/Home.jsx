@@ -18,6 +18,8 @@ import {
   SkeletonRows,
 } from "../../components/ui.jsx";
 import { asset } from "../../lib/asset";
+import EmergencyHomeCard from "../emergency/EmergencyHomeCard";
+import { refreshEmergency } from "../emergency/store";
 
 export default function Home() {
   const nav = useNavigate();
@@ -30,7 +32,8 @@ export default function Home() {
   // The bell is shown to guests too: their install has its own broadcast inbox.
   const unread = useLoad(() => Api.notifications({ perPage: 1 }).then((r) => r.meta?.unread_count ?? 0), [user?.id]);
 
-  const refreshAll = () => Promise.all([cats.reload(), firms.reload(), news.reload(), unread.reload()]);
+  const refreshAll = () =>
+    Promise.all([cats.reload(), firms.reload(), news.reload(), unread.reload(), refreshEmergency(true)]);
 
   // Everyone goes to the new-firm form; RequireUser sends a guest to login first, then back here.
   const onAddFirm = () => nav("/firms/new");
@@ -127,6 +130,9 @@ export default function Home() {
             <SkeletonRows count={3} />
           </div>
         )}
+
+        {/* Last on Home, like Android; hidden while Home is still loading. */}
+        {!(cats.loading && !cats.data) && <EmergencyHomeCard />}
       </div>
     </PullToRefresh>
   );
