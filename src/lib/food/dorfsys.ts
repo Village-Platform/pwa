@@ -3,9 +3,14 @@ import type {
   FoodCategory,
   FoodItem,
   FoodMenu,
+  FoodMyOrders,
   FoodOptionGroup,
+  FoodOrder,
   FoodOrderRequest,
+  FoodOrderSummary,
+  FoodPosition,
   FoodRestaurant,
+  FoodTracking,
   FoodVariant,
 } from "../../api/types";
 import { appConfigValue } from "../appConfig";
@@ -373,4 +378,139 @@ async function postOrder(url: string, payload: string, token: string, key: strin
   };
 }
 
-// TODO(feat/food-orders): myOrders, order, tracking, cancelOrder (never cached), on dorfsysToken like placeOrder.
+// ---- The user's orders ----
+// Personal and live: DorfSys answers `private, no-store`, so these skip every cache (and the offline copy).
+
+/** DorfSys error codes the order screens branch on. */
+export const CODE_NOT_FOUND = "not_found";
+export const CODE_NOT_CANCELLABLE = "not_cancellable";
+
+const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+export const toSummary = (o: Raw): FoodOrderSummary => ({
+  tracking_token: String(o.tracking_token ?? ""),
+  restaurant_slug: String(o.restaurant_slug ?? ""),
+  restaurant_name: String(o.restaurant_name ?? ""),
+  status: String(o.status ?? ""),
+  cancel_reason: text(o.cancel_reason),
+  total_cents: int(o.total_cents),
+  created_at: text(o.created_at),
+});
+
+export const toOrder = (o: Raw): FoodOrder => {
+  const steps: Record<string, string | null> = {};
+  if (o.steps && typeof o.steps === "object") {
+    for (const [status, at] of Object.entries(o.steps as Raw)) steps[status] = text(at);
+  }
+  return {
+    status: String(o.status ?? ""),
+    cancel_reason: text(o.cancel_reason),
+    restaurant_slug: String(o.restaurant_slug ?? ""),
+    created_at: text(o.created_at),
+    steps,
+    items: list<Raw>(o.items).map((i) => {
+      const variant = i.variant && typeof i.variant === "object" ? (i.variant as Raw) : null;
+      return {
+        name: String(i.name ?? ""),
+        quantity: int(i.quantity, 1),
+        unit_price_cents: int(i.unit_price_cents),
+        variant: variant ? { name: String(variant.name ?? ""), name_ar: text(variant.name_ar) ?? "" } : null,
+        options: list<Raw>(i.options).map((op) => ({
+          group_name: String(op.group_name ?? ""),
+          name: String(op.name ?? ""),
+          price_delta_cents: int(op.price_delta_cents),
+        })),
+      };
+    }),
+    subtotal_cents: int(o.subtotal_cents),
+    delivery_fee_cents: int(o.delivery_fee_cents),
+    service_fee_cents: int(o.service_fee_cents),
+    total_cents: int(o.total_cents),
+    restaurant_name: String(o.restaurant_name ?? ""),
+    restaurant_phone: text(o.restaurant_phone),
+    delivery_address: text(o.delivery_address),
+    delivery_lat: num(o.delivery_lat),
+    delivery_lng: num(o.delivery_lng),
+  };
+};
+
+const toPosition = (p: unknown): FoodPosition | null => {
+  if (!p || typeof p !== "object") return null;
+  const lat = num((p as Raw).lat);
+  const lng = num((p as Raw).lng);
+  return lat == null || lng == null ? null : { lat, lng, recorded_at: text((p as Raw).recorded_at) };
+};
+
+export const toTracking = (t: Raw): FoodTracking => ({
+  status: String(t.status ?? ""),
+  driver: t.driver && typeof t.driver === "object" ? { first_name: text((t.driver as Raw).first_name) } : null,
+  position: toPosition(t.position),
+  distance_m: num(t.distance_m),
+});
+
+/** One uncached DorfSys call. Throws a DorfsysError; a network failure or timeout is status 0. */
+async function call(url: string, init: { method?: string; token?: string } = {}): Promise<Raw> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: init.method ?? "GET",
+      headers: init.token ? { ...dorfsysHeaders(), Authorization: `Bearer ${init.token}` } : dorfsysHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(DORFSYS_TIMEOUT_MS),
+    });
+  } catch {
+    throw new DorfsysError(S.networkError);
+  }
+  if (!res.ok) throw await errorFrom(res);
+  try {
+    return (await res.json()) ?? {};
+  } catch {
+    throw new DorfsysError(S.genericError, { status: res.status });
+  }
+}
+
+/**
+ * A GET that needs the DorfSys token. A 401 `unauthorized` (a stale or rotated token) gets a fresh
+ * token and one more try, as placeOrder does. The backend's refusal of a token throws its ApiError.
+ */
+async function authed(path: string): Promise<Raw> {
+  const url = dorfsysUrl(path);
+  for (let attempt = 0; ; attempt++) {
+    const token = await dorfsysToken();
+    try {
+      return await call(url, { token });
+    } catch (e) {
+      if (attempt === 0 && e instanceof DorfsysError && e.code === UNAUTHORIZED) {
+        invalidateDorfsysToken();
+        continue;
+      }
+      throw e;
+    }
+  }
+}
+
+/** One page of the user's orders, newest first. `before`: the previous page's `next_before`. */
+export async function myOrders(before?: string | null): Promise<FoodMyOrders> {
+  const query = before ? `?${new URLSearchParams({ before })}` : "";
+  const data = await authed(`aghour/me/orders${query}`);
+  return { orders: list<Raw>(data.orders).map(toSummary), next_before: text(data.next_before) || null };
+}
+
+/** One of the user's orders (another user's token is `not_found`). */
+export const order = async (token: string): Promise<FoodOrder> =>
+  toOrder(await authed(`aghour/orders/${encodeURIComponent(token)}`));
+
+/** The driver's first name and latest spot; `not_found` once the order is not out for delivery. */
+export async function tracking(token: string): Promise<FoodTracking> {
+  const data = await authed(`aghour/orders/${encodeURIComponent(token)}/tracking`);
+  return toTracking((data.data ?? {}) as Raw);
+}
+
+/**
+ * Cancels an order that is still `pending`; 409 `not_cancellable` once the restaurant moved it on.
+ * Public route: the tracking token is the credential, so no DorfSys token goes up.
+ */
+export async function cancelOrder(token: string): Promise<FoodOrder> {
+  const url = dorfsysUrl(`public/orders/${encodeURIComponent(token)}/cancel`);
+  return toOrder(await call(url, { method: "POST" }));
+}

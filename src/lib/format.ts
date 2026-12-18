@@ -61,6 +61,32 @@ export function displayTitle(title: string | null | undefined, fallback: string 
   return text.length > length ? text.slice(0, length).trimEnd() + "…" : text;
 }
 
+const MONTHS = [
+  "يناير",
+  "فبراير",
+  "مارس",
+  "أبريل",
+  "مايو",
+  "يونيو",
+  "يوليو",
+  "أغسطس",
+  "سبتمبر",
+  "أكتوبر",
+  "نوفمبر",
+  "ديسمبر",
+];
+
+/**
+ * The time of day, "3:05 م", with the day before it when it is not today ("18 ديسمبر 3:05 م"). Same as
+ * formatClock() in the Android app's Common.kt (java.time in Arabic: Latin digits, ص / م).
+ */
+export function clockTime(iso: string | null | undefined) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return "";
+  const clock = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${d.getHours() < 12 ? "ص" : "م"}`;
+  return d.toDateString() === new Date().toDateString() ? clock : `${d.getDate()} ${MONTHS[d.getMonth()]} ${clock}`;
+}
+
 /** Egyptian local numbers (01xxxxxxxxx) become international (201xxxxxxxxx) for wa.me links. */
 export function whatsappUrl(number: string) {
   const digits = String(number).replace(/\D/g, "");
@@ -111,6 +137,7 @@ export const kindLabel = (k: string) => (k === "deaths" ? S.kind.deaths : S.kind
 /** Icon name for a notification row, from the server's kind (Common.kt notificationIcon). */
 export function notificationIcon(kind = "") {
   if (kind.includes("listing")) return "shoppingBag";
+  if (kind.includes("food")) return "delivery";
   if (kind.includes("firm")) return "storefront";
   if (kind.includes("article") || kind.includes("news")) return "news";
   if (kind.includes("invit")) return "handshake";
@@ -122,7 +149,10 @@ export function notificationIcon(kind = "") {
  * from its kind. Same table as Android's NotificationClickAction. Returns a path, or null (a category
  * screen without an id). Anything it does not know opens the inbox.
  */
-export function notificationAction(n: AppNotification) {
+export function notificationAction(
+  n: AppNotification,
+  { foodOrderingOn = null }: { foodOrderingOn?: boolean | null } = {},
+) {
   const screen = n.data?.screen;
   const id = n.data?.id;
   let to: string | null = "/notifications";
@@ -133,6 +163,9 @@ export function notificationAction(n: AppNotification) {
       category: id ? `/explore?category=${id}` : null,
       // The kind travels with inbox rows (and with pushes once the server adds it to their data).
       my_listing: listingNotificationTarget(n.kind, id),
+      // A food order's status changed: its live screen (`id` is the tracking token). Ordering known off
+      // (Android: Notifications) → the inbox.
+      food_order: id && foodOrderingOn !== false ? `/food/orders/${encodeURIComponent(id)}` : "/notifications",
     };
     // A screen this app does not know yet opens the inbox (the contract that keeps old apps safe).
     to = Object.hasOwn(targets, screen) ? targets[screen] : "/notifications";

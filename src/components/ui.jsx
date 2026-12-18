@@ -491,7 +491,7 @@ export function Modal({ title, lead, onClose, className = "", sheet = false, lab
   );
 }
 
-export function Dialog({ title, body, confirm, onConfirm, onCancel, danger, busy, children }) {
+export function Dialog({ title, body, confirm, onConfirm, onCancel, cancelLabel = S.cancel, danger, busy, children }) {
   return (
     <Modal title={title} onClose={onCancel}>
       {body && <p className="text-muted mt-2 leading-relaxed">{body}</p>}
@@ -508,7 +508,7 @@ export function Dialog({ title, body, confirm, onConfirm, onCancel, danger, busy
         )}
         {onCancel && (
           <GhostButton className="flex-1" onClick={onCancel}>
-            {S.cancel}
+            {cancelLabel}
           </GhostButton>
         )}
       </div>

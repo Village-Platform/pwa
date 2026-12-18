@@ -4,6 +4,7 @@ import { Api } from "../../api/endpoints";
 import { usePaged } from "../../lib/hooks";
 import { track } from "../../lib/analytics";
 import { useSession } from "../../lib/session";
+import { useFoodFlags } from "../../lib/food/flags";
 import { notificationAction, notificationIcon, relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
@@ -23,6 +24,7 @@ export default function Notifications() {
 /** The inbox itself, keyed by user so signing in or out starts from a clean list. */
 function Inbox() {
   const nav = useNavigate();
+  const foodOrderingOn = useFoodFlags().ordering;
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [readIds, setReadIds] = useState(() => new Set());
   const [allRead, setAllRead] = useState(false);
@@ -53,7 +55,7 @@ function Inbox() {
       });
     }
     track("notification_open", { screen: n.data?.screen ?? "none", kind: n.kind });
-    const to = notificationAction(n);
+    const to = notificationAction(n, { foodOrderingOn });
     if (to && to !== "/notifications") nav(to);
   };
 

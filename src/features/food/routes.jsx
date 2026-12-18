@@ -1,7 +1,8 @@
 import Cart from "./Cart.jsx";
 import Checkout from "./Checkout.jsx";
 import Menu from "./Menu.jsx";
-import OrderPlaceholder from "./OrderPlaceholder.jsx";
+import Order from "./Order.jsx";
+import Orders from "./Orders.jsx";
 import Restaurants from "./Restaurants.jsx";
 
 // Food delivery (DorfSys). Menus live under /food/restaurants/ so a slug can never be "cart" or "orders".
@@ -11,6 +12,7 @@ export const routes = [
   // Guests may fill the cart; checkout sends them to sign in (and signing out there goes back to the cart).
   { path: "/food/cart", element: <Cart />, guards: ["foodOrdering"] },
   { path: "/food/checkout", element: <Checkout />, guards: ["foodOrdering"] },
-  // TODO(feat/food-orders): the order screen, and /food/orders ["foodOrdering", "user"].
-  { path: "/food/orders/:token", element: <OrderPlaceholder />, guards: ["foodOrdering", "user"] },
+  // The user's orders and one order's live status (also opened by a food_order push).
+  { path: "/food/orders", element: <Orders />, guards: ["foodOrdering", "user"] },
+  { path: "/food/orders/:token", element: <Order />, guards: ["foodOrdering", "user"] },
 ];

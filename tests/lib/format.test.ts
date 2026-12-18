@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clockTime,
   displayTitle,
   egp,
   formatDate,
@@ -124,6 +125,16 @@ describe("notificationAction", () => {
     expect(notificationAction(n({ screen: "category", id: "3" }))).toBe("/explore?category=3");
   });
 
+  it("opens a food order's screen, or the inbox when ordering is off or there is no token", () => {
+    const push = n({ screen: "food_order", id: "trk/1" }, "food_order_status");
+    expect(notificationAction(push, { foodOrderingOn: true })).toBe("/food/orders/trk%2F1");
+    expect(notificationAction(push, { foodOrderingOn: null })).toBe("/food/orders/trk%2F1");
+    expect(notificationAction(push, { foodOrderingOn: false })).toBe("/notifications");
+    expect(notificationAction(n({ screen: "food_order" }), { foodOrderingOn: true })).toBe(
+      "/notifications",
+    );
+  });
+
   it("opens the inbox for a screen it does not know", () => {
     expect(notificationAction(n({ screen: "something_new", id: "1" }))).toBe("/notifications");
     expect(notificationAction(n({ screen: "toString" }))).toBe("/notifications");
@@ -164,5 +175,18 @@ describe("displayTitle", () => {
     expect(out).toBe("أ".repeat(59) + "…");
     expect(displayTitle("", "ب".repeat(80), 10)).toBe("ب".repeat(10) + "…");
     expect(displayTitle("", "ب".repeat(60))).toBe("ب".repeat(60));
+  });
+});
+
+describe("clockTime", () => {
+  beforeEach(() => vi.useFakeTimers({ now: new Date(2026, 11, 18, 20, 0) }));
+  afterEach(() => vi.useRealTimers());
+
+  it("shows the time of day today, with the day before it otherwise", () => {
+    expect(clockTime(new Date(2026, 11, 18, 15, 5).toISOString())).toBe("3:05 م");
+    expect(clockTime(new Date(2026, 11, 18, 0, 30).toISOString())).toBe("12:30 ص");
+    expect(clockTime(new Date(2026, 11, 17, 11, 59).toISOString())).toBe("17 ديسمبر 11:59 ص");
+    expect(clockTime(null)).toBe("");
+    expect(clockTime("nope")).toBe("");
   });
 });
