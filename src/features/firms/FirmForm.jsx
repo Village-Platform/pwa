@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { applyAttachments, emptyDraft } from "../../lib/attachments";
 import { normalizeDigits, validCoordinates } from "../../lib/format";
-import { arabicNumber } from "../../lib/market";
+import { arabicNumber } from "../../lib/format";
 import { useLoad } from "../../lib/hooks";
 import { track } from "../../lib/analytics";
 import { recordPositive } from "../../lib/supportPrompt";
