@@ -4,7 +4,7 @@ import Icon from "./Icon.jsx";
 import FavoriteButton from "./FavoriteButton";
 import { S } from "../lib/strings";
 import { ApiError, assetUrl } from "../api/client";
-import { displayTitle } from "../lib/format";
+import { displayTitle, firmCover } from "../lib/format";
 import { asset } from "../lib/asset";
 import { errorAction } from "../lib/errors";
 import { useFlag } from "../lib/features";
@@ -291,7 +291,9 @@ export function FirmRow({ firm, onClick, favorite = false }) {
   return (
     <SurfaceCard className="flex items-center overflow-hidden">
       <button onClick={onClick} className="flex flex-1 min-w-0 items-center gap-3 p-3 text-start active:bg-surface2">
-        <IconTile url={firm.category?.icon_url} />
+        <div className="size-12 shrink-0 rounded-xl overflow-hidden">
+          <PhotoOrMark url={firmCover(firm)} className="size-full" markFraction={0.6} />
+        </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1 min-w-0">
             <p className="font-bold truncate">{firm.name}</p>

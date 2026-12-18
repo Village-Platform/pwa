@@ -1,4 +1,4 @@
-import { whatsappUrl } from "../lib/format";
+import { firmCover, whatsappUrl } from "../lib/format";
 import { placeUrl } from "../lib/mapLinks";
 import { track } from "../lib/analytics";
 import { S } from "../lib/strings";
@@ -36,7 +36,7 @@ export default function FirmCard({ firm, onClick }) {
         className="absolute inset-0 rounded-[18px] active:bg-surface2"
       />
       <div className="relative pointer-events-none size-24 shrink-0 rounded-[14px] overflow-hidden">
-        <PhotoOrMark url={photos[0]?.url} className="size-full" />
+        <PhotoOrMark url={firmCover(firm)} className="size-full" />
         {photos.length > 1 && (
           <span className="absolute bottom-1.5 start-1.5 flex items-center gap-[3px] rounded-[10px] bg-black/55 px-[7px] py-0.5 text-white text-[11px] font-semibold">
             <span role="img" aria-label={S.photosCount(photos.length)} className="flex">

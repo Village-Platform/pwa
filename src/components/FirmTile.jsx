@@ -1,10 +1,11 @@
 import { S } from "../lib/strings";
 import Icon from "./Icon.jsx";
-import { Badge, IconTile } from "./ui.jsx";
+import { Badge, PhotoOrMark } from "./ui.jsx";
+import { firmCover } from "../lib/format";
 
 /**
- * Picture-on-top firm card for grids and horizontal rows (Android FirmTile): profile tabs, and later
- * Home. Firms have no photos in the web app yet, so the top shows the category icon on `surface2`.
+ * Picture-on-top firm card for grids and horizontal rows (Android FirmTile): Home's featured row and the
+ * profile tabs. The top is the firm's cover photo, or the app mark on `surface2` (Android PhotoOrMark).
  * `badge` replaces the default grey category badge (e.g. a status).
  */
 export default function FirmTile({ firm, onClick, badge, imageHeight = 118 }) {
@@ -14,8 +15,8 @@ export default function FirmTile({ firm, onClick, badge, imageHeight = 118 }) {
       onClick={onClick}
       className="w-full min-w-0 text-start rounded-2xl bg-surface border border-line overflow-hidden active:bg-surface2"
     >
-      <div className="bg-surface2 grid place-items-center" style={{ height: imageHeight }}>
-        <IconTile url={firm.category?.icon_url} size={56} />
+      <div style={{ height: imageHeight }}>
+        <PhotoOrMark url={firmCover(firm)} className="size-full" />
       </div>
       <div className="px-2.5 py-2 space-y-1">
         <div className="flex items-center gap-1 min-w-0">

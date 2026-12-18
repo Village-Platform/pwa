@@ -182,6 +182,8 @@ export interface Firm {
   can?: Partial<FirmCan>;
   /** Up to five photos; the first is the card's cover. Missing on older API versions. */
   attachments?: Attachment[];
+  /** The cover photo when the server sends it directly (GET /home featured businesses). */
+  cover_url?: string | null;
 }
 
 /** The body of create / update. Nulls are sent on purpose: a cleared field is cleared on the server. */

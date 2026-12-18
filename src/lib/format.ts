@@ -227,3 +227,7 @@ export function parseCoordinates(input: string) {
   const lng = Number(m[2]);
   return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }
+
+/** A firm's cover photo (Android FirmDto.coverUrl): `cover_url` when sent, else its first photo; null without one. */
+export const firmCover = (firm: { cover_url?: string | null; attachments?: { url: string }[] } | null | undefined) =>
+  firm?.cover_url || firm?.attachments?.[0]?.url || null;

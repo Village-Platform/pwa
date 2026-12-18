@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { usePaged } from "../../lib/hooks";
-import { firmStatusLabel, firmStatusTone } from "../../lib/format";
+import { firmCover, firmStatusLabel, firmStatusTone } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
@@ -10,7 +10,7 @@ import PagedList from "../../components/PagedList.jsx";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import { toast } from "../../components/Toast.jsx";
 import { recordPositive } from "../../lib/supportPrompt";
-import { Badge, FirmVerifiedBadge, IconTile, ScreenTitle, SurfaceCard } from "../../components/ui.jsx";
+import { Badge, FirmVerifiedBadge, PhotoOrMark, ScreenTitle, SurfaceCard } from "../../components/ui.jsx";
 
 /** The owner's own firms, pending and suspended ones included, each with its status. */
 export default function MyFirms() {
@@ -96,7 +96,9 @@ function MyFirmCard({ firm, onClick, menu }) {
     <SurfaceCard className="p-3">
       <div className="flex items-center gap-3">
         <button onClick={onClick} className="flex-1 min-w-0 flex items-center gap-3 text-start">
-          <IconTile url={firm.category?.icon_url} size={42} />
+          <div className="size-[42px] shrink-0 rounded-xl overflow-hidden">
+            <PhotoOrMark url={firmCover(firm)} className="size-full" markFraction={0.6} />
+          </div>
           <span className="flex-1 min-w-0">
             <span className="flex items-center gap-1 min-w-0">
               <span className="font-bold truncate">{firm.name}</span>
