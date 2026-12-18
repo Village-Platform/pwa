@@ -8,7 +8,7 @@ import { APP_PLATFORM, APP_VERSION } from "./version";
 //
 // Requirements, all checked here: the Firebase config and VAPID key in the build, a browser with web push
 // (on iPhone only once the app is installed to the Home Screen, iOS 16.4+), the user's permission, and the
-// server's `web_push` feature flag. The device is registered as platform "ios" with the release version
+// server's `web_push` feature flag. The device is registered as platform "ios" (iPhone, iPad) or "web" with the release version
 // as app_version (lib/version.ts), so the server knows which build each push device runs.
 //
 // Incoming pushes are shown by the service worker (public/push-sw.js), which also routes the tap.

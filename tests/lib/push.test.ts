@@ -62,7 +62,7 @@ describe("web push", () => {
     expect(init.method).toBe("PUT");
     expect(JSON.parse(init.body as string)).toMatchObject({
       token: "fcm-token-1",
-      platform: "ios",
+      platform: "web", // jsdom is not an iPhone (lib/version.ts)
       locale: "ar",
       app_version: APP_VERSION,
     });

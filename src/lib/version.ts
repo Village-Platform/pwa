@@ -5,6 +5,18 @@
 // fills it in. It goes with every API call (X-App-Version) and with the push device (app_version).
 export const APP_VERSION: string = import.meta.env.VITE_APP_VERSION;
 
-// The server's name for this client. The PWA is the iPhone app (Android has the native app), so it is
-// "ios" for device registration and request metrics (Device::APP_PLATFORMS, Observability::Requests).
-export const APP_PLATFORM = "ios";
+import { isIosUa } from "./install";
+
+export type AppPlatform = "ios" | "web";
+
+/**
+ * The server's name for this client (Device::APP_PLATFORMS): "ios" on an iPhone or iPad, "web" in any
+ * other browser (an Android phone's Chrome, a computer). "android" is the native app only.
+ */
+export const platformFor = (ua: string, maxTouchPoints = 0): AppPlatform =>
+  isIosUa(ua, maxTouchPoints) ? "ios" : "web";
+
+// Sent with the push device (platform) and every API call (X-App-Platform for the request metrics,
+// X-Platform for the feature-flag rules).
+export const APP_PLATFORM: AppPlatform =
+  typeof navigator === "undefined" ? "web" : platformFor(navigator.userAgent, navigator.maxTouchPoints);
