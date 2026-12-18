@@ -200,7 +200,8 @@ describe("Settings sheet", () => {
     open();
     await screen.findByText(FIRM.name);
     const sheet = openSettings();
-    expect(within(sheet).getAllByRole("button")[1]).toHaveAccessibleName(S.foodMyOrders);
+    // First row: the sheet has a drag handle and no close button (Android SettingsSheet).
+    expect(within(sheet).getAllByRole("button")[0]).toHaveAccessibleName(S.foodMyOrders);
     fireEvent.click(within(sheet).getByRole("button", { name: S.foodMyOrders }));
     expect(screen.getByText("at /food/orders")).toBeInTheDocument();
   });

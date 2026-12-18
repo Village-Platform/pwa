@@ -40,9 +40,7 @@ export default function FeedPost({ post, onOpen, onAuthor, onReact, onComment, o
             disabled={!author || !onAuthor}
             className="flex flex-1 min-w-0 items-center gap-2.5 rounded-xl text-start active:bg-surface2"
           >
-            <span className="shrink-0 overflow-hidden rounded-full">
-              <UserAvatar user={author} size={42} />
-            </span>
+            <UserAvatar user={author} size={42} round />
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1 min-w-0">
                 <span className="truncate text-sm font-bold text-ink">{author?.name}</span>

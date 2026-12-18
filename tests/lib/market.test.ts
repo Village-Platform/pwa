@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { arabicNumber } from "@/lib/format";
 import {
-  arabicNumber,
   formatMonthYear,
   listingCountLabel,
   listingNotificationTarget,

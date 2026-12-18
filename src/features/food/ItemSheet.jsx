@@ -27,8 +27,7 @@ export default function ItemSheet({ choice, onChange, onAdd, onDismiss }) {
   const titleId = useId();
   return (
     <Modal sheet labelledBy={titleId} onClose={onDismiss}>
-      <div className="mx-auto mt-3 mb-1 h-1 w-8 rounded-full bg-line" aria-hidden="true" />
-      <div className="overflow-y-auto px-4 pt-2 pb-4 space-y-4">
+      <div className="overflow-y-auto px-4 pb-4 space-y-4">
         <div className="space-y-1">
           <h3 id={titleId} className="text-xl font-black">
             {item.name}

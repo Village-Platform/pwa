@@ -1,5 +1,5 @@
 import type { Article } from "../../api/types";
-import { arabicNumber } from "../../lib/market";
+import { arabicNumber } from "../../lib/format";
 import { topReactions } from "../../lib/reactions";
 import { S } from "../../lib/strings";
 import Icon from "../Icon.jsx";

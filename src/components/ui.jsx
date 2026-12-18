@@ -9,6 +9,7 @@ import { asset } from "../lib/asset";
 import { errorAction } from "../lib/errors";
 import { useFlag } from "../lib/features";
 import { useModal } from "../lib/useModal";
+import { useSwipeToClose } from "../lib/useSwipeToClose";
 
 // Web counterparts of the Android ui/components widgets (same names where they exist there).
 
@@ -530,11 +531,12 @@ export function CheckLine({ children }) {
   );
 }
 
-export function LetterAvatar({ name, size = 56 }) {
+/** The first letter of a name on brand green: a rounded square, or a circle with `round`. */
+export function LetterAvatar({ name, size = 56, round = false }) {
   return (
     <div
       className="bg-primary text-onPrimary grid place-items-center font-black shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.42, borderRadius: size * 0.28 }}
+      style={{ width: size, height: size, fontSize: size * 0.42, borderRadius: round ? "50%" : size * 0.28 }}
     >
       {(name || "?").trim()[0]}
     </div>
@@ -544,12 +546,15 @@ export function LetterAvatar({ name, size = 56 }) {
 /** Confirm dialog. `danger` paints the confirm button red (delete, logout). */
 /**
  * The backdrop and panel shared by Dialog and AlertBox: role=dialog, focus kept inside, Escape closes.
- * `sheet`: a bottom sheet (Android ModalBottomSheet) instead of a centred dialog. `labelledBy`: the id of
- * the heading that names it, when it draws its own instead of `title`; such a sheet also lays out its own
- * padding (a scrolling body with a fixed footer), while a titled sheet gets the dialog's padding.
+ * `sheet`: a bottom sheet (Android ModalBottomSheet) instead of a centred dialog: the drag handle on top
+ * and no close button, like Android. It closes with Escape, a tap on the backdrop, or (touch) a pull
+ * down. `labelledBy`: the id of the heading that names it, when it draws its own instead of `title`;
+ * such a sheet also lays out its own padding (a scrolling body with a fixed footer), while a titled
+ * sheet gets the dialog's padding.
  */
 export function Modal({ title, lead, onClose, className = "", sheet = false, labelledBy = undefined, children }) {
   const ref = useModal(onClose);
+  useSwipeToClose(ref, onClose, sheet);
   const titleId = useId();
   return (
     <div
@@ -567,10 +572,11 @@ export function Modal({ title, lead, onClose, className = "", sheet = false, lab
             ? "max-w-sm rounded-2xl p-5"
             : labelledBy
               ? "max-w-xl rounded-t-3xl max-h-[92vh] flex flex-col pb-safe"
-              : "max-w-xl rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+              : "max-w-xl rounded-t-3xl max-h-[92vh] overflow-y-auto px-6 pb-[calc(1rem+env(safe-area-inset-bottom))]"
         } ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
+        {sheet && <SheetHandle />}
         {lead}
         {title && (
           <h3 id={titleId} className="text-lg font-bold">
@@ -579,6 +585,15 @@ export function Modal({ title, lead, onClose, className = "", sheet = false, lab
         )}
         {children}
       </div>
+    </div>
+  );
+}
+
+/** Material's bottom-sheet drag handle (BottomSheetDefaults.DragHandle: 32×4, 22 above and below). */
+function SheetHandle() {
+  return (
+    <div className="shrink-0 py-[22px]" data-testid="sheet-handle" aria-hidden="true">
+      <div className="mx-auto h-1 w-8 rounded-full bg-line" />
     </div>
   );
 }

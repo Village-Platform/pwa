@@ -77,10 +77,12 @@ function ProfileBody({ profile, onBack }) {
     <div className="pb-6">
       <ProfileCover onBack={onBack} />
       <div className="px-4 -mt-12 relative">
-        <div className="inline-block bg-page p-1" style={{ borderRadius: AVATAR * 0.28 + 4 }}>
+        {/* A circle in a 4 px ring of the page colour (Android ProfileHeader). */}
+        <div className="inline-block bg-page p-1 rounded-full">
           <UserAvatar
             user={profile}
             size={AVATAR - 8}
+            round
             onClick={profile.avatar_url ? () => setViewing(true) : undefined}
           />
         </div>
@@ -98,7 +100,7 @@ function ProfileBody({ profile, onBack }) {
 
       <div role="tablist" className="flex mx-4 mt-3 border-b border-line">
         <Tab on={tab === "firms"} icon="storefront" label={S.statFirms} onSelect={() => setTab("firms")} />
-        <Tab on={tab === "posts"} icon="news" label={S.statPosts} onSelect={() => setTab("posts")} />
+        <Tab on={tab === "posts"} icon="article" label={S.statPosts} onSelect={() => setTab("posts")} />
       </div>
 
       <div role="tabpanel" className="pt-3">

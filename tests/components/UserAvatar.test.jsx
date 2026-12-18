@@ -20,6 +20,15 @@ describe("UserAvatar", () => {
     expect(container).toHaveTextContent("A");
   });
 
+  it("is a rounded square by default and a circle with `round`, picture or letter", () => {
+    const { container, rerender } = render(<UserAvatar user={{ name: "Ali", avatar_url: null }} size={50} />);
+    expect(container.firstChild).toHaveStyle({ borderRadius: "14px" });
+    rerender(<UserAvatar user={{ name: "Ali", avatar_url: null }} size={50} round />);
+    expect(container.firstChild).toHaveStyle({ borderRadius: "50%" });
+    rerender(<UserAvatar user={{ name: "Ali", avatar_url: "/rails/a.webp" }} size={50} round />);
+    expect(container.querySelector("img")).toHaveStyle({ borderRadius: "50%" });
+  });
+
   it("is a button that opens the picture when clickable", () => {
     const onClick = vi.fn();
     render(<UserAvatar user={{ name: "Ali", avatar_url: "/rails/a.webp" }} onClick={onClick} />);

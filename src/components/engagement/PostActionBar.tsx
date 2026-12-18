@@ -121,7 +121,7 @@ export default function PostActionBar({
           </button>
         )}
         <button type="button" onClick={onShare} className={`${CELL} text-muted`}>
-          <Icon name="share" size={20} />
+          <Icon name="shareOutline" size={20} />
           {S.share}
         </button>
       </div>

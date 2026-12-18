@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { assetUrl } from "../../api/client";
 import { track } from "../../lib/analytics";
-import { relativeTime } from "../../lib/format";
+import { arabicNumber, relativeTime } from "../../lib/format";
 import { useLoad, useShare } from "../../lib/hooks";
 import {
   formatMonthYear,
@@ -229,7 +229,7 @@ function PhotoHeader({ images, onBack, actions }) {
               key={img.id ?? i}
               type="button"
               onClick={() => setViewing(i)}
-              aria-label={S.listingPhoto(i + 1, n)}
+              aria-label={S.listingPhoto(arabicNumber(i + 1), arabicNumber(n))}
               className="w-full h-full shrink-0 snap-center"
             >
               <img src={assetUrl(img.url) ?? undefined} alt="" className="w-full h-full object-cover" />
@@ -312,7 +312,7 @@ function ContactBar({ mine, contact, title, onManage, onGuest, onContact }) {
               onClick={() => onContact("whatsapp")}
               className={whatsapp}
             >
-              <Icon name="chat" size={20} />
+              <Icon name="whatsapp" size={20} />
               {S.whatsapp}
             </a>
           </>
@@ -323,7 +323,7 @@ function ContactBar({ mine, contact, title, onManage, onGuest, onContact }) {
               {S.call}
             </button>
             <button type="button" onClick={onGuest} className={whatsapp}>
-              <Icon name="chat" size={20} />
+              <Icon name="whatsapp" size={20} />
               {S.whatsapp}
             </button>
           </>

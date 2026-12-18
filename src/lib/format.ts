@@ -14,6 +14,22 @@ export function firmStatusLabel(
   return labels.firmStatus[firm.status] || firm.status;
 }
 
+const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const arabicGrouped = new Intl.NumberFormat("ar-EG", { useGrouping: true });
+
+/**
+ * 4500 → «٤٬٥٠٠»: Arabic-Indic digits with the Arabic thousands separator (Android arabicNumber() in
+ * Common.kt). Only where Android uses it: counts on posts, the market, the unread badge, photo numbers.
+ * Phone numbers, dates and most relative times stay in Latin digits, as on Android.
+ */
+export const arabicNumber = (n: number) => arabicGrouped.format(n);
+
+/** Latin digits in `text` as Arabic-Indic ones, other characters unchanged (Android arabicDigits()). */
+export const arabicDigits = (text: string) => text.replace(/[0-9]/g, (d) => ARABIC_DIGITS[Number(d)]);
+
+/** The unread count on the bell: Arabic digits, «٩+» above nine (Android HomeScreen BellButton). */
+export const unreadBadge = (n: number) => (n > 9 ? `${arabicNumber(9)}+` : arabicNumber(n));
+
 /** Badge colour. */
 export type Tone = "gold" | "brand" | "red" | "green" | "gray";
 

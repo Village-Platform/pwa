@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { isReviewer } from "../../components/RequireReviewer.jsx";
-import Icon from "../../components/Icon.jsx";
 import MenuRow from "../../components/MenuRow.jsx";
 import { Modal } from "../../components/ui.jsx";
 import { track } from "../../lib/analytics";
@@ -30,25 +29,16 @@ export default function SettingsSheet({ user, foodOrderingOn, onClose, onAppeara
   };
   return (
     <Modal sheet labelledBy={titleId} onClose={onClose}>
-      <div className="overflow-y-auto pt-4 pb-4">
-        <div className="flex items-center gap-2 px-5 pb-2">
-          <h3 id={titleId} className="flex-1 text-lg font-bold">
-            {S.settings}
-          </h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={S.close}
-            className="w-10 h-10 shrink-0 rounded-full bg-surface2 grid place-items-center active:opacity-80"
-          >
-            <Icon name="close" size={20} />
-          </button>
-        </div>
+      <div className="overflow-y-auto pb-4">
+        {/* Under the drag handle, no close button (Android SettingsSheet). */}
+        <h3 id={titleId} className="px-5 py-1 text-base font-semibold">
+          {S.settings}
+        </h3>
 
         {foodOrderingOn && <MenuRow icon="receipt" label={S.foodMyOrders} onClick={go("/food/orders")} />}
         <MenuRow icon="shoppingBag" label={S.marketMyListings} onClick={go(MY_LISTINGS_PATH)} />
         <MenuRow icon="favoriteBorder" label={S.favoritesTitle} onClick={go("/favorites")} />
-        {isReviewer(user) && <MenuRow icon="verified" label={S.reviewQueue} onClick={go("/review")} />}
+        {isReviewer(user) && <MenuRow icon="verifiedOutline" label={S.reviewQueue} onClick={go("/review")} />}
         <Divider />
         <MenuRow icon="bell" label={S.notifications} onClick={go("/notifications")} />
         <MenuRow icon="palette" label={S.appearanceMenu} onClick={then(onAppearance)} />

@@ -55,7 +55,7 @@ describe("order status", () => {
   it("picks the status card's icon", () => {
     expect(statusIcon("pending").icon).toBe("hourglass");
     expect(statusIcon("out_for_delivery").icon).toBe("delivery");
-    expect(statusIcon("delivered").icon).toBe("checkCircle");
+    expect(statusIcon("delivered").icon).toBe("checkCircleOutline");
     expect(statusIcon("cancelled")).toEqual({ icon: "cancel", className: "text-muted" });
     expect(statusIcon("preparing").icon).toBe("restaurant");
   });

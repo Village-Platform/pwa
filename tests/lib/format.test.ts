@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  arabicDigits,
+  arabicNumber,
   firstName,
   clockTime,
   displayTitle,
@@ -14,6 +16,7 @@ import {
   relativeTime,
   validCoordinates,
   validPhone,
+  unreadBadge,
   whatsappUrl,
 } from "@/lib/format";
 import type { AppNotification } from "@/api/types";
@@ -75,6 +78,27 @@ describe("post kinds", () => {
   it("tones deaths gray and everything else green", () => {
     expect(kindTone("deaths")).toBe("gray");
     for (const k of ["news", "article", "announcement"]) expect(kindTone(k)).toBe("green");
+  });
+});
+
+describe("arabicNumber / arabicDigits (Android Common.kt)", () => {
+  it("writes numbers in Arabic-Indic digits with the Arabic thousands separator", () => {
+    expect(arabicNumber(0)).toBe("٠");
+    expect(arabicNumber(42)).toBe("٤٢");
+    expect(arabicNumber(1234567)).toBe("١٬٢٣٤٬٥٦٧");
+  });
+
+  it("swaps only the digits in a text", () => {
+    expect(arabicDigits("من 5 دقايق")).toBe("من ٥ دقايق");
+    expect(arabicDigits("2026/01/05")).toBe("٢٠٢٦/٠١/٠٥");
+    expect(arabicDigits("دلوقتي")).toBe("دلوقتي");
+  });
+
+  it("caps the unread badge at «٩+»", () => {
+    expect(unreadBadge(3)).toBe("٣");
+    expect(unreadBadge(9)).toBe("٩");
+    expect(unreadBadge(10)).toBe("٩+");
+    expect(unreadBadge(120)).toBe("٩+");
   });
 });
 

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { assetUrl } from "../../api/client";
-import { arabicNumber } from "../../lib/market";
+import { arabicNumber } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import { GhostButton, Modal } from "../../components/ui.jsx";

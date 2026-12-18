@@ -91,7 +91,7 @@ export default function Article() {
           a && (
             <div className="flex">
               <button onClick={share} className="p-2 rounded-full active:bg-surface2" aria-label={S.share}>
-                <Icon name="share" />
+                <Icon name="shareOutline" />
               </button>
               {/* The author (while it is under review) or the super admin; the server sends `can`. */}
               <OwnerItemMenu
@@ -123,9 +123,7 @@ export default function Article() {
                 onClick={() => nav(`/users/${a.author.id}`)}
                 className="flex items-center gap-2.5 text-start max-w-full rounded-xl active:bg-surface2"
               >
-                <span className="shrink-0 overflow-hidden rounded-full">
-                  <UserAvatar user={a.author} size={44} />
-                </span>
+                <UserAvatar user={a.author} size={44} round />
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 min-w-0">
                     <span className="font-bold truncate">{a.author.name}</span>

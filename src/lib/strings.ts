@@ -259,7 +259,7 @@ export const S = {
   listingBackToMarket: "رجوع للسوق",
   listingFavoriteAdd: "حفظ في المفضلة",
   listingFavoriteRemove: "إزالة من المفضلة",
-  listingPhoto: (i: number, n: number) => `صورة ${i} من ${n}`,
+  listingPhoto: (i: string, n: string) => `صورة ${i} من ${n}`,
   listingNoPhoto: "مفيش صور للإعلان ده",
   listingMemberSince: (d: string) => `عضو من ${d}`,
   listingSafetyNote: "عاين الحاجة بنفسك قبل ما تدفع، ومتحوّلش فلوس قبل المعاينة.",
