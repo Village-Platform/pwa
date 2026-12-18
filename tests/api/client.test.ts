@@ -138,4 +138,16 @@ describe("api client robustness", () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 200 }));
     await expect(api("notifications/1/read", { method: "PATCH" })).resolves.toBeNull();
   });
+
+  it("sends an array query as the key repeated in order, and an empty array not at all", async () => {
+    session.setGuestToken("g");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: [] }));
+    await api("firms", { query: { "f[category_id_in][]": [3, 1], q: "x" } });
+    await api("firms", { query: { "f[category_id_in][]": [] } });
+    const [first, second] = fetchMock.mock.calls.map(([u]) => new URL(String(u)));
+    expect(first.searchParams.getAll("f[category_id_in][]")).toEqual(["3", "1"]);
+    expect(first.search).toContain("f%5Bcategory_id_in%5D%5B%5D=3&f%5Bcategory_id_in%5D%5B%5D=1");
+    expect(first.searchParams.get("q")).toBe("x");
+    expect(second.searchParams.has("f[category_id_in][]")).toBe(false);
+  });
 });

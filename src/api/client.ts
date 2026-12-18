@@ -42,7 +42,8 @@ export class ApiError extends Error {
   }
 }
 
-export type QueryValue = string | number | boolean | null | undefined;
+/** An array is sent as the same key repeated, in order (`f[category_id_in][]=3&f[category_id_in][]=7`). */
+export type QueryValue = string | number | boolean | null | undefined | ReadonlyArray<string | number>;
 
 export interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -89,7 +90,8 @@ async function raw<T>(
 ): Promise<T> {
   const url = new URL(path, API_BASE);
   for (const [k, v] of Object.entries(query || {})) {
-    if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+    if (Array.isArray(v)) for (const item of v) url.searchParams.append(k, String(item));
+    else if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
   }
   const headers: Record<string, string> = {
     Accept: "application/json",
