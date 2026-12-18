@@ -13,7 +13,7 @@ import { useModal } from "../lib/useModal";
 // Web counterparts of the Android ui/components widgets (same names where they exist there).
 
 /**
- * `subtitle` makes the bar 4rem tall instead of 3.5rem (sticky bars below it must use that height).
+ * `subtitle` makes the bar 68px tall instead of 60px (sticky bars below it must use that height).
  * `onBack` replaces the back button's default (history back, else Home): a form asks first.
  * `lead`: shown at the start in place of the back button (Explore's profile avatar).
  * @param {{ title: string, subtitle?: string, back?: boolean, action?: import("react").ReactNode, onBack?: () => void, lead?: import("react").ReactNode }} props
@@ -22,7 +22,8 @@ export function ScreenTitle({ title, subtitle, back = true, action, onBack, lead
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
-      <div className={`flex items-center gap-2 px-2 ${subtitle ? "h-16" : "h-14"}`}>
+      {/* Android ScreenTitle: a 60dp row (8 top + 48 + 4 bottom), titleLarge (22sp) in black weight. */}
+      <div className={`flex items-center gap-2 px-2 ${subtitle ? "h-[68px]" : "h-[60px]"}`}>
         {back && (
           <button
             onClick={onBack ?? (() => (history.length > 1 ? nav(-1) : nav("/")))}
@@ -35,11 +36,11 @@ export function ScreenTitle({ title, subtitle, back = true, action, onBack, lead
         {lead && <div className="ps-2">{lead}</div>}
         {subtitle ? (
           <div className={`flex-1 min-w-0 ${back || lead ? "" : "px-2"}`}>
-            <h1 className="text-xl font-black truncate">{title}</h1>
-            <p className="text-sm text-muted truncate">{subtitle}</p>
+            <h1 className="text-[22px] leading-7 font-black truncate">{title}</h1>
+            <p className="text-xs font-bold text-muted truncate">{subtitle}</p>
           </div>
         ) : (
-          <h1 className={`flex-1 text-xl font-black truncate ${back || lead ? "" : "px-2"}`}>{title}</h1>
+          <h1 className={`flex-1 text-[22px] leading-7 font-black truncate ${back || lead ? "" : "px-2"}`}>{title}</h1>
         )}
         {action}
       </div>

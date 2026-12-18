@@ -104,7 +104,7 @@ export default function Emergency() {
       )}
 
       <div ref={anchor} />
-      <div ref={bar} className="sticky z-10 bg-page pt-1.5 top-[calc(4rem+env(safe-area-inset-top))]">
+      <div ref={bar} className="sticky z-10 bg-page pt-1.5 top-[calc(68px+env(safe-area-inset-top))]">
         <div className="px-4">
           <SearchPill
             value={q}

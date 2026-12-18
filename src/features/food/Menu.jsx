@@ -120,7 +120,7 @@ function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, onItem }
         <div
           ref={barRef}
           className="sticky z-10 bg-page/95 backdrop-blur-sm"
-          style={{ top: "calc(3.5rem + env(safe-area-inset-top))" }}
+          style={{ top: "calc(60px + env(safe-area-inset-top))" }}
         >
           <FilterChipsRow
             items={categories.map((c) => ({ value: c.id, label: c.name }))}
