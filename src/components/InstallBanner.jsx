@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import Icon from "./Icon.jsx";
 import { GoldButton } from "./ui.jsx";
+import { toast } from "./Toast.jsx";
 import { S } from "../lib/strings";
+import { iosBrowser, isIosUa } from "../lib/install";
 
-// iOS has no install prompt: the user must use Safari's Share → "Add to Home Screen", and only an
-// installed web app can receive push on iOS (16.4+). Android Chrome fires beforeinstallprompt.
+// iOS has no install prompt: the user adds the page from the browser's Share sheet → "Add to Home
+// Screen" (Safari always; Chrome, Edge and Firefox since iOS 16.4), and only an installed web app can
+// receive push on iOS (16.4+). Android Chrome fires beforeinstallprompt.
 const ua = navigator.userAgent;
-export const isIos = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
-const isIosSafari = isIos && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+export const isIos = isIosUa(ua, navigator.maxTouchPoints);
 export const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 const DISMISS_KEY = "aghour.installDismissedAt";
@@ -20,7 +22,31 @@ addEventListener("beforeinstallprompt", (e) => {
   dispatchEvent(new Event("aghour:installable"));
 });
 
-export default function InstallBanner({ force = false }) {
+const SHARE = { name: "iosShare", className: "text-[#0A84FF]" };
+const ADD = { text: S.installStep2, icon: { name: "addBox" }, hint: S.installStep2Hint };
+const OPEN = { text: S.installStep3 };
+
+/** The steps for each iOS browser that can add to the Home Screen (see lib/install.ts). */
+export const IOS_STEPS = {
+  safari: [{ text: S.installStep1, icon: SHARE, hint: S.installStep1b }, ADD, OPEN],
+  chrome: [{ text: S.installStep1Chrome, icon: SHARE, hint: S.installStep1ChromeB }, ADD, OPEN],
+  edge: [
+    { text: S.installStepMenuEdge, icon: { name: "moreHoriz" } },
+    { text: S.installStepShare, icon: SHARE },
+    ADD,
+    OPEN,
+  ],
+  firefox: [
+    { text: S.installStepMenuFirefox, icon: { name: "menu" }, hint: S.installStepMenuFirefoxB },
+    { text: S.installStepShare, icon: SHARE },
+    ADD,
+    OPEN,
+  ],
+  other: [{ text: S.installStep1Other, icon: SHARE }, ADD, OPEN],
+};
+
+export default function InstallBanner({ force = false, userAgent = ua }) {
+  const ios = userAgent === ua ? isIos : isIosUa(userAgent);
   const [canPrompt, setCanPrompt] = useState(!!deferredPrompt);
   const [hidden, setHidden] = useState(() => !force && recentlyDismissed());
 
@@ -31,7 +57,7 @@ export default function InstallBanner({ force = false }) {
   }, []);
 
   if (isStandalone() || hidden) return null;
-  if (!isIos && !canPrompt) return null;
+  if (!ios && !canPrompt) return null;
 
   const dismiss = () => {
     localStorage.setItem(DISMISS_KEY, String(Date.now()));
@@ -50,26 +76,8 @@ export default function InstallBanner({ force = false }) {
         {S.installTitle}
       </div>
 
-      {isIos ? (
-        isIosSafari ? (
-          <>
-            <p className="text-sm text-muted mt-1">{S.installBodyIos}</p>
-            <ol className="mt-3 space-y-2 text-sm">
-              <li className="flex items-center gap-2">
-                <Step n={1} /> {S.installStep1} <Icon name="iosShare" size={20} className="text-[#0A84FF]" />
-                <span className="text-muted">{S.installStep1b}</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Step n={2} /> {S.installStep2} <Icon name="addBox" size={20} />
-              </li>
-              <li className="flex items-center gap-2">
-                <Step n={3} /> {S.installStep3}
-              </li>
-            </ol>
-          </>
-        ) : (
-          <p className="text-sm mt-2">{S.installIosNotSafari}</p>
-        )
+      {ios ? (
+        <IosInstall browser={iosBrowser(userAgent)} />
       ) : (
         <GoldButton
           className="mt-3 w-full"
@@ -85,6 +93,52 @@ export default function InstallBanner({ force = false }) {
       )}
     </div>
   );
+}
+
+function IosInstall({ browser }) {
+  const steps = IOS_STEPS[browser];
+  if (!steps) {
+    // In-app browsers and old iOS: only Safari can install, so hand the link over.
+    return (
+      <>
+        <p className="text-sm mt-2">{browser === "inapp" ? S.installInApp : S.installOldIos}</p>
+        {browser === "inapp" && <p className="text-xs text-muted mt-1">{S.installInAppTip}</p>}
+        <GoldButton className="mt-3 w-full flex items-center justify-center gap-2" onClick={copyLink}>
+          <Icon name="copy" size={18} /> {S.copyLink}
+        </GoldButton>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="text-sm text-muted mt-1">{S.installBodyIos}</p>
+      <ol className="mt-3 space-y-2 text-sm">
+        {steps.map((s, i) => (
+          <li key={i} className="flex items-start gap-2">
+            <Step n={i + 1} />
+            <span className="min-w-0">
+              <span className="inline-flex flex-wrap items-center gap-x-1.5">
+                {s.text}
+                {s.icon && <Icon name={s.icon.name} size={20} className={s.icon.className || ""} />}
+              </span>
+              {s.hint && <span className="block text-xs text-muted">{s.hint}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+async function copyLink() {
+  const url = location.href;
+  try {
+    await navigator.clipboard.writeText(url);
+    toast(S.linkCopied);
+  } catch {
+    // Some in-app browsers block the clipboard: fall back to the share sheet, which has "Copy".
+    navigator.share?.({ url }).catch(() => {});
+  }
 }
 
 const Step = ({ n }) => (
