@@ -257,6 +257,15 @@ export const S = {
   currentPassword: "كلمة السر الحالية",
   currentPasswordHint: "مطلوبة لو هتغيّر رقم الموبايل.",
   profileSaved: "التعديلات اتحفظت.",
+  // Public user profile (/users/:id)
+  ownerSection: "صاحب المنشأة",
+  viewProfile: "عرض الملف الشخصي",
+  joinedOn: (d: string) => `انضم في ${d}`,
+  profileUnavailable: "الملف الشخصي ده مش متاح",
+  noPublicFirms: "مفيش منشآت منشورة",
+  noPublicPosts: "مفيش منشورات",
+  statFirms: "منشآت",
+  statPosts: "منشورات",
   // Profile picture
   changePhoto: "تغيير الصورة",
   removePhoto: "شيل الصورة",

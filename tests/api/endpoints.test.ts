@@ -69,3 +69,17 @@ describe("devices", () => {
     expect(lastCall(spy).url.pathname).toMatch(/\/detach$/);
   });
 });
+
+describe("public profiles", () => {
+  it("asks for one user, their firms and their articles", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: [] }));
+    await Api.user(7);
+    expect(lastCall(spy).url.pathname).toMatch(/\/users\/7$/);
+    await Api.ownerFirms(7, 2);
+    let q = lastCall(spy).url.searchParams;
+    expect([q.get("f[owner_id_eq]"), q.get("page"), q.get("per_page")]).toEqual(["7", "2", "20"]);
+    await Api.authorArticles(7);
+    q = lastCall(spy).url.searchParams;
+    expect([q.get("f[author_id_eq]"), q.get("page"), q.get("per_page")]).toEqual(["7", "1", "20"]);
+  });
+});

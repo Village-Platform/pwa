@@ -42,6 +42,16 @@ export interface PublicUser {
   verified?: boolean;
 }
 
+/** `GET /users/:id` (`PublicUserSerializer.render`): the card plus the public profile page's numbers. */
+export interface PublicUserProfile extends PublicUser {
+  /** When the account was made (a timestamp). */
+  joined_at: string;
+  /** Live firms only. */
+  firms_count: number;
+  /** Published articles only. */
+  articles_count: number;
+}
+
 /** Fields of `PATCH /me`. */
 export interface UserUpdate {
   name?: string;
@@ -88,6 +98,8 @@ export interface Firm {
   owner_id: number;
   /** The owner's public card; null for staff-owned entries, missing on older API versions. */
   owner?: PublicUser | null;
+  /** The firm's own verified badge, granted by a super admin. Missing on older API versions. */
+  verified?: boolean;
   category: Pick<Category, "id" | "name" | "icon" | "icon_url">;
   created_at: string;
   can?: Partial<FirmCan>;

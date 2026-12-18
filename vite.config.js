@@ -64,7 +64,7 @@ export default defineConfig({
             // Only GETs are cached; auth, writes and the notification inbox always go to the network.
             urlPattern: ({ url, request }) =>
               request.method === "GET" &&
-              /\/api\/v1\/(categories|firms|articles|app_config)/.test(url.pathname) &&
+              /\/api\/v1\/(categories|firms|articles|users|app_config)/.test(url.pathname) &&
               !url.pathname.endsWith("/icon") &&
               // Owner- and reviewer-specific lists must never be served from a shared cache.
               !url.searchParams.has("mine") &&
