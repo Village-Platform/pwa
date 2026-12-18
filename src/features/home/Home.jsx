@@ -7,6 +7,7 @@ import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
 import PostCard from "../../components/PostCard.jsx";
+import NewInMarket from "./NewInMarket.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import {
   BrandMark,
@@ -40,6 +41,8 @@ export default function Home() {
   // Banners load apart from the rest, like Android: while loading, when there are none or when the
   // call fails, Home shows no banners and never an error (a failed refresh keeps the last ones).
   const banners = useLoad(() => Api.homeBanners().then((r) => r.data));
+  // «جديد في السوق»: the six newest listings (Android falls back to this without GET /home).
+  const market = useLoad(() => Api.listings({ perPage: 6 }).then((r) => r.data));
   // The bell is shown to guests too: their install has its own broadcast inbox.
   const unread = useLoad(() => Api.notifications({ perPage: 1 }).then((r) => r.meta?.unread_count ?? 0), [user?.id]);
 
@@ -49,6 +52,7 @@ export default function Home() {
       banners.reload(),
       firms.reload(),
       news.reload(),
+      market.reload(),
       unread.reload(),
       refreshEmergency(true),
     ]);
@@ -117,6 +121,8 @@ export default function Home() {
             <img src={asset("brand/cover_banner.jpg")} alt="" className="w-full aspect-2/1 object-cover rounded-2xl" />
           </button>
         </div>
+
+        <NewInMarket market={market} />
 
         {firms.data?.length > 0 && (
           <>

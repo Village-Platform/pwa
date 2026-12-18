@@ -246,6 +246,11 @@ export const S = {
   priceSpokenFree: "ببلاش",
   viewPhoto: "عرض الصورة",
   imageCounter: (i: number, n: number) => `${i} من ${n}`,
+  // home-new-in-market
+  marketNewInMarket: "جديد في السوق",
+  // feat/add-sheet (F7) adds the same two as addOptionSell / addOptionSellHint: keep one pair when merging.
+  marketSellSomething: "اعرض حاجة للبيع",
+  marketSellHint: "جديد أو مستعمل في سوق أجهور",
   // marketplace-sell
   listingFormNewTitle: "إضافة إعلان بيع",
   listingFormEditTitle: "تعديل الإعلان",

@@ -16,6 +16,7 @@ vi.mock("@/api/endpoints", () => {
       articles: list,
       notifications: list,
       homeBanners: list,
+      listings: list,
       emergencyNumbers: () => new Promise(() => {}),
       appConfig: () => new Promise(() => {}),
     },
