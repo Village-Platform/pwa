@@ -4,7 +4,9 @@ import { Api } from "../../api/endpoints";
 import { useLoad, useShare } from "../../lib/hooks";
 import { formatDate, kindTone } from "../../lib/format";
 import { S } from "../../lib/strings";
+import { articleShareText, deepLink, shareSignature } from "../../lib/shareTexts";
 import Icon from "../../components/Icon.jsx";
+import LinkifiedText from "../../components/LinkifiedText";
 import ReviewControls from "../../components/ReviewControls.jsx";
 import { Badge, ErrorBanner, ScreenTitle, SkeletonRows, VerifiedBadge } from "../../components/ui.jsx";
 
@@ -16,7 +18,13 @@ export default function Article() {
   const a = override?.id === loaded?.id ? override : loaded;
 
   const shareArticle = useShare();
-  const share = () => shareArticle({ title: a.title });
+  const share = () =>
+    shareArticle({
+      title: a.title || undefined,
+      text: articleShareText(a.title ?? "", a.body ?? "", shareSignature(deepLink(`news/${a.id}`))),
+      contentType: "article",
+      id: a.id,
+    });
 
   return (
     <div className="pb-8">
@@ -53,7 +61,7 @@ export default function Article() {
             <VerifiedBadge verified={a.author?.verified} />
           </div>
           {/* Plain text from the API, rendered as text (never as HTML). */}
-          <p className="mt-5 leading-loose whitespace-pre-line text-[17px]">{a.body}</p>
+          <LinkifiedText text={a.body ?? ""} className="mt-5 leading-loose whitespace-pre-line text-[17px]" />
           {a.rejection_reason && a.review_status === "rejected" && (
             <p className="mt-4 text-sm text-bad">{a.rejection_reason}</p>
           )}

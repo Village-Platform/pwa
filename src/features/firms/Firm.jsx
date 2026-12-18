@@ -5,9 +5,11 @@ import { useLoad, useShare } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { firmStatusLabel, firmStatusTone, mapUrl, whatsappUrl } from "../../lib/format";
 import { S } from "../../lib/strings";
+import { deepLink, firmShareText, shareSignature } from "../../lib/shareTexts";
 import Icon from "../../components/Icon.jsx";
 import FavoriteButton from "../../components/FavoriteButton";
 import { track } from "../../lib/analytics";
+import LinkifiedText from "../../components/LinkifiedText";
 import ReviewControls from "../../components/ReviewControls.jsx";
 import { toast } from "../../components/Toast.jsx";
 import {
@@ -61,7 +63,16 @@ export default function Firm() {
   }
 
   const share = () =>
-    shareFirm({ title: firm.name, text: [firm.name, firm.address, firm.phone].filter(Boolean).join("\n") });
+    shareFirm({
+      title: firm.name,
+      // TODO(feat/maps): pass `mapsLink` (the firm's maps link) once that branch adds it.
+      text: firmShareText(
+        { name: firm.name, category: firm.category?.name, address: firm.address, phone: firm.phone },
+        shareSignature(deepLink(`firms/${firm.id}`)),
+      ),
+      contentType: "firm",
+      id: firm.id,
+    });
   const phone = firm.phone?.trim() || null;
   const wa = firm.whatsapp?.trim() || phone;
   const hasCoords = firm.latitude != null && firm.longitude != null;
@@ -138,7 +149,7 @@ export default function Firm() {
         {firm.description?.trim() && (
           <>
             <hr className="border-line" />
-            <p className="leading-relaxed whitespace-pre-line">{firm.description}</p>
+            <LinkifiedText text={firm.description} className="leading-relaxed whitespace-pre-line" />
           </>
         )}
 
