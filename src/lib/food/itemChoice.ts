@@ -15,7 +15,7 @@ export interface ItemChoice {
   quantity: number;
 }
 
-/** What goes into the cart (Android CartLine). The cart store lands in feat/food-checkout. */
+/** What goes into the cart (Android CartLine; see lib/food/cart.ts). */
 export interface ChoiceLine {
   menuItemId: number;
   name: string;

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { toast } from "../../components/Toast.jsx";
-import { ErrorBanner, FilterChipsRow, MessageBox, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
+import { Dialog, ErrorBanner, FilterChipsRow, MessageBox, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
+import { MAX_ITEMS, cartStore, itemCount, subtotalCents, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
-import { initialChoice } from "../../lib/food/itemChoice";
-import { deliveryFeeText, itemPriceText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
+import { initialChoice, isComplete, toLine } from "../../lib/food/itemChoice";
+import { deliveryFeeText, isSimpleItem, itemPriceText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
 import { S } from "../../lib/strings";
 import ItemSheet from "./ItemSheet.jsx";
-import { OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
+import { CartBar, CartButton, OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
 import { useMenu } from "./useFood";
 
 /**
@@ -18,26 +19,53 @@ import { useMenu } from "./useFood";
  */
 export default function Menu() {
   const { slug } = useParams();
+  const nav = useNavigate();
   const load = useMenu(slug);
   const orderingOn = useFoodFlags().ordering === true;
+  const cart = useCart();
   const [choosing, setChoosing] = useState(null);
+  /** { name, line }: the cart holds another restaurant's items; asking before emptying it. */
+  const [confirmReplace, setConfirmReplace] = useState(null);
 
-  const { error, data } = load;
+  const { error, data, offline } = load;
   useEffect(() => {
     if (error && data) toast(error.message || S.genericError);
   }, [error, data]);
-  // TODO(feat/food-checkout): after a load that is not offline, cart.updateRestaurant(data.restaurant).
+  // Fresh fees and name for a cart from this restaurant (never from the offline copy).
+  useEffect(() => {
+    if (data && !offline) cartStore.updateRestaurant(data.restaurant);
+  }, [data, offline]);
 
   const restaurant = data?.restaurant;
-  const canOrder = !!restaurant && restaurantCanOrder(restaurant) && !load.offline && orderingOn;
+  const canOrder = !!restaurant && restaurantCanOrder(restaurant) && !offline && orderingOn;
 
-  // TODO(feat/food-checkout): a simple item (isSimpleItem) goes straight into the cart; the sheet gets
-  // onAdd, and the cart button / CartBar show when ordering is on.
-  const onItem = (item) => canOrder && setChoosing(initialChoice(item));
+  const add = (line, replace = false) => {
+    if (!restaurant) return;
+    const result = cartStore.add(restaurant, line, replace);
+    if (result === "added") {
+      setChoosing(null);
+      toast(S.foodAdded);
+    } else if (result === "full") {
+      toast(S.foodCartFull(MAX_ITEMS));
+    } else {
+      setConfirmReplace({ name: result.otherRestaurant, line });
+    }
+  };
+  // Nothing to choose: one tap adds it. Otherwise the sheet picks the size and extras.
+  const onItem = (item) => {
+    if (!canOrder) return;
+    if (isSimpleItem(item)) add(toLine(initialChoice(item)));
+    else setChoosing(initialChoice(item));
+  };
+  const openCart = () => nav("/food/cart", { state: { fromMenu: slug } });
+  const cartHere = orderingOn && cart?.restaurantSlug === slug ? cart : null;
 
   return (
-    <div className="pb-6">
-      <ScreenTitle title={restaurant ? restaurantName(restaurant) : ""} />
+    <div className={cartHere ? "pb-24" : "pb-6"}>
+      <ScreenTitle
+        title={restaurant ? restaurantName(restaurant) : ""}
+        action={orderingOn && <CartButton count={itemCount(cart)} onClick={openCart} />}
+      />
       <PullToRefresh onRefresh={load.refresh}>
         {load.loading && !data ? (
           <SkeletonRows />
@@ -47,14 +75,35 @@ export default function Menu() {
           <MenuContent
             restaurant={data.restaurant}
             menu={data.menu}
-            offline={load.offline}
+            offline={offline}
             orderingOn={orderingOn}
             canOrder={canOrder}
             onItem={onItem}
           />
         )}
       </PullToRefresh>
-      {choosing && <ItemSheet choice={choosing} onChange={setChoosing} onDismiss={() => setChoosing(null)} />}
+      {/* This restaurant's cart, one tap away. */}
+      {cartHere && <CartBar count={itemCount(cartHere)} totalCents={subtotalCents(cartHere)} onClick={openCart} />}
+      {choosing && (
+        <ItemSheet
+          choice={choosing}
+          onChange={setChoosing}
+          onAdd={() => isComplete(choosing) && add(toLine(choosing))}
+          onDismiss={() => setChoosing(null)}
+        />
+      )}
+      {confirmReplace && (
+        <Dialog
+          title={S.foodOtherRestaurantTitle}
+          body={S.foodOtherRestaurantBody(confirmReplace.name)}
+          confirm={S.foodOtherRestaurantConfirm}
+          onConfirm={() => {
+            setConfirmReplace(null);
+            add(confirmReplace.line, true);
+          }}
+          onCancel={() => setConfirmReplace(null)}
+        />
+      )}
     </div>
   );
 }

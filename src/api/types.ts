@@ -462,3 +462,35 @@ export interface FoodOption {
   name: string;
   price_delta_cents: number;
 }
+
+/** One line of POST aghour/restaurants/{slug}/orders. DorfSys prices it: no prices go up. */
+export interface FoodOrderItemRequest {
+  menu_item_id: number;
+  quantity: number;
+  variant_id: number | null;
+  option_ids: number[];
+}
+
+/**
+ * The order body. No name or phone: DorfSys takes them from the DorfSys token. `null` lat/lng and
+ * `variant_id` are sent as null, as Android does (kotlinx explicitNulls).
+ */
+export interface FoodOrderRequest {
+  delivery_address: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  notes: string;
+  items: FoodOrderItemRequest[];
+}
+
+/** 201 (new) or 200 (the same Idempotency-Key replayed). */
+export interface FoodPlacedOrder {
+  tracking_token: string;
+  status_url: string;
+}
+
+/** POST dorfsys/token (our backend): a JWT DorfSys accepts for this user, ~15 minutes. */
+export interface DorfsysToken {
+  token: string;
+  expires_at: string;
+}

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { __clearDorfsysMemory } from "@/lib/food/dorfsys";
 import { __setAppConfigForTest } from "@/lib/appConfig";
+import { cartStore } from "@/lib/food/cart";
 import { S } from "@/lib/strings";
 import { json } from "../../helpers";
 import { item, openAt, restaurant, setFood } from "./fixtures.jsx";
@@ -29,11 +30,12 @@ const sized = item({
   ],
 });
 
-/** Answers the restaurant and menu routes. */
+/** Answers the restaurant and menu routes. Our backend (the app config refresh) is offline. */
 function serve(r, categories) {
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
-    String(url).endsWith("/menu") ? json(200, { restaurant_slug: r.slug, categories }) : json(200, r),
-  );
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    if (!String(url).startsWith("https://api.dorfsys.test/")) throw new TypeError("offline");
+    return String(url).endsWith("/menu") ? json(200, { restaurant_slug: r.slug, categories }) : json(200, r);
+  });
 }
 const twoCategories = [
   { id: 1, name: "بيتزا", items: [item(), sized] },
@@ -44,6 +46,7 @@ const twoCategories = [
 beforeEach(() => {
   vi.stubEnv("DEV", false);
   __clearDorfsysMemory();
+  cartStore.clear();
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -136,11 +139,74 @@ describe("Menu", () => {
     fireEvent.click(within(sheet).getByRole("checkbox", { name: /جبنة زيادة/ }));
     fireEvent.click(within(sheet).getByRole("checkbox", { name: /زيتون/ }));
     expect(within(sheet).getByRole("checkbox", { name: /فلفل/ })).toBeDisabled();
-    expect(within(sheet).getByText("120 ج.م")).toBeInTheDocument();
-    // No cart yet (feat/food-checkout): no add button.
-    expect(within(sheet).queryByRole("button", { name: /ضيف للسلة/ })).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: S.foodIncrease }));
+    const addButton = within(sheet).getByRole("button", { name: S.foodAddToCart("240 ج.م") });
 
-    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(addButton);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(cartStore.get().lines).toEqual([
+      expect.objectContaining({
+        menuItemId: 2,
+        variantId: 21,
+        optionIds: [70, 71],
+        quantity: 2,
+        unitPriceCents: 12000,
+      }),
+    ]);
+    expect(screen.getByRole("button", { name: new RegExp(S.foodViewCart) })).toHaveTextContent("240 ج.م");
+  });
+
+  it("adds a simple item in one tap and shows the cart bar", async () => {
+    setFood({ ordering: true });
+    serve(restaurant(), twoCategories);
+    openAt("/food/restaurants/pizza");
+    fireEvent.click(await screen.findByRole("button", { name: /مارجريتا/ }));
+    fireEvent.click(screen.getByRole("button", { name: /مارجريتا/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(cartStore.get()).toMatchObject({ restaurantSlug: "pizza", lines: [{ menuItemId: 1, quantity: 2 }] });
+    expect(screen.getByRole("button", { name: S.foodCartDescription(2) })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(S.foodViewCart) }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/food/cart");
+  });
+
+  it("asks before replacing another restaurant's cart", async () => {
+    setFood({ ordering: true });
+    cartStore.add(restaurant({ slug: "grill", name: "مشويات" }), {
+      menuItemId: 9,
+      name: "كفتة",
+      variantId: null,
+      variantName: null,
+      optionIds: [],
+      optionNames: [],
+      unitPriceCents: 9000,
+      quantity: 1,
+    });
+    serve(restaurant(), twoCategories);
+    openAt("/food/restaurants/pizza");
+    fireEvent.click(await screen.findByRole("button", { name: /مارجريتا/ }));
+    const dialog = screen.getByRole("dialog", { name: S.foodOtherRestaurantTitle });
+    expect(dialog).toHaveTextContent(S.foodOtherRestaurantBody("مشويات"));
+    // No cart bar for another restaurant's cart.
+    expect(screen.queryByRole("button", { name: new RegExp(S.foodViewCart) })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: S.foodOtherRestaurantConfirm }));
+    expect(cartStore.get()).toMatchObject({ restaurantSlug: "pizza", lines: [{ menuItemId: 1 }] });
+  });
+
+  it("refreshes the cart's fees from a live load", async () => {
+    setFood({ ordering: true });
+    cartStore.add(restaurant(), {
+      menuItemId: 1,
+      name: "مارجريتا",
+      variantId: null,
+      variantName: null,
+      optionIds: [],
+      optionNames: [],
+      unitPriceCents: 5500,
+      quantity: 1,
+    });
+    serve(restaurant({ delivery_fee_cents: 1500 }), twoCategories);
+    openAt("/food/restaurants/pizza");
+    await screen.findByText("كنافة");
+    await waitFor(() => expect(cartStore.get().deliveryFeeCents).toBe(1500));
   });
 });

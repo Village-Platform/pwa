@@ -1,0 +1,242 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import type { FoodRestaurant } from "@/api/types";
+import { useCheckout } from "@/features/food/useCheckout";
+import { cartStore } from "@/lib/food/cart";
+import { checkoutStore } from "@/lib/food/checkoutStore";
+import { placeOrder, type PlaceOrderResult } from "@/lib/food/dorfsys";
+import { session } from "@/lib/session";
+import { S } from "@/lib/strings";
+import { testUser } from "../../helpers";
+
+vi.mock("@/lib/food/dorfsys", async (original) => ({
+  ...(await original<typeof import("@/lib/food/dorfsys")>()),
+  placeOrder: vi.fn(),
+}));
+const send = vi.mocked(placeOrder);
+
+const pizza: FoodRestaurant = {
+  slug: "pizza",
+  name: "بيتزا حوا",
+  name_ar: null,
+  logo_url: null,
+  address: null,
+  open_now: true,
+  accepting_orders: true,
+  delivery_fee_cents: 1000,
+  service_fee_cents: 0,
+};
+const fillCart = () =>
+  cartStore.add(pizza, {
+    menuItemId: 1,
+    name: "مارجريتا",
+    variantId: null,
+    variantName: null,
+    optionIds: [2, 1],
+    optionNames: [],
+    unitPriceCents: 5500,
+    quantity: 2,
+  });
+const rejected = (over: Partial<Extract<PlaceOrderResult, { kind: "rejected" }>> = {}): PlaceOrderResult => ({
+  kind: "rejected",
+  message: "مرفوض",
+  code: "invalid_request",
+  itemIds: [],
+  fields: [],
+  retryAfterSeconds: null,
+  ...over,
+});
+
+let events: {
+  onPlaced: Mock<(token: string, name: string) => void>;
+  onBackToCart: Mock<() => void>;
+  onEditPhone: Mock<() => void>;
+};
+const open = () => renderHook(() => useCheckout(events));
+async function order(hook: ReturnType<typeof open>) {
+  await act(() => hook.result.current.placeOrder());
+}
+const sentKey = (i = -1) => send.mock.calls.at(i)![2];
+
+beforeEach(() => {
+  session.signIn({ token: "t", user: testUser({ id: 7 }) });
+  cartStore.clear();
+  fillCart();
+  send.mockReset();
+  events = { onPlaced: vi.fn(), onBackToCart: vi.fn(), onEditPhone: vi.fn() };
+});
+afterEach(() => session.clear());
+
+describe("useCheckout", () => {
+  it("fills in this user's last address", () => {
+    checkoutStore.saveAddress(7, { address: "شارع المدرسة", lat: 30.1, lng: 31.2 });
+    const { result } = open();
+    expect(result.current.state).toMatchObject({ address: "شارع المدرسة", lat: 30.1, lng: 31.2 });
+    checkoutStore.saveAddress(8, { address: "غيره", lat: null, lng: null });
+    expect(open().result.current.state.address).toBe("");
+  });
+
+  it("checks the address before sending", async () => {
+    const hook = open();
+    await order(hook);
+    expect(hook.result.current.state.addressError).toBe(S.foodAddressRequired);
+    act(() => hook.result.current.setAddress("x".repeat(501)));
+    expect(hook.result.current.state.addressError).toBeNull();
+    await order(hook);
+    expect(hook.result.current.state.addressError).toBe(S.foodAddressTooLong);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("places the order: cart and pending cleared, address saved, order screen opened", async () => {
+    send.mockResolvedValue({ kind: "placed", trackingToken: "trk" });
+    const hook = open();
+    act(() => {
+      hook.result.current.setAddress("  شارع المدرسة ");
+      hook.result.current.setNotes(" من غير بصل ");
+      hook.result.current.setPin(30.1, 31.2);
+    });
+    await order(hook);
+    expect(send).toHaveBeenCalledWith(
+      "pizza",
+      {
+        delivery_address: "شارع المدرسة",
+        delivery_lat: 30.1,
+        delivery_lng: 31.2,
+        notes: "من غير بصل",
+        items: [{ menu_item_id: 1, quantity: 2, variant_id: null, option_ids: [1, 2] }],
+      },
+      expect.stringMatching(/^[A-Za-z0-9_-]{16,128}$/),
+    );
+    expect(events.onPlaced).toHaveBeenCalledWith("trk", "بيتزا حوا");
+    expect(cartStore.get()).toBeNull();
+    expect(checkoutStore.pending(7)).toBeNull();
+    expect(checkoutStore.lastAddress(7)).toEqual({ address: "شارع المدرسة", lat: 30.1, lng: 31.2 });
+    // The placed cart stays on screen while it leaves.
+    expect(hook.result.current.cart?.restaurantSlug).toBe("pizza");
+  });
+
+  it("writes the pending order before sending, and reuses its key for the same body only", async () => {
+    let pendingWhileSending = null as unknown;
+    send.mockImplementation(async () => {
+      pendingWhileSending = checkoutStore.pending(7);
+      return { kind: "ambiguous", message: S.foodOrderNetworkError };
+    });
+    const first = open();
+    act(() => first.result.current.setAddress("شارع المدرسة"));
+    await order(first);
+    expect(pendingWhileSending).toMatchObject({ userId: 7, slug: "pizza", idempotencyKey: sentKey() });
+    const key = sentKey();
+    first.unmount();
+
+    // Opened again (after Back or a reload) with the same order: the same key.
+    const again = open();
+    act(() => again.result.current.setAddress("شارع المدرسة"));
+    await order(again);
+    expect(sentKey()).toBe(key);
+    again.unmount();
+
+    // Another body: a new key.
+    const other = open();
+    act(() => other.result.current.setAddress("شارع تاني"));
+    await order(other);
+    expect(sentKey()).not.toBe(key);
+  });
+
+  it("locks the form after an ambiguous answer and resends the identical order", async () => {
+    send.mockResolvedValue({ kind: "ambiguous", message: S.foodOrderServerError });
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    expect(hook.result.current.state).toMatchObject({ locked: true, error: S.foodOrderServerError });
+    act(() => {
+      hook.result.current.setAddress("غيره");
+      hook.result.current.setPin(1, 1);
+    });
+    expect(hook.result.current.state).toMatchObject({ address: "شارع المدرسة", lat: null });
+    await order(hook);
+    expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
+  });
+
+  it("ignores a second tap while the first is on its way", async () => {
+    let finish = (_: PlaceOrderResult) => {};
+    send.mockImplementation(() => new Promise((r) => (finish = r)));
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    let first: Promise<void>;
+    act(() => {
+      first = hook.result.current.placeOrder();
+    });
+    await act(() => hook.result.current.placeOrder());
+    expect(send).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish({ kind: "placed", trackingToken: "trk" });
+      await first;
+    });
+  });
+
+  it("starts over with a new key after a refusal", async () => {
+    send.mockResolvedValue(rejected({ message: "العنوان مش مفهوم", fields: ["delivery_address"] }));
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    const key = sentKey();
+    expect(hook.result.current.state).toMatchObject({ locked: false, error: "العنوان مش مفهوم" });
+    expect(checkoutStore.pending(7)).toBeNull();
+    await order(hook);
+    expect(sentKey()).not.toBe(key);
+  });
+
+  it("keeps the key and locks when DorfSys already has another body under it", async () => {
+    send.mockResolvedValue(rejected({ message: "مفتاح مستخدم", fields: ["Idempotency-Key"] }));
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    const key = sentKey();
+    expect(hook.result.current.state).toMatchObject({ locked: true, error: "مفتاح مستخدم" });
+    await order(hook);
+    expect(sentKey()).toBe(key);
+  });
+
+  it("flags refused items and goes back to the cart", async () => {
+    send.mockResolvedValue(rejected({ code: "item_unavailable", itemIds: [1] }));
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    expect([...cartStore.flagged()]).toEqual([1]);
+    expect(hook.result.current.state.error).toBeNull();
+    expect(events.onBackToCart).toHaveBeenCalled();
+  });
+
+  it("opens the profile editor for a refused phone, and keeps the error for the way back (#94)", async () => {
+    send.mockResolvedValue(rejected({ message: "رقم الموبايل غلط", fields: ["phone"] }));
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    expect(events.onEditPhone).toHaveBeenCalled();
+    hook.unmount();
+    expect(open().result.current.state.error).toBe("رقم الموبايل غلط");
+    expect(open().result.current.state.error).toBeNull();
+  });
+
+  it("keeps Retry-After for rate_limited only", async () => {
+    send.mockResolvedValue(rejected({ code: "rate_limited", message: "استنى شوية", retryAfterSeconds: 90 }));
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    expect(hook.result.current.state.retryAfterSeconds).toBe(90);
+    send.mockResolvedValue(rejected({ code: "restaurant_closed", retryAfterSeconds: 90 }));
+    await order(hook);
+    expect(hook.result.current.state.retryAfterSeconds).toBeNull();
+  });
+
+  it("keeps the key and the lock when the order was not sent", async () => {
+    send.mockResolvedValueOnce({ kind: "ambiguous", message: S.foodOrderNetworkError });
+    send.mockResolvedValueOnce({ kind: "notSent", message: "مفيش نت", code: null });
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    await order(hook);
+    expect(hook.result.current.state).toMatchObject({ locked: true, error: "مفيش نت" });
+    expect(send.mock.calls[1][2]).toBe(send.mock.calls[0][2]);
+  });
+});

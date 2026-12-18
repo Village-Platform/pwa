@@ -148,6 +148,11 @@ reports, and import converted modules without an extension.
 ## Design notes
 
 - **No API changes.** Same endpoints, params and bodies as `AghourApi.kt`; the shipped Android app is untouched.
+- **Food ordering (DorfSys):** menus and orders go from the browser straight to DorfSys
+  (`src/lib/food/dorfsys.ts`, its own `fetch` wrapper: DorfSys's CORS allows none of our `X-App-*`
+  headers). Our backend only signs the DorfSys token (`POST dorfsys/token`, the endpoint Android uses),
+  kept in memory. Each checkout sends one `Idempotency-Key`, saved with the body before the request
+  (`src/lib/food/checkoutStore.ts`), so a retry never places a second order.
 - **Auth:** bearer JWT in `localStorage` (guest token when signed out, like Android's `AuthInterceptor`;
   a 401 on the user token signs out). Trade-off: readable by any script on the origin (XSS), unlike an
   httpOnly cookie. Cookie auth (same-site `app.`/`api.` subdomains, or a Vercel `/api` rewrite) needs
