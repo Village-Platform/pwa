@@ -168,7 +168,8 @@ export const S = {
   locationSet: "المكان اتحدد على الخريطة",
   useCurrentLocation: "مكاني الحالي",
   pasteLocationLink: "الزق لينك أو إحداثيات خرائط جوجل",
-  pasteLocationPlaceholder: "مثلاً: https://maps.app.goo.gl/… أو 30.360, 31.217",
+  // Web: short maps.app.goo.gl links cannot be expanded from the browser (no CORS), so suggest what works.
+  pasteLocationPlaceholder: "مثلاً: 30.360, 31.217 أو لينك خرائط جوجل كامل",
   clearLocation: "شيل المكان",
   locationPermissionRequired: "لازم تسمح بإذن الموقع عشان نحدد مكانك.",
   fetchingLocation: "بنحدد مكانك…",
