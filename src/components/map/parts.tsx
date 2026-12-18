@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import Icon from "../Icon.jsx";
-import { S } from "../../lib/strings";
+import { mapAttribution, useMapStyle } from "../../lib/mapStyles";
 import { MAP_PIN_COLOR } from "./markers";
 
 /** The "place" glyph's tip is at 22/24 of its height: this far below the icon's centre. */
@@ -27,11 +27,15 @@ export function MapPin({ size, className = "", style }: { size: number; classNam
   );
 }
 
-/** The map's credits (OpenStreetMap's ODbL licence), required wherever a map picture shows. */
+/**
+ * The map's credits (OpenStreetMap's ODbL licence, and Esri's for the imagery), required wherever a
+ * map picture shows. They follow the user's map style.
+ */
 export function MapAttribution({ className = "" }: { className?: string }) {
+  const [style] = useMapStyle();
   return (
     <span dir="ltr" className={`bg-white/75 px-1.5 py-px text-[9px] text-[#333] ${className}`}>
-      {S.mapAttribution}
+      {mapAttribution(style)}
     </span>
   );
 }

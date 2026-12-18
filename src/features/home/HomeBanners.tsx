@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { assetUrl } from "../../api/client";
 import type { HomeBanner } from "../../api/types";
@@ -37,9 +37,11 @@ function useDocumentVisible() {
  * after a tap on the play button otherwise (iPhones always: Safari doesn't tell the network type).
  * The slider waits while a video plays and moves on when the clip ends, and waits while a finger is
  * on it. With reduced motion it never moves on its own and videos never start by themselves.
+ * `leading` is an app-made slide shown first, in the same frame (food delivery's slide): it counts in
+ * the auto-slide and the dots, and the carousel shows even with no dashboard banners when it is set.
  * Android: ui/home/HomeBanners.kt, ui/home/BannerVideo.kt.
  */
-export default function HomeBanners({ banners }: { banners: HomeBanner[] }) {
+export default function HomeBanners({ banners, leading = null }: { banners: HomeBanner[]; leading?: ReactNode }) {
   const nav = useNavigate();
   const trackRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -58,11 +60,12 @@ export default function HomeBanners({ banners }: { banners: HomeBanner[] }) {
     [banners, reducedMotion],
   );
 
-  const count = banners.length;
+  const offset = leading ? 1 : 0;
+  const count = banners.length + offset;
   const index = Math.min(current, Math.max(0, count - 1));
   const playsVideo = (b: HomeBanner) =>
     !!b.video_url?.trim() && !failed.has(b.id) && (autoplay.get(b.id) === true || requested.has(b.id));
-  const currentBanner = banners[index];
+  const currentBanner = banners[index - offset] as HomeBanner | undefined;
   const currentPlays = currentBanner ? playsVideo(currentBanner) : false;
 
   const goTo = useCallback(
@@ -155,13 +158,21 @@ export default function HomeBanners({ banners }: { banners: HomeBanner[] }) {
         onTouchCancel={() => setTouching(false)}
         className="flex overflow-x-auto snap-x snap-mandatory no-scrollbar gap-2.5 px-4 scroll-px-4"
       >
+        {leading && (
+          <div
+            data-testid="home-leading-slide"
+            className="snap-center shrink-0 w-full aspect-2/1 rounded-2xl overflow-hidden relative"
+          >
+            {leading}
+          </div>
+        )}
         {banners.map((b, i) => {
           const description = bannerDescription(b.description);
           const label = [b.title, description].filter(Boolean).join("، ");
           const target = bannerTarget(b.destination);
           const tappable = !!target && (target.kind === "web" || bannerPath(target) !== null);
           const hasVideo = !!b.video_url?.trim();
-          const isCurrent = i === index;
+          const isCurrent = i + offset === index;
           const plays = playsVideo(b);
           const media = (
             <>
@@ -223,9 +234,9 @@ export default function HomeBanners({ banners }: { banners: HomeBanner[] }) {
       </div>
       {count > 1 && (
         <div className="flex justify-center gap-1.5 mt-2" aria-hidden="true">
-          {banners.map((b, i) => (
+          {Array.from({ length: count }, (_, i) => (
             <span
-              key={b.id}
+              key={i}
               data-testid="banner-dot"
               data-current={i === index}
               className={`h-1.5 rounded-full transition-[width] motion-reduce:transition-none ${

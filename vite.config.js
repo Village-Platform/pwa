@@ -100,6 +100,19 @@ export default defineConfig({
             },
           },
           {
+            // Satellite imagery (Esri World Imagery, the «قمر صناعي» style): places already seen stay
+            // on the map offline, like the OpenFreeMap tiles.
+            urlPattern: ({ url }) =>
+              url.hostname === "server.arcgisonline.com" &&
+              url.pathname.startsWith("/ArcGIS/rest/services/World_Imagery/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "satellite-tiles",
+              expiration: { maxEntries: 400, maxAgeSeconds: 30 * 24 * 3600 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
             // Read-only API data: show the last answer offline, refresh when online.
             // Only GETs are cached; auth, writes and the notification inbox always go to the network.
             // app_config is left out: it differs per user, and lib/appConfig.ts keeps its own offline copy.

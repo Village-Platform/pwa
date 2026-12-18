@@ -15,6 +15,7 @@ describe("Icon", () => {
     ["volunteerActivism", "M16 13c3.09 -2.81"], // Outlined.VolunteerActivism (ادعم التطبيق)
     ["chat", "M4 4h16v12L5.17 16"], // AutoMirrored.Outlined.Chat (كلمنا واتساب)
     ["news", "M22 3l-1.67 1.67"], // Outlined.Newspaper (the add sheet's «خبر»)
+    ["satellite", "M21 14h2c0 4.97"], // Outlined.SatelliteAlt (the map style «قمر صناعي»)
   ])("%s is Android's outlined path", (name, start) => {
     expect(d(name).startsWith(start)).toBe(true);
   });

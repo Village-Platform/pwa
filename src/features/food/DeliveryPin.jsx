@@ -1,14 +1,16 @@
 import { useState } from "react";
 import Icon from "../../components/Icon.jsx";
 import MapPickerDialog from "../../components/map/MapPicker";
+import MapPreview from "../../components/map/MapPreview";
 import { SurfaceCard } from "../../components/ui.jsx";
 import { useCurrentLocation } from "../../lib/geolocation";
 import { S } from "../../lib/strings";
 
 /**
  * The optional delivery pin (Android CheckoutScreen DeliveryPin): "my location", or the shared
- * full-screen map picker, where the user drags the map or the pin to the door. A location error shows
- * under the buttons (Android shows a toast).
+ * full-screen map picker, where the user drags the map or the pin to the door. Once set, the pin shows
+ * on a small map whose tap reopens the picker. A location error shows under the buttons (Android shows
+ * a toast).
  */
 export default function DeliveryPin({ lat, lng, enabled, onPin, onClear }) {
   const [picking, setPicking] = useState(false);
@@ -35,6 +37,18 @@ export default function DeliveryPin({ lat, lng, enabled, onPin, onClear }) {
           </button>
         )}
       </div>
+      {hasPin && (
+        <MapPreview
+          latitude={lat}
+          longitude={lng}
+          title={S.foodPinSet}
+          onOpen={() => enabled && setPicking(true)}
+          height={130}
+          actionLabel={S.foodPinChange}
+          actionIcon="map"
+          showStyleButton={false}
+        />
+      )}
       <div className="flex gap-2">
         <button type="button" onClick={here.request} disabled={!enabled || here.fetching} className={button}>
           {here.fetching ? (

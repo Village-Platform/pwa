@@ -7,10 +7,14 @@ import { itemCount, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
 import { deliveryFeeText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
 import { S } from "../../lib/strings";
+import Icon from "../../components/Icon.jsx";
 import { CartButton, OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
 import { useRestaurants } from "./useFood";
 
-/** The Food tab: the DorfSys restaurants listed in Aghour, open ones first (Android FoodScreen). */
+/**
+ * The restaurants: the DorfSys restaurants listed in Aghour, open ones first (Android FoodScreen).
+ * Not a tab (it opens from Home and Explore), so it has a back button.
+ */
 export default function Restaurants() {
   const nav = useNavigate();
   const list = useRestaurants();
@@ -27,7 +31,15 @@ export default function Restaurants() {
   return (
     <div className="pb-6">
       <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
-        <div className="flex items-center gap-2 ps-4 pe-3 pt-5 pb-2.5">
+        <div className="flex items-center gap-2 ps-2 pe-3 pt-5 pb-2.5">
+          <button
+            type="button"
+            onClick={() => (history.length > 1 ? nav(-1) : nav("/"))}
+            className="shrink-0 p-2 rounded-full active:bg-surface2"
+            aria-label={S.back}
+          >
+            <Icon name="back" />
+          </button>
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl font-black">{S.foodTitle}</h1>
             <p className="text-[13px] text-muted mt-0.5">{S.foodSubtitle}</p>

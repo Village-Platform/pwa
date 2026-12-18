@@ -196,3 +196,38 @@ describe("FirmForm images", () => {
     expect(fetchMock.mock.calls.some(([u, i]) => i?.method === "PATCH" && String(u).endsWith("/firms/42"))).toBe(true);
   });
 });
+
+describe("FirmForm opening hours", () => {
+  beforeEach(() => {
+    session.signIn({ token: "t", user: { id: 1, role: "firm_admin" } });
+    vi.restoreAllMocks();
+  });
+
+  it("sends no hour keys when the owner set none", async () => {
+    const fetchMock = mockApi(json(201, { data: { id: 42, status: "active" } }));
+    open();
+    await fillAndSave();
+    await screen.findByText("firm page");
+    const body = JSON.parse(fetchMock.mock.calls.find(([, i]) => i?.method === "POST")[1].body).firm;
+    expect(body).not.toHaveProperty("hours");
+    expect(body).not.toHaveProperty("is_24h");
+  });
+
+  it("sends the week, hides the free-text hours, and closes a day", async () => {
+    const fetchMock = mockApi(json(201, { data: { id: 42, status: "active" } }));
+    open();
+    expect(await screen.findByLabelText(S.workingHours)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: S.hoursSet }));
+    expect(screen.queryByLabelText(S.workingHours)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: S.weekDays[6] })); // Friday closed
+    fireEvent.change(screen.getAllByLabelText(S.hoursOpens)[0], { target: { value: "10:30" } });
+    fireEvent.click(screen.getByRole("button", { name: S.hoursCopySaturday }));
+    await fillAndSave();
+    await screen.findByText("firm page");
+    const body = JSON.parse(fetchMock.mock.calls.find(([, i]) => i?.method === "POST")[1].body).firm;
+    expect(body.is_24h).toBe(false);
+    expect(body.hours_note).toBeNull();
+    expect(body.hours).toHaveLength(7);
+    expect(body.hours.every((h) => h.opens_at === "10:30" && h.closes_at === "21:00")).toBe(true);
+  });
+});

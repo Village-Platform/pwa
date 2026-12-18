@@ -36,6 +36,16 @@ describe("Cart", () => {
     openAt("/food/cart");
     expect(screen.getByText(S.foodCartEmpty)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: S.foodClearCart })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: S.foodBrowseRestaurants }));
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/food$/);
+  });
+
+  it("shows how a line's total is made and goes back to the menu for more", () => {
+    cartStore.add(restaurant(), line());
+    openAt("/food/cart");
+    expect(screen.getByText(S.foodUnitTimes("60 ج.م", "٢"))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.foodAddMore }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/food/restaurants/pizza");
   });
 
   it("is closed when ordering is off for this user", () => {
@@ -50,7 +60,7 @@ describe("Cart", () => {
     expect(screen.getByText(S.foodCartFrom("بيتزا حوا"))).toBeInTheDocument();
     expect(screen.getByText("كبير، جبنة زيادة")).toBeInTheDocument();
     expect(screen.getAllByText("120 ج.م").length).toBeGreaterThan(0);
-    expect(screen.getByText("130 ج.م")).toBeInTheDocument(); // + 10 delivery
+    expect(screen.getAllByText("130 ج.م").length).toBe(2); // + 10 delivery, in the totals and beside the button
     fireEvent.click(screen.getByRole("button", { name: S.foodSignInToOrder }));
     expect(screen.getByTestId("where")).toHaveTextContent("/login");
   });
@@ -128,7 +138,7 @@ describe("Checkout", () => {
     const { unmount } = openAt("/food/checkout");
     expect(screen.getByText("علي")).toBeInTheDocument();
     expect(screen.getByText("01012345678")).toBeInTheDocument();
-    const place = screen.getByRole("button", { name: S.foodPlaceOrder("130 ج.م") });
+    const place = screen.getByRole("button", { name: S.foodConfirmOrder });
     fireEvent.click(place);
     expect(screen.getByText(S.foodAddressRequired)).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText(S.foodAddressHint), { target: { value: "شارع المدرسة" } });
@@ -156,7 +166,7 @@ describe("Checkout", () => {
     });
     openAt("/food/checkout");
     fireEvent.change(screen.getByPlaceholderText(S.foodAddressHint), { target: { value: "شارع المدرسة" } });
-    fireEvent.click(screen.getByRole("button", { name: S.foodPlaceOrder("130 ج.م") }));
+    fireEvent.click(screen.getByRole("button", { name: S.foodConfirmOrder }));
     expect(await screen.findByRole("alert")).toHaveTextContent(`طلبات كتير. ${S.foodRetryAfterMinutes(2)}`);
   });
 

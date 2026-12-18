@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Explore from "@/features/firms/Explore.jsx";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
+import { __setAppConfigForTest } from "@/lib/appConfig";
 import { json, testUser } from "../../helpers";
 
 globalThis.IntersectionObserver ??= class {
@@ -181,5 +182,33 @@ describe("Explore results (Android FirmCard)", () => {
     const field = await screen.findByRole("searchbox", { name: S.exploreSearchLabel });
     fireEvent.click(screen.getByRole("button", { name: S.clearSearch }));
     expect(field).toHaveValue("");
+  });
+});
+
+describe("Explore food tile", () => {
+  const URL = "https://api.dorfsys.test";
+  afterEach(() => act(() => __setAppConfigForTest(null)));
+
+  it("follows «الكل» while food is on and opens the restaurants", async () => {
+    act(() => __setAppConfigForTest({ features: { food_browsing: true }, dorfsys_api_url: URL }));
+    render(
+      <MemoryRouter initialEntries={["/explore"]}>
+        <Routes>
+          <Route path="/explore" element={<Explore />} />
+          <Route path="/food" element={<p>restaurants</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const tile = screen.getByRole("button", { name: S.foodTitle });
+    expect(tile).not.toHaveAttribute("aria-pressed");
+    expect(tile.previousElementSibling).toHaveTextContent(S.all);
+    fireEvent.click(tile);
+    expect(await screen.findByText("restaurants")).toBeInTheDocument();
+  });
+
+  it("is hidden while food is off", () => {
+    act(() => __setAppConfigForTest({ features: {}, dorfsys_api_url: URL }));
+    open("/explore");
+    expect(screen.queryByRole("button", { name: S.foodTitle })).toBeNull();
   });
 });

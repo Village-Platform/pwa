@@ -287,3 +287,32 @@ describe("firm page layout (Android FirmDetailScreen)", () => {
     expect(screen.getByRole("dialog", { name: S.viewPhoto })).toBeInTheDocument();
   });
 });
+
+describe("firm opening hours (Android FirmDetailScreen)", () => {
+  it("shows the server's status line and the week from the hours", async () => {
+    openFirm({
+      ...PLACED,
+      working_hours: "نص قديم",
+      is_open_now: true,
+      status_text: "مفتوح · بيقفل ٩ م",
+      hours: [
+        { day_of_week: 0, opens_at: "09:00", closes_at: "21:00" },
+        { day_of_week: 6, is_closed: true },
+      ],
+    });
+    const lines = await screen.findAllByText("مفتوح · بيقفل ٩ م");
+    expect(lines.length).toBe(2); // beside the category, and as the hours row
+    expect(lines[0]).toHaveClass("text-ok");
+    expect(screen.queryByText("نص قديم")).not.toBeInTheDocument();
+    const week = screen.getByRole("list", { name: S.hoursWeek });
+    expect(week.querySelectorAll("li")).toHaveLength(7);
+    expect(week).toHaveTextContent("٩:٠٠ ص – ٩:٠٠ م");
+    expect(week).toHaveTextContent(S.hoursClosedDay);
+  });
+
+  it("keeps the free-text hours when the firm has no structured hours", async () => {
+    openFirm({ ...PLACED, working_hours: "من ٩ لـ ١١", status_text: null, hours: [] });
+    expect(await screen.findByText("من ٩ لـ ١١")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: S.hoursWeek })).not.toBeInTheDocument();
+  });
+});

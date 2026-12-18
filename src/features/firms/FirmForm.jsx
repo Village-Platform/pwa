@@ -11,6 +11,8 @@ import { useForm } from "../../lib/useForm";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import LocationPicker from "./LocationPicker";
+import HoursEditor from "./HoursEditor.jsx";
+import { draftFromFirm, emptyHoursDraft, hoursBody } from "../../lib/firmHours";
 import AttachmentsEditor from "../../components/AttachmentsEditor.jsx";
 import { toast } from "../../components/Toast.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
@@ -53,6 +55,8 @@ export default function FirmForm() {
   const [images, setImages] = useState(() => emptyDraft());
   const [imageError, setImageError] = useState(null);
   const [progress, setProgress] = useState(null); // 0..1 while an image goes up
+  // Weekly opening hours (Android FirmHoursDraft): the server derives the open / closed line from them.
+  const [hours, setHours] = useState(() => emptyHoursDraft());
   // The firm on the server: set after a create, so saving again after a failed upload edits it.
   const serverId = useRef(firmId);
 
@@ -91,6 +95,8 @@ export default function FirmForm() {
         latitude: lat === "" ? null : Number(lat),
         longitude: lng === "" ? null : Number(lng),
         working_hours: f.workingHours.trim() || null,
+        // Only when the owner set hours or the firm had them (Android FirmHoursDraft.writeTo).
+        ...hoursBody(hours),
         ...(canSetStatus ? { status: f.status } : {}),
       };
       const id = serverId.current;
@@ -142,6 +148,7 @@ export default function FirmForm() {
       status: loadedFirm.status,
     });
     setImages(emptyDraft(loadedFirm.attachments ?? []));
+    setHours(draftFromFirm(loadedFirm));
   }, [loadedFirm, reset]);
 
   const editImages = (update) => {
@@ -162,6 +169,7 @@ export default function FirmForm() {
         onSecondary={() => {
           reset(EMPTY);
           setImages(emptyDraft());
+          setHours(emptyHoursDraft());
           serverId.current = null;
           setSentId(null);
         }}
@@ -243,12 +251,22 @@ export default function FirmForm() {
           onChange={(e) => set({ address: e.target.value })}
           error={errors.address}
         />
-        <FormField
-          label={S.workingHours}
-          value={f.workingHours}
-          onChange={(e) => set({ workingHours: e.target.value })}
-          error={errors.workingHours}
+        <HoursEditor
+          draft={hours}
+          onChange={(next) => {
+            setHours(next);
+            form.setError(null);
+          }}
         />
+        {/* The old free-text hours: still read by older app versions, and the fallback when no hours are set. */}
+        {!hours.enabled && (
+          <FormField
+            label={S.workingHours}
+            value={f.workingHours}
+            onChange={(e) => set({ workingHours: e.target.value })}
+            error={errors.workingHours}
+          />
+        )}
         <LocationPicker
           latitude={f.latitude}
           longitude={f.longitude}

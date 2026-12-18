@@ -12,6 +12,8 @@ import FirmCard from "../../components/FirmCard.jsx";
 import { arabicNumber } from "../../lib/format";
 import FilterSheet from "./FilterSheet.jsx";
 import { formatCategoryIds, parseCategoryIds } from "./categoryIds";
+import { useFoodFlags } from "../../lib/food/flags";
+import { track } from "../../lib/analytics";
 
 export default function Explore() {
   const nav = useNavigate();
@@ -21,6 +23,7 @@ export default function Explore() {
   const categoryKey = formatCategoryIds(parseCategoryIds(params.get("category")));
   const categoryIds = parseCategoryIds(categoryKey);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const foodOn = useFoodFlags().tab === true;
   // The search lives in the URL (?q=), so Back from a firm returns to the same results.
   const [q, setQ] = useState(() => params.get("q") ?? "");
   const query = useDebounced(q.trim());
@@ -44,9 +47,15 @@ export default function Explore() {
     [query, categoryKey],
   );
 
-  // «الكل» leads with a grid icon, every category with its image (Android CategoryRow).
+  // «الكل» leads with a grid icon, every category with its image (Android CategoryRow). While food is
+  // on, «توصيل أكل» follows «الكل»: a link to the restaurants, not a filter (food has no tab).
+  const openFood = () => {
+    track("food_opened", { entry: "explore" });
+    nav("/food");
+  };
   const chips = [
     { value: null, label: S.all, icon: <Icon name="gridView" size={18} /> },
+    ...(foodOn ? [{ key: "food", node: <FoodTile onClick={openFood} /> }] : []),
     ...(cats.data || []).map((c) => ({
       value: c.id,
       label: c.name,
@@ -110,6 +119,20 @@ export default function Explore() {
         />
       )}
     </div>
+  );
+}
+
+/** «توصيل أكل» among the chips: a green outline pill with the restaurant icon (Android FoodTile). */
+function FoodTile({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="shrink-0 h-9 px-3.5 rounded-full border border-primary text-brand text-[13px] font-bold flex items-center gap-1.5"
+    >
+      <Icon name="restaurant" size={18} />
+      {S.foodTitle}
+    </button>
   );
 }
 

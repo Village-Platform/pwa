@@ -1,0 +1,68 @@
+import Icon from "../../components/Icon.jsx";
+import { arabicNumber } from "../../lib/format";
+import { statusLabel } from "../../lib/food/status";
+import { S } from "../../lib/strings";
+
+// Food delivery's entry points on Home (Android ui/home/HomeFood.kt). Food has no tab: it opens from
+// the first slide of «الإعلانات الرئيسية» and from the strip under it.
+
+/**
+ * Food delivery as the carousel's first slide, drawn by the app: green, a gold delivery mark,
+ * «توصيل أكل», a line and a white «اطلب» pill. Fills the slide frame HomeBanners gives it.
+ */
+export function HomeFoodSlide({ onOpen }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${S.foodTitle}، ${S.foodHomeSubtitle}`}
+      className="absolute inset-0 block text-start overflow-hidden bg-linear-to-br from-primary to-primary/78 text-onPrimary"
+    >
+      {/* A large faint mark in the empty top-end corner: the slide's picture, in the brand's colours. */}
+      <span className="absolute -top-3.5 end-2 opacity-12" aria-hidden="true">
+        <Icon name="delivery" size={130} />
+      </span>
+      <span className="relative flex h-full items-end gap-2.5 px-[18px] py-4">
+        <span className="flex-1 min-w-0 self-center flex flex-col gap-1.5">
+          <span className="w-[46px] h-[46px] rounded-full bg-gold text-onGold grid place-items-center">
+            <Icon name="delivery" size={28} />
+          </span>
+          <span className="block text-[22px] leading-7 font-extrabold">{S.foodTitle}</span>
+          <span className="block text-[13px] leading-5 opacity-88 line-clamp-2">{S.foodHomeSubtitle}</span>
+        </span>
+        <span className="shrink-0 flex items-center gap-1 rounded-full bg-onPrimary text-primary px-3.5 py-2 text-sm font-bold">
+          {S.foodHomeOrder}
+          {/* Forward: the back arrow turned around (Icon already mirrors it for RTL). */}
+          <span className="-scale-x-100 grid">
+            <Icon name="back" size={16} />
+          </span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** One line under the carousel: the order on its way, else the cart waiting to be ordered. */
+export function HomeFoodStrip({ strip, onOrder, onCart }) {
+  if (!strip) return null;
+  const order = strip.kind === "order";
+  return (
+    <div className="px-4 mt-2.5">
+      <button
+        type="button"
+        onClick={order ? () => onOrder(strip.order) : onCart}
+        className="w-full flex items-center gap-2 rounded-[14px] bg-highlight px-4 py-[11px] text-start active:opacity-80"
+      >
+        <span className="text-goldInk">
+          <Icon name={order ? "restaurant" : "cart"} size={18} />
+        </span>
+        <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-ink">
+          {order
+            ? S.foodHomeActiveOrder(strip.order.restaurant_name, statusLabel(strip.order.status))
+            : S.foodHomeCart(arabicNumber(strip.count), strip.restaurant)}
+        </span>
+        <span className="shrink-0 text-sm font-bold text-brand">{order ? S.foodHomeTrack : S.foodHomeOpenCart}</span>
+      </button>
+    </div>
+  );
+}

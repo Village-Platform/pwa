@@ -184,6 +184,24 @@ export interface Firm {
   attachments?: Attachment[];
   /** The cover photo when the server sends it directly (GET /home featured businesses). */
   cover_url?: string | null;
+  /** Open right now in Cairo time; null when the hours are unknown. Missing on older API versions. */
+  is_open_now?: boolean | null;
+  /** The server's «مفتوح · بيقفل ١٠ م» line, worked out from the hours (or the owner's note). */
+  status_text?: string | null;
+  /** Open around the clock (the owner said so); `hours` is then usually empty. */
+  is_24h?: boolean;
+  /** The owner's note on the hours ("بالحجز المسبق"). */
+  hours_note?: string | null;
+  /** Weekly opening periods, Saturday first; empty when the firm set none. */
+  hours?: FirmHour[];
+}
+
+/** One opening period (or a closed day) of a firm. Days count 0 Saturday … 6 Friday; times "HH:MM". */
+export interface FirmHour {
+  day_of_week: number;
+  is_closed?: boolean;
+  opens_at?: string | null;
+  closes_at?: string | null;
 }
 
 /** The body of create / update. Nulls are sent on purpose: a cleared field is cleared on the server. */
@@ -199,6 +217,10 @@ export interface FirmInput {
   working_hours: string | null;
   /** Super admins only. */
   status?: FirmStatus;
+  /** Opening hours: sent only when the owner set them or the firm had them (`hours: []` clears). */
+  is_24h?: boolean;
+  hours_note?: string | null;
+  hours?: FirmHour[];
 }
 
 /** An image of a firm or an article; `url` is relative to the API host (assetUrl()). */

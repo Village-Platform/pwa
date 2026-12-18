@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { toast } from "../../components/Toast.jsx";
-import { Dialog, ErrorBanner, FilterChipsRow, MessageBox, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
+import {
+  Badge,
+  Dialog,
+  ErrorBanner,
+  FilterChipsRow,
+  MessageBox,
+  ScreenTitle,
+  SkeletonRows,
+} from "../../components/ui.jsx";
 import { MAX_ITEMS, cartStore, itemCount, subtotalCents, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
 import { initialChoice, isComplete, toLine } from "../../lib/food/itemChoice";
 import { deliveryFeeText, isSimpleItem, itemPriceText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
+import { arabicNumber } from "../../lib/format";
 import { S } from "../../lib/strings";
 import ItemSheet from "./ItemSheet.jsx";
-import { CartBar, CartButton, OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
+import { AddCircle, CartBar, CartButton, OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
 import { useMenu } from "./useFood";
 
 /**
@@ -58,7 +68,10 @@ export default function Menu() {
     else setChoosing(initialChoice(item));
   };
   const openCart = () => nav("/food/cart", { state: { fromMenu: slug } });
-  const cartHere = orderingOn && cart?.restaurantSlug === slug ? cart : null;
+  const cartHere = orderingOn && cart?.restaurantSlug === slug && cart.lines.length > 0 ? cart : null;
+  // How many of each item this restaurant's cart holds, for the «في السلة» marks.
+  const inCart = new Map();
+  for (const l of cartHere?.lines ?? []) inCart.set(l.menuItemId, (inCart.get(l.menuItemId) ?? 0) + l.quantity);
 
   return (
     <div className={cartHere ? "pb-24" : "pb-6"}>
@@ -78,12 +91,20 @@ export default function Menu() {
             offline={offline}
             orderingOn={orderingOn}
             canOrder={canOrder}
+            inCart={inCart}
             onItem={onItem}
           />
         )}
       </PullToRefresh>
-      {/* This restaurant's cart, one tap away. */}
-      {cartHere && <CartBar count={itemCount(cartHere)} totalCents={subtotalCents(cartHere)} onClick={openCart} />}
+      {/* This restaurant's cart, one tap away: slides up with the first item. */}
+      {orderingOn && (
+        <CartBar
+          cart={cartHere}
+          count={itemCount(cartHere)}
+          totalCents={cartHere ? subtotalCents(cartHere) : 0}
+          onClick={openCart}
+        />
+      )}
       {choosing && (
         <ItemSheet
           choice={choosing}
@@ -108,7 +129,7 @@ export default function Menu() {
   );
 }
 
-function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, onItem }) {
+function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, inCart, onItem }) {
   const categories = menu.categories.filter((c) => c.items.length > 0);
   // Browsing only: "ordering soon" in place of "closed", which would promise an order later today.
   const note = !orderingOn ? S.foodOrderingSoonNote : !restaurantCanOrder(restaurant) ? S.foodClosedNote : null;
@@ -146,7 +167,13 @@ function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, onItem }
                 {category.name}
               </h2>
               {category.items.map((item) => (
-                <MenuItemRow key={item.id} item={item} canOrder={canOrder} onClick={() => onItem(item)} />
+                <MenuItemRow
+                  key={item.id}
+                  item={item}
+                  canOrder={canOrder}
+                  inCart={inCart.get(item.id) ?? 0}
+                  onClick={() => onItem(item)}
+                />
               ))}
             </section>
           ))
@@ -222,49 +249,72 @@ function useScrollSpy(categories) {
   return [current, jump, headerRef, bar];
 }
 
+/** The restaurant as a card: logo, name, address, and whether it takes orders and what delivery costs. */
 function RestaurantHeader({ restaurant }) {
   return (
-    <div className="flex items-center gap-3">
-      <RestaurantLogo url={restaurant.logo_url} size={64} />
+    <div className="flex items-center gap-3.5 rounded-[18px] border border-line bg-surface p-3.5">
+      <RestaurantLogo url={restaurant.logo_url} size={68} />
       <div className="flex-1 min-w-0 space-y-1">
+        <p className="truncate text-lg font-black">{restaurantName(restaurant)}</p>
         {restaurant.address?.trim() && (
-          <p dir="auto" className="text-[13px] text-muted">
-            {restaurant.address}
+          <p className="flex items-center gap-[3px] text-[13px] text-muted">
+            <Icon name="place" size={14} />
+            <span dir="auto" className="truncate">
+              {restaurant.address}
+            </span>
           </p>
         )}
         <div className="flex items-center gap-2">
           <OpenBadge open={restaurantCanOrder(restaurant)} />
-          <span className="text-xs text-muted">{deliveryFeeText(restaurant.delivery_fee_cents)}</span>
+          <span className="flex items-center gap-[3px] text-xs font-semibold">
+            <Icon name="delivery" size={16} className="text-brand" />
+            {deliveryFeeText(restaurant.delivery_fee_cents)}
+          </span>
         </div>
       </div>
     </div>
   );
 }
 
-/** Name, description, price ("من …" when sizes differ) and photo. A button only while it can be ordered. */
-function MenuItemRow({ item, canOrder, onClick }) {
+/**
+ * Name, description, price ("من …" when sizes differ) and photo, with a round + to add. An item already
+ * in the cart is framed in green with how many («٢ في السلة»), so a second tap is a choice, not a
+ * surprise. A button only while it can be ordered.
+ */
+function MenuItemRow({ item, canOrder, inCart, onClick }) {
+  const photo = item.photo_url?.trim();
   const body = (
     <>
       <div className="flex-1 min-w-0 space-y-1">
         <p className="font-bold text-[15px]">{item.name}</p>
-        {item.description.trim() && <p className="text-[13px] text-muted line-clamp-2">{item.description}</p>}
-        <div className="flex items-center">
-          <span className="flex-1 font-bold text-sm">{itemPriceText(item)}</span>
-          {canOrder && <span className="font-bold text-sm text-brand">{S.foodAdd}</span>}
+        {item.description.trim() && (
+          <p className="text-[13px] leading-[18px] text-muted line-clamp-2">{item.description}</p>
+        )}
+        <div className="flex items-center gap-2 pt-0.5">
+          <span className="font-black text-[15px]">{itemPriceText(item)}</span>
+          {inCart > 0 && <Badge tone="green">{S.foodInCart(arabicNumber(inCart))}</Badge>}
         </div>
       </div>
-      {item.photo_url?.trim() && (
-        <img
-          src={item.photo_url}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          className="w-[76px] h-[76px] rounded-xl object-cover bg-surface2 shrink-0"
-        />
+      {photo ? (
+        <span className="relative shrink-0">
+          <img
+            src={photo}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="block w-[92px] h-[92px] rounded-[14px] object-cover bg-surface2"
+          />
+          {canOrder && <AddCircle className="absolute -bottom-1.5 -end-1.5" />}
+        </span>
+      ) : (
+        canOrder && <AddCircle />
       )}
+      {canOrder && <span className="sr-only">{S.foodAddItem(item.name)}</span>}
     </>
   );
-  const className = "w-full min-h-[72px] flex items-center gap-3 rounded-2xl bg-surface p-3 text-start";
+  const className = `w-full min-h-[88px] flex items-center gap-3 rounded-2xl bg-surface p-3 text-start ${
+    inCart > 0 ? "border-[1.5px] border-primary" : "border border-line"
+  }`;
   return canOrder ? (
     <button type="button" onClick={onClick} className={`${className} active:bg-surface2`}>
       {body}

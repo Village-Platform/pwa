@@ -45,24 +45,13 @@ describe("TabBar", () => {
     expect(screen.getByRole("dialog", { name: S.addSheetTitle })).toBeInTheDocument();
   });
 
-  it("puts Food after Home when browsing is on: six slots", () => {
-    show({ features: { food_browsing: true }, dorfsys_api_url: URL });
-    expect(tabs()).toEqual([S.tabHome, S.tabFood, S.tabExplore, S.tabMarket, S.tabNews]);
-    expect(screen.getByRole("link", { name: S.tabFood })).toHaveAttribute("href", "/food");
-    expect(screen.getByRole("navigation").firstElementChild.children).toHaveLength(6);
-  });
-
-  it("shows Food for ordering alone (older flag)", () => {
-    show({ features: { food_ordering: true }, dorfsys_api_url: URL });
-    expect(tabs()).toContain(S.tabFood);
-  });
-
   it.each([
     ["unknown", null],
-    ["off", { features: {}, dorfsys_api_url: URL }],
-    ["without a DorfSys URL", { features: { food_browsing: true, food_ordering: true } }],
-  ])("hides Food while the config is %s", (_, config) => {
+    ["browsing on", { features: { food_browsing: true }, dorfsys_api_url: URL }],
+    ["ordering on", { features: { food_browsing: true, food_ordering: true }, dorfsys_api_url: URL }],
+  ])("never has a Food tab (food opens from Home and Explore): config %s", (_, config) => {
     show(config);
     expect(tabs()).toEqual([S.tabHome, S.tabExplore, S.tabMarket, S.tabNews]);
+    expect(screen.getByRole("navigation").firstElementChild.children).toHaveLength(5);
   });
 });

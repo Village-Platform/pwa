@@ -1,12 +1,20 @@
 import { useSyncExternalStore } from "react";
+import { S } from "./strings";
 
-// The looks a map can take, like Android's ui/components/MapStyles.kt: OpenStreetMap data drawn from
-// OpenFreeMap styles (free, no key). Credit "© OpenStreetMap contributors" wherever a map shows.
+// The looks a map can take, like Android's ui/components/MapStyles.kt. Streets, light and dark are
+// OpenStreetMap data drawn from OpenFreeMap styles (free, no key). Satellite is Esri World Imagery
+// (public tile service, no key) under the streets style's Arabic place and road names. Credit
+// `mapAttribution(style)` wherever a map shows.
 
-export type MapStyle = "streets" | "light" | "dark";
-export const MAP_STYLES: readonly MapStyle[] = ["streets", "light", "dark"];
+export type MapStyle = "streets" | "light" | "dark" | "satellite";
+export const MAP_STYLES: readonly MapStyle[] = ["streets", "light", "dark", "satellite"];
 
-const FILE: Record<MapStyle, string> = { streets: "liberty", light: "positron", dark: "dark" };
+// Satellite takes its labels from the streets style (withSatelliteImagery).
+const FILE: Record<MapStyle, string> = { streets: "liberty", light: "positron", dark: "dark", satellite: "liberty" };
+
+/** The credits a map in this style must show (OpenStreetMap's ODbL, and Esri's for the imagery). */
+export const mapAttribution = (style: MapStyle) =>
+  style === "satellite" ? S.mapAttributionSatellite : S.mapAttribution;
 
 /**
  * The style document's URL. `base` is a folder of OpenFreeMap-compatible styles (VITE_MAP_STYLES_URL,
@@ -48,6 +56,54 @@ export function withArabicLabels<T>(style: T, brightText = false): T {
     return brightText ? { ...relabelled, paint: { ...l.paint, ...BRIGHT_LABEL_PAINT } } : relabelled;
   });
   return { ...style, layers } as T;
+}
+
+/** Esri World Imagery: public tiles, no key; credited in mapAttribution("satellite"). */
+export const SATELLITE_TILES =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+
+const SATELLITE_SOURCE = "satellite";
+const satelliteSource = () => ({
+  type: "raster",
+  tiles: [SATELLITE_TILES],
+  tileSize: 256,
+  maxzoom: 19, // deeper zooms stretch the last level
+  // For the interactive map's credits control (the label layers' source brings OpenStreetMap's).
+  attribution: "© Esri, Maxar, Earthstar Geographics",
+});
+const satelliteLayer = () => ({ id: SATELLITE_SOURCE, type: "raster", source: SATELLITE_SOURCE });
+
+/** Imagery alone, for when the labels style can't be fetched (offline with nothing cached). */
+export const satelliteOnlyStyle = () => ({
+  version: 8 as const,
+  sources: { [SATELLITE_SOURCE]: satelliteSource() },
+  layers: [satelliteLayer()],
+});
+
+/**
+ * Hybrid satellite: the imagery as the bottom layer and, of `style` (an already relabelled OpenFreeMap
+ * style), only its labels (symbol layers), so place and road names stay in Arabic. Fills and lines are
+ * dropped: they would hide the imagery. Anything that is not a style comes back as the imagery alone.
+ * Pure: the input is not modified.
+ */
+export function withSatelliteImagery<T>(style: T): T {
+  if (!isObject(style) || !Array.isArray(style.layers)) return satelliteOnlyStyle() as T;
+  const sources = isObject(style.sources) ? style.sources : {};
+  const labels = style.layers.filter((l: unknown) => isObject(l) && l.type === "symbol");
+  return {
+    ...style,
+    sources: { ...sources, [SATELLITE_SOURCE]: satelliteSource() },
+    layers: [satelliteLayer(), ...labels],
+  } as T;
+}
+
+/**
+ * What every style the app loads goes through: Arabic names first; on the dark style and over the
+ * imagery, bright names on a dark halo.
+ */
+export function transformMapStyle<T>(style: MapStyle, next: T): T {
+  const relabelled = withArabicLabels(next, style === "dark" || style === "satellite");
+  return style === "satellite" ? withSatelliteImagery(relabelled) : relabelled;
 }
 
 // The user's pick, shared by every map in the app (Android SettingsStore.mapStyle).

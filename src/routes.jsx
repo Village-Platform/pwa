@@ -31,6 +31,9 @@ import FoodGate from "./features/food/FoodGate.jsx";
  *
  * Order does not matter: React Router ranks routes by specificity (/firms/new beats /firms/:id).
  * Tab order in the bar is set by components/TabBar.jsx, not here.
+ *
+ * Food delivery has no tab (it opens from Home and Explore), so its screens are never `tab`. Turning
+ * food off while one is open still sends the user Home: the foodTab guard (FoodGate) does that.
  */
 export const routes = [
   ...home,

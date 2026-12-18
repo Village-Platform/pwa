@@ -61,7 +61,7 @@ describe("Menu", () => {
     openAt("/food/restaurants/pizza");
     expect(await screen.findByRole("heading", { level: 1, name: "بيتزا حوا" })).toBeInTheDocument();
     expect(await screen.findByText(S.foodOrderingSoonNote)).toBeInTheDocument();
-    expect(screen.queryByText(S.foodAdd)).toBeNull();
+    expect(screen.queryByText(S.foodAddItem("مارجريتا"))).toBeNull();
     expect(screen.queryByRole("button", { name: /مارجريتا/ })).toBeNull();
   });
 
@@ -130,7 +130,9 @@ describe("Menu", () => {
     openAt("/food/restaurants/pizza");
     fireEvent.click(await screen.findByRole("button", { name: /بيتزا خضار/ }));
     const sheet = screen.getByRole("dialog", { name: "بيتزا خضار" });
-    expect(within(sheet).getByText(S.foodChooseSize)).toBeInTheDocument();
+    expect(within(sheet).getByRole("heading", { name: S.foodChooseSize })).toBeInTheDocument();
+    // Until a size is picked the button names what is missing.
+    expect(within(sheet).getByRole("button", { name: S.foodChooseSize })).toBeDisabled();
     expect(within(sheet).getByText(S.foodPickUpTo(2))).toBeInTheDocument();
     expect(within(sheet).getByText(S.foodRequired)).toBeInTheDocument();
     expect(within(sheet).getByText(S.foodOptional)).toBeInTheDocument();
@@ -167,6 +169,35 @@ describe("Menu", () => {
     expect(screen.getByRole("button", { name: S.foodCartDescription(2) })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: new RegExp(S.foodViewCart) }));
     expect(screen.getByTestId("where")).toHaveTextContent("/food/cart");
+  });
+
+  it("marks items already in the cart and names a missing required choice on the add button", async () => {
+    setFood({ ordering: true });
+    const withSauce = item({
+      id: 4,
+      name: "مكرونة",
+      option_groups: [
+        {
+          id: 8,
+          name: "الصوص",
+          required: true,
+          max_choices: 1,
+          options: [{ id: 80, name: "أحمر", price_delta_cents: 0 }],
+        },
+      ],
+    });
+    serve(restaurant(), [{ id: 1, name: "بيتزا", items: [item(), withSauce] }]);
+    openAt("/food/restaurants/pizza");
+    fireEvent.click(await screen.findByRole("button", { name: /مارجريتا/ }));
+    expect(screen.getByRole("button", { name: /مارجريتا/ })).toHaveTextContent(S.foodInCart("١"));
+
+    fireEvent.click(screen.getByRole("button", { name: /مكرونة/ }));
+    const sheet = screen.getByRole("dialog", { name: "مكرونة" });
+    expect(within(sheet).getByText(S.foodRequired)).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: S.foodChooseGroup("الصوص") })).toBeDisabled();
+    fireEvent.click(within(sheet).getByRole("radio", { name: /أحمر/ }));
+    expect(within(sheet).getByText(S.foodDone)).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: S.foodAddToCart("55 ج.م") })).toBeEnabled();
   });
 
   it("asks before replacing another restaurant's cart", async () => {
