@@ -143,6 +143,16 @@ export const S = {
   // verified-badges-ads
   /** On a firm the server put first in its category as an ad. */
   adTag: "إعلان",
+  // favorites
+  favoritesTitle: "المفضلة",
+  favoritesTabFirms: "أماكن",
+  favoritesTabListings: "السوق",
+  favoritesEmptyFirms: "مفيش أماكن محفوظة. دوس على القلب في أي مكان عشان تحفظه.",
+  /** For feat/marketplace-browse's saved listings tab. */
+  favoritesEmptyListings: "لسه ما حفظتش أي إعلان. دوس على القلب في أي إعلان عشان يظهر هنا.",
+  favoriteAdd: "ضيف للمفضلة",
+  favoriteRemove: "شيل من المفضلة",
+  loginToSave: "سجّل دخولك عشان تحفظ في المفضلة.",
   underReview: "تحت المراجعة",
 
   // Optional support and contact us (values from GET app_config)

@@ -9,6 +9,7 @@ import { routes as review } from "./features/review/routes.jsx";
 import { routes as users } from "./features/users/routes.jsx";
 import { routes as emergency } from "./features/emergency/routes";
 import { routes as support } from "./features/support/routes.jsx";
+import { routes as favorites } from "./features/favorites/routes.jsx";
 
 /**
  * Every screen, composed from the features. Each feature owns its screens and its `routes.jsx`
@@ -36,6 +37,7 @@ export const routes = [
   ...users,
   ...emergency,
   ...support,
+  ...favorites,
 ];
 
 const GUARDS = {

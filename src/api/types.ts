@@ -95,6 +95,8 @@ export interface FirmCan {
   destroy: boolean;
   moderate: boolean;
   review: boolean;
+  /** Signed in. Android does not read it: the heart shows to everyone and prompts guests. */
+  favorite: boolean;
 }
 
 export interface Firm {
@@ -118,6 +120,8 @@ export interface Firm {
   verified?: boolean;
   /** First in its category as an ad; only on category-filtered lists. */
   advertised?: boolean;
+  /** The signed-in user saved it (false for guests). The engagement store overlays this run's changes. */
+  is_favorite?: boolean;
   can?: Partial<FirmCan>;
 }
 
@@ -227,4 +231,12 @@ export interface EmergencyFilterDto {
 export interface EmergencyDirectoryDto {
   categories: EmergencyCategoryDto[];
   filters: EmergencyFilterDto[];
+}
+
+/** POST/DELETE <kind>s/:id/favorite → { data: FavoriteToggle } */
+export interface FavoriteToggle {
+  firm_id?: number;
+  listing_id?: number;
+  article_id?: number;
+  is_favorite: boolean;
 }

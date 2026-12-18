@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
+import FavoriteButton from "./FavoriteButton";
 import { S } from "../lib/strings";
 import { ApiError, assetUrl } from "../api/client";
 import { kindLabel, kindTone } from "../lib/format";
@@ -203,10 +204,14 @@ export function IconTile({ url, size = 48 }) {
   );
 }
 
-export function FirmRow({ firm, onClick }) {
+/**
+ * A firm card. `favorite` adds the heart at its end (Explore and Favorites; Home's featured row has
+ * none, like Android's FirmTile). The heart is a sibling of the row's button, not inside it.
+ */
+export function FirmRow({ firm, onClick, favorite = false }) {
   return (
-    <button onClick={onClick} className="w-full text-start">
-      <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
+    <SurfaceCard className="flex items-center overflow-hidden">
+      <button onClick={onClick} className="flex flex-1 min-w-0 items-center gap-3 p-3 text-start active:bg-surface2">
         <IconTile url={firm.category?.icon_url} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1 min-w-0">
@@ -222,8 +227,13 @@ export function FirmRow({ firm, onClick }) {
             <FirmSubtitle firm={firm} />
           )}
         </div>
-      </SurfaceCard>
-    </button>
+      </button>
+      {favorite && (
+        <div className="pe-2">
+          <FavoriteButton kind="firm" id={firm.id} server={firm.is_favorite} size={32} />
+        </div>
+      )}
+    </SurfaceCard>
   );
 }
 
