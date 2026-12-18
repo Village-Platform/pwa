@@ -8,6 +8,7 @@ import {
   FirmRow,
   FirmVerifiedBadge,
   FormField,
+  NewsRow,
   Segmented,
   VerifiedBadge,
 } from "@/components/ui.jsx";
@@ -133,5 +134,21 @@ describe("FirmRow", () => {
     render(<FirmRow firm={firm} />);
     expect(screen.queryByText(S.adTag)).toBeNull();
     expect(screen.queryByRole("img", { name: S.verified })).toBeNull();
+  });
+});
+
+describe("NewsRow", () => {
+  const article = { id: 1, kind: "news", author: { id: 3, name: "سعيد" } };
+
+  it("shows author · time instead of the kind badge", () => {
+    render(<NewsRow article={{ ...article, title: "افتتاح المدرسة", body: "نص" }} relative="من ساعة" />);
+    expect(screen.getByText("سعيد")).toBeInTheDocument();
+    expect(screen.getByText("من ساعة")).toBeInTheDocument();
+    expect(screen.queryByText(S.kind.news)).toBeNull();
+  });
+
+  it("leads with the text, once, when the article has no title", () => {
+    render(<NewsRow article={{ ...article, title: "", body: "اجتماع\n بكرة" }} relative="" />);
+    expect(screen.getAllByText("اجتماع بكرة")).toHaveLength(1);
   });
 });

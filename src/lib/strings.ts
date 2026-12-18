@@ -13,8 +13,10 @@ export const S = {
   exploreHint: "دوّر باسم المحل أو الخدمة…",
   sectionCategories: "الأقسام",
   featuredFirms: "أماكن مميزة",
-  sectionLatestNews: "آخر الأخبار",
   seeAll: "عرض الكل",
+  // home-news-cards
+  homeLatestNews: "آخر أخبار القرية",
+  homeAllNews: "كل الأخبار",
   all: "الكل",
   resultsCount: (n: number) => `${n} نتيجة`,
   noFirms: "مفيش منشآت في القسم ده لسه.",

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  displayTitle,
   formatDate,
   kindLabel,
   kindTone,
@@ -133,5 +134,21 @@ describe("notificationAction", () => {
     expect(notificationAction(n(undefined, "firm_approved"))).toBe("/my-firms");
     expect(notificationAction(n({ screen: "none" }, "new_article"))).toBe("/news");
     expect(notificationAction(n(undefined, "announcement"))).toBe("/notifications");
+  });
+});
+
+describe("displayTitle", () => {
+  it("keeps a title the author wrote", () => expect(displayTitle("افتتاح المدرسة", "نص الخبر")).toBe("افتتاح المدرسة"));
+  it("leads with the text when the title is blank", () => {
+    expect(displayTitle("", "اجتماع بكرة")).toBe("اجتماع بكرة");
+    expect(displayTitle("   ", "اجتماع بكرة")).toBe("اجتماع بكرة");
+    expect(displayTitle(null, null)).toBe("");
+  });
+  it("collapses whitespace", () => expect(displayTitle("", "  سطر\n\nتاني\t هنا ")).toBe("سطر تاني هنا"));
+  it("cuts long text at 60 characters with «…»", () => {
+    const out = displayTitle("", "أ".repeat(59) + " " + "ب".repeat(10));
+    expect(out).toBe("أ".repeat(59) + "…");
+    expect(displayTitle("", "ب".repeat(80), 10)).toBe("ب".repeat(10) + "…");
+    expect(displayTitle("", "ب".repeat(60))).toBe("ب".repeat(60));
   });
 });

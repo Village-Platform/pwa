@@ -4,7 +4,7 @@ import Icon from "./Icon.jsx";
 import FavoriteButton from "./FavoriteButton";
 import { S } from "../lib/strings";
 import { ApiError, assetUrl } from "../api/client";
-import { kindLabel, kindTone } from "../lib/format";
+import { displayTitle } from "../lib/format";
 import { asset } from "../lib/asset";
 import { errorAction } from "../lib/errors";
 import { useFlag } from "../lib/features";
@@ -85,13 +85,13 @@ export function SurfaceCard({ children, className = "", ...props }) {
   );
 }
 
-export function SectionHeader({ title, onSeeAll }) {
+export function SectionHeader({ title, onSeeAll, seeAllLabel = S.seeAll }) {
   return (
     <div className="flex items-center justify-between px-4 mt-6 mb-2">
       <h2 className="text-base font-bold">{title}</h2>
       {onSeeAll && (
         <button onClick={onSeeAll} className="text-sm font-semibold text-brand">
-          {S.seeAll}
+          {seeAllLabel}
         </button>
       )}
     </div>
@@ -261,13 +261,23 @@ export function NewsRow({ article, onClick, relative }) {
       <SurfaceCard className="p-3 active:bg-surface2">
         <div className="flex items-center gap-3">
           <IconTile size={50} />
-          <p className="flex-1 min-w-0 font-bold leading-snug line-clamp-2">{article.title}</p>
+          <p className="flex-1 min-w-0 font-bold leading-snug line-clamp-2">
+            {displayTitle(article.title, article.body)}
+          </p>
         </div>
-        {article.body?.trim() && <p className="text-sm text-muted mt-2 line-clamp-2">{article.body}</p>}
-        <div className="flex items-center gap-2 mt-2">
-          <Badge tone={kindTone(article.kind)}>{kindLabel(article.kind)}</Badge>
-          <span className="text-xs text-muted">{relative}</span>
-        </div>
+        {/* Without a title the body already leads as the title. */}
+        {article.title?.trim() && article.body?.trim() && (
+          <p className="text-sm text-muted mt-2 line-clamp-2">{article.body}</p>
+        )}
+        <p className="flex min-w-0 text-xs mt-2">
+          {article.author?.name && (
+            <>
+              <span className="min-w-0 truncate font-bold text-ink">{article.author.name}</span>
+              <span className="shrink-0 whitespace-pre text-muted"> · </span>
+            </>
+          )}
+          <span className="shrink-0 text-muted">{relative}</span>
+        </p>
       </SurfaceCard>
     </button>
   );
