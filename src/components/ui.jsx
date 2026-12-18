@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
+import FavoriteButton from "./FavoriteButton";
 import { S } from "../lib/strings";
 import { ApiError, assetUrl } from "../api/client";
 import { kindLabel, kindTone } from "../lib/format";
@@ -106,15 +107,30 @@ export function Badge({ children, tone = "green", icon }) {
 }
 
 /**
- * "موثّق" beside a person's name. Pass the API's `verified` flag (a super admin's grant, backend
- * #236); `undefined` from an older API renders nothing. A subscription never makes anyone verified.
+ * The verified check beside a person's name: an icon only, gold (Android `VerifiedBadge`). Pass the
+ * API's `verified` flag (a super admin's grant, backend #236); `undefined` from an older API renders
+ * nothing. A subscription never makes anyone verified.
  */
-export function VerifiedBadge({ verified }) {
+export function VerifiedBadge({ verified, size = 16 }) {
   return verified === true ? (
-    <Badge tone="brand" icon="verified">
-      {S.verified}
-    </Badge>
+    <span role="img" aria-label={S.verified} title={S.verified} className="inline-flex shrink-0 text-gold">
+      <Icon name="verified" size={size} />
+    </span>
   ) : null;
+}
+
+/** The same check beside a place's name, in brand green (Android `FirmVerifiedBadge`, `Firm.verified`). */
+export function FirmVerifiedBadge({ verified, size = 16 }) {
+  return verified === true ? (
+    <span role="img" aria-label={S.verified} title={S.verified} className="inline-flex shrink-0 text-brand">
+      <Icon name="verified" size={size} />
+    </span>
+  ) : null;
+}
+
+/** «إعلان» on a firm the server put first in its category as an ad (`Firm.advertised`, Android `AdBadge`). */
+export function AdBadge() {
+  return <Badge tone="gold">{S.adTag}</Badge>;
 }
 
 export function ErrorBanner({ error, onRetry }) {
@@ -177,17 +193,36 @@ export function IconTile({ url, size = 48 }) {
   );
 }
 
-export function FirmRow({ firm, onClick }) {
+/**
+ * A firm card. `favorite` adds the heart at its end (Explore and Favorites; Home's featured row has
+ * none, like Android's FirmTile). The heart is a sibling of the row's button, not inside it.
+ */
+export function FirmRow({ firm, onClick, favorite = false }) {
   return (
-    <button onClick={onClick} className="w-full text-start">
-      <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
+    <SurfaceCard className="flex items-center overflow-hidden">
+      <button onClick={onClick} className="flex flex-1 min-w-0 items-center gap-3 p-3 text-start active:bg-surface2">
         <IconTile url={firm.category?.icon_url} />
         <div className="flex-1 min-w-0">
-          <p className="font-bold truncate">{firm.name}</p>
-          <FirmSubtitle firm={firm} />
+          <div className="flex items-center gap-1 min-w-0">
+            <p className="font-bold truncate">{firm.name}</p>
+            <FirmVerifiedBadge verified={firm.verified} size={16} />
+          </div>
+          {firm.advertised ? (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <AdBadge />
+              <FirmSubtitle firm={firm} />
+            </div>
+          ) : (
+            <FirmSubtitle firm={firm} />
+          )}
         </div>
-      </SurfaceCard>
-    </button>
+      </button>
+      {favorite && (
+        <div className="pe-2">
+          <FavoriteButton kind="firm" id={firm.id} server={firm.is_favorite} size={32} />
+        </div>
+      )}
+    </SurfaceCard>
   );
 }
 

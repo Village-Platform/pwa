@@ -121,6 +121,19 @@ export const S = {
   deleteAccount: "حذف الحساب",
   /** A super admin's grant (`verified` from the API), never implied by a subscription. */
   verified: "موثّق",
+  // verified-badges-ads
+  /** On a firm the server put first in its category as an ad. */
+  adTag: "إعلان",
+  // favorites
+  favoritesTitle: "المفضلة",
+  favoritesTabFirms: "أماكن",
+  favoritesTabListings: "السوق",
+  favoritesEmptyFirms: "مفيش أماكن محفوظة. دوس على القلب في أي مكان عشان تحفظه.",
+  /** For feat/marketplace-browse's saved listings tab. */
+  favoritesEmptyListings: "لسه ما حفظتش أي إعلان. دوس على القلب في أي إعلان عشان يظهر هنا.",
+  favoriteAdd: "ضيف للمفضلة",
+  favoriteRemove: "شيل من المفضلة",
+  loginToSave: "سجّل دخولك عشان تحفظ في المفضلة.",
   subscriptionActive: "مشترك",
   underReview: "تحت المراجعة",
   noSubscription: "مفيش اشتراك شغّال",

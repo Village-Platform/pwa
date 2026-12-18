@@ -62,7 +62,7 @@ export default function Explore() {
         list={list}
         skeletons={[6, 2]}
         empty={query ? S.searchNoResults(query) : S.noFirms}
-        renderItem={(f) => <FirmRow key={f.id} firm={f} onClick={() => nav(`/firms/${f.id}`)} />}
+        renderItem={(f) => <FirmRow key={f.id} firm={f} favorite onClick={() => nav(`/firms/${f.id}`)} />}
       />
     </div>
   );

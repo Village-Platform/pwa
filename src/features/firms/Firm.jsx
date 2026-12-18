@@ -6,6 +6,7 @@ import { useSession } from "../../lib/session";
 import { firmStatusLabel, firmStatusTone, mapUrl, whatsappUrl } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
+import FavoriteButton from "../../components/FavoriteButton";
 import { track } from "../../lib/analytics";
 import ReviewControls from "../../components/ReviewControls.jsx";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
@@ -15,6 +16,7 @@ import {
   Badge,
   ErrorBanner,
   FirmSubtitle,
+  FirmVerifiedBadge,
   GhostButton,
   ScreenTitle,
   SkeletonRows,
@@ -81,13 +83,14 @@ export default function Firm() {
 
   return (
     <div className="pb-10">
-      {/* Photo header with the back / share buttons on top (Android SheetLayout). */}
+      {/* Photo header with the back / heart / share buttons on top (Android SheetLayout). */}
       <div className="relative h-[190px]">
         <img src={asset("brand/brand_scene.jpg")} alt="" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0 bg-black/30" />
         <div className="relative flex justify-between p-3 pt-safe">
           <Overlay onClick={back} label={S.back} icon="back" />
           <div className="flex gap-2">
+            <FavoriteButton kind="firm" id={firm.id} server={firm.is_favorite} overPhoto />
             <Overlay onClick={share} label={S.share} icon="share" />
             <OwnerItemMenu
               overPhoto
@@ -113,7 +116,10 @@ export default function Firm() {
           </p>
         )}
         <div className="space-y-0.5">
-          <h1 className="text-2xl font-black">{firm.name}</h1>
+          <div className="flex items-center gap-1.5">
+            <h1 className="text-2xl font-black">{firm.name}</h1>
+            <FirmVerifiedBadge verified={firm.verified} size={22} />
+          </div>
           <FirmSubtitle firm={firm} />
         </div>
 
