@@ -87,6 +87,63 @@ export interface HomeBanner {
   position?: number;
 }
 
+/** GET /home (backend Home::Feed): every Home section in one call. */
+export interface HomeDto {
+  /** The caller; null for guests. The only per-caller part of the answer. */
+  user: HomeUser | null;
+  categories: Category[];
+  latest_news: HomeNews;
+  new_in_market: HomeListing[];
+  featured_businesses: Firm[];
+  /** Home shortcuts. Android's Home card reads the full directory (GET emergency_numbers) instead. */
+  emergency_numbers: HomeEmergencyNumber[];
+}
+
+export interface HomeUser {
+  id: number;
+  first_name: string;
+  avatar_initial: string | null;
+  avatar_url: string | null;
+  unread_notifications_count: number;
+}
+
+/** The newest article in full, then the next ones short. */
+export interface HomeNews {
+  featured: Article | null;
+  items: HomeArticle[];
+}
+
+export interface HomeArticle {
+  id: number;
+  /** "" without one: lead with the excerpt. */
+  title: string;
+  kind: ArticleKind;
+  type_label?: string | null;
+  excerpt?: string | null;
+  cover_url?: string | null;
+  published_at: string | null;
+  author?: PublicUser | null;
+  comments_count?: number;
+}
+
+export interface HomeListing {
+  id: number;
+  title: string;
+  cover_thumb_url: string | null;
+  price: number | null;
+  price_type: string;
+  price_text?: string | null;
+  created_at: string | null;
+}
+
+export interface HomeEmergencyNumber {
+  id: number;
+  name: string;
+  number: string;
+  icon?: string | null;
+  home_label?: string | null;
+}
+
 export type FirmStatus = "pending" | "active" | "suspended";
 
 /** What the server lets the caller do with a record. A UI hint: the policy decides every request. */

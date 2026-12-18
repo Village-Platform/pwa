@@ -146,7 +146,7 @@ export default function HomeBanners({ banners }: { banners: HomeBanner[] }) {
   };
 
   return (
-    <section aria-label={S.homeBanners} className="mt-4">
+    <section aria-label={S.homeBanners} className="mt-[22px]">
       <div
         ref={trackRef}
         onScroll={onScroll}

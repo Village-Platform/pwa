@@ -11,6 +11,17 @@ vi.mock("@/api/endpoints", () => {
   const list = () => Promise.resolve({ data: [], meta: {} });
   return {
     Api: {
+      home: () =>
+        Promise.resolve({
+          data: {
+            user: null,
+            categories: [],
+            latest_news: { featured: null, items: [] },
+            new_in_market: [],
+            featured_businesses: [],
+            emergency_numbers: [],
+          },
+        }),
       categories: list,
       firms: list,
       articles: list,

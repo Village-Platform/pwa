@@ -88,9 +88,10 @@ export function SurfaceCard({ children, className = "", ...props }) {
   );
 }
 
-export function SectionHeader({ title, onSeeAll, seeAllLabel = S.seeAll }) {
+/** `className` replaces the default spacing (Home lays its sections out with its own gaps). */
+export function SectionHeader({ title, onSeeAll, seeAllLabel = S.seeAll, className = "px-4 mt-6 mb-2" }) {
   return (
-    <div className="flex items-center justify-between px-4 mt-6 mb-2">
+    <div className={`flex items-center justify-between ${className}`}>
       <h2 className="text-base font-bold">{title}</h2>
       {onSeeAll && (
         <button onClick={onSeeAll} className="text-sm font-semibold text-brand">
@@ -171,8 +172,18 @@ export function ErrorBanner({ error, onRetry }) {
   );
 }
 
-export function MessageBox({ text }) {
-  return <p className="text-center text-muted py-12 px-6">{text}</p>;
+/** Empty or error state; `onRetry` adds the faded logo and a retry button (Android MessageBox). */
+export function MessageBox({ text, onRetry = undefined }) {
+  if (!onRetry) return <p className="text-center text-muted py-12 px-6">{text}</p>;
+  return (
+    <div className="flex flex-col items-center text-center py-10 px-6" role="alert">
+      <BrandMark className="w-[72px] h-[72px] object-contain opacity-25" />
+      <p className="mt-3 text-sm text-muted">{text}</p>
+      <GhostButton type="button" onClick={onRetry} className="mt-4 w-[180px]">
+        {S.retry}
+      </GhostButton>
+    </div>
+  );
 }
 
 export function SkeletonRows({ count = 5 }) {

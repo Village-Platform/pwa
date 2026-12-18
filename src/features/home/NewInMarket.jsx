@@ -10,24 +10,25 @@ const NEW_LISTING = "/market/new";
 const CARD = "w-40 shrink-0";
 
 /**
- * «جديد في السوق» on Home (Android HomeScreen NewInMarket): the newest listings, then a card that
- * starts a new listing. Shown even with no listings (or a failed call), so the market is found from
- * Home; placeholder cards while it loads. `market` is a useLoad of the listings.
+ * «جديد في السوق» on Home (Android HomeScreen NewInMarket): the newest listings (GET /home's
+ * new_in_market), then a card that starts a new listing. Shown even with no listings, so the market is
+ * found from Home; while Home loads, the placeholder cards of Android's MarketSkeleton.
  */
-export default function NewInMarket({ market }) {
+export default function NewInMarket({ listings, loading = false }) {
   const nav = useNavigate();
   const { user } = useSession();
   const onSell = () => (user ? nav(NEW_LISTING) : nav("/login", { state: { from: NEW_LISTING } }));
 
-  if (market.loading && !market.data) {
+  if (loading) {
     return (
-      <div className="flex gap-3 overflow-hidden px-4 mt-6" aria-label={S.loading}>
+      <div className="flex gap-2.5 overflow-hidden px-4 mt-[22px]" aria-label={S.loading}>
         {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className={`${CARD} rounded-2xl bg-surface border border-line overflow-hidden`}>
+          <div key={i} className="w-[146px] shrink-0 rounded-2xl bg-surface border border-line overflow-hidden">
             <div className="h-[120px] bg-surface2 animate-pulse" />
-            <div className="p-2.5 space-y-2">
-              <div className="h-3.5 rounded bg-surface2 animate-pulse" />
-              <div className="h-3.5 w-2/3 rounded bg-surface2 animate-pulse" />
+            <div className="p-3 space-y-2">
+              <div className="h-3.5 rounded-md bg-surface2 animate-pulse" />
+              <div className="h-3.5 w-[70px] rounded-md bg-surface2 animate-pulse" />
+              <div className="h-2.5 w-[50px] rounded-md bg-surface2 animate-pulse" />
             </div>
           </div>
         ))}
@@ -36,10 +37,10 @@ export default function NewInMarket({ market }) {
   }
 
   return (
-    <section>
-      <SectionHeader title={S.marketNewInMarket} onSeeAll={() => nav("/market")} />
+    <section className="mt-[22px] space-y-3">
+      <SectionHeader title={S.marketNewInMarket} onSeeAll={() => nav("/market")} className="px-4" />
       <div className="flex gap-3 overflow-x-auto no-scrollbar px-4">
-        {(market.data || []).map((l) => (
+        {listings.map((l) => (
           <div key={l.id} className={`${CARD} flex`}>
             <ListingCard listing={l} hideCondition onClick={() => nav(`/market/${l.id}`)} />
           </div>
