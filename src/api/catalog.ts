@@ -14,13 +14,30 @@ export const isPublished = (a: Pick<Article, "review_status" | "published_at">, 
 // Public reading: categories, firms, articles. Works for guests.
 export const catalog = {
   categories: () => api<Page<Category>>("categories", { query: { per_page: 50 } }),
+  /** `categoryIds` filters by several categories (ransack `f[category_id_in][]`, Explore's filter);
+      `categoryId` is the older single-category param. Both make the server put advertised firms first. */
   firms: ({
     q,
     categoryId,
+    categoryIds,
     page = 1,
     perPage = 20,
-  }: { q?: string; categoryId?: number | null; page?: number; perPage?: number } = {}) =>
-    api<Page<Firm>>("firms", { query: { q, category_id: categoryId, page, per_page: perPage } }),
+  }: {
+    q?: string;
+    categoryId?: number | null;
+    categoryIds?: readonly number[];
+    page?: number;
+    perPage?: number;
+  } = {}) =>
+    api<Page<Firm>>("firms", {
+      query: {
+        q,
+        category_id: categoryId,
+        "f[category_id_in][]": categoryIds?.length ? categoryIds : undefined,
+        page,
+        per_page: perPage,
+      },
+    }),
   firm: (id: number | string) => api<Envelope<Firm>>(`firms/${id}`),
   articles: ({ kind, page = 1, perPage = 20 }: { kind?: string | null; page?: number; perPage?: number } = {}) =>
     api<Page<Article>>("articles", { query: { kind, page, per_page: perPage } }).then((res) => ({

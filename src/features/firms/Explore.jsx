@@ -1,16 +1,21 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useState } from "react";
+import Icon from "../../components/Icon.jsx";
 import { Api } from "../../api/endpoints";
 import { useDebounced, useLoad, usePaged } from "../../lib/hooks";
 import { S } from "../../lib/strings";
 import PagedList from "../../components/PagedList.jsx";
 import { FilterChipsRow, FirmRow, ScreenTitle, SearchPill } from "../../components/ui.jsx";
+import FilterSheet from "./FilterSheet.jsx";
+import { formatCategoryIds, parseCategoryIds } from "./categoryIds";
 
 export default function Explore() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
-  const categoryParam = Number(params.get("category"));
-  const categoryId = Number.isInteger(categoryParam) && categoryParam > 0 ? categoryParam : null;
+  // The category filter lives in the URL too (?category=3,7, sorted), like Android's multi-select.
+  const categoryKey = formatCategoryIds(parseCategoryIds(params.get("category")));
+  const categoryIds = parseCategoryIds(categoryKey);
+  const [sheetOpen, setSheetOpen] = useState(false);
   // The search lives in the URL (?q=), so Back from a firm returns to the same results.
   const [q, setQ] = useState(() => params.get("q") ?? "");
   const query = useDebounced(q.trim());
@@ -29,41 +34,86 @@ export default function Explore() {
   }, [query, urlQuery, setParams]);
 
   const cats = useLoad(() => Api.categories().then((r) => r.data));
-  const list = usePaged((page) => Api.firms({ q: query, categoryId, page }), [query, categoryId]);
+  const list = usePaged(
+    (page) => Api.firms({ q: query, categoryIds: parseCategoryIds(categoryKey), page }),
+    [query, categoryKey],
+  );
 
   const chips = [{ value: null, label: S.all }, ...(cats.data || []).map((c) => ({ value: c.id, label: c.name }))];
+  const setCategories = (ids) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        const value = formatCategoryIds(ids);
+        if (value) next.set("category", value);
+        else next.delete("category");
+        next.delete("focus");
+        return next;
+      },
+      { replace: true },
+    );
 
   return (
     <div className="pb-6">
       <ScreenTitle title={S.tabExplore} back={false} />
-      <div className="px-4 pt-3">
-        <SearchPill value={q} onChange={setQ} placeholder={S.exploreHint} autoFocus={params.get("focus") === "1"} />
+      <div className="px-4 pt-3 flex items-center gap-2">
+        <div className="flex-1 min-w-0">
+          <SearchPill value={q} onChange={setQ} placeholder={S.exploreHint} autoFocus={params.get("focus") === "1"} />
+        </div>
+        <FilterButton count={categoryIds.length} onClick={() => setSheetOpen(true)} />
       </div>
       <FilterChipsRow
         items={chips}
-        selected={categoryId}
-        onSelect={(v) =>
-          setParams(
-            (p) => {
-              const next = new URLSearchParams(p);
-              if (v) next.set("category", String(v));
-              else next.delete("category");
-              next.delete("focus");
-              return next;
-            },
-            { replace: true },
-          )
-        }
+        // «الكل» is on when no category is picked; a chip picks its category alone.
+        selected={categoryIds.length ? categoryIds : [null]}
+        onSelect={(v) => setCategories(v ? [v] : [])}
+        scrollToSelected
       />
       {!list.loading && !list.error && list.items.length > 0 && (
-        <p className="px-4 text-sm text-muted mb-2">{S.resultsCount(list.total)}</p>
+        <p className="px-4 text-sm text-muted mb-2">{S.exploreCount(list.total)}</p>
       )}
       <PagedList
         list={list}
         skeletons={[6, 2]}
-        empty={query ? S.searchNoResults(query) : S.noFirms}
+        empty={<p className="text-center text-muted py-12 px-6 whitespace-pre-line">{S.exploreEmpty}</p>}
         renderItem={(f) => <FirmRow key={f.id} firm={f} favorite onClick={() => nav(`/firms/${f.id}`)} />}
       />
+      {sheetOpen && (
+        <FilterSheet
+          categories={cats.data || []}
+          selected={categoryIds}
+          onClose={() => setSheetOpen(false)}
+          onApply={(ids) => {
+            setSheetOpen(false);
+            setCategories(ids);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Round «فلتر» button beside the search; filled with a gold count badge while categories are picked. */
+function FilterButton({ count, onClick }) {
+  const on = count > 0;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={on ? `${S.exploreFilters} (${count})` : S.exploreFilters}
+      className={`relative shrink-0 w-[52px] h-[52px] rounded-full grid place-items-center border ${
+        on ? "bg-primary text-onPrimary border-primary" : "bg-surface2 text-ink border-line"
+      }`}
+    >
+      <Icon name="tune" />
+      {on && (
+        <span
+          aria-hidden="true"
+          className="absolute top-1 end-1 min-w-[18px] h-[18px] px-1 rounded-full bg-gold text-onGold text-[11px] font-bold grid place-items-center"
+        >
+          {count}
+        </span>
+      )}
+    </button>
   );
 }

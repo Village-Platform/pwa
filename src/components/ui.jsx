@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
 import FavoriteButton from "./FavoriteButton";
@@ -262,11 +262,19 @@ export function NewsRow({ article, onClick, relative }) {
   );
 }
 
-export function FilterChipsRow({ items, selected, onSelect }) {
+/** `selected` is one value, or an array of values when several chips can be on at once (Explore's
+    filter). `scrollToSelected` brings the first selected chip into view when the selection changes. */
+export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = false }) {
+  const row = useRef(null);
+  const selectionKey = JSON.stringify(selected ?? null);
+  useEffect(() => {
+    if (!scrollToSelected) return;
+    row.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [scrollToSelected, selectionKey, items.length]);
   return (
-    <div className="flex gap-2 overflow-x-auto no-scrollbar px-4 py-2">
+    <div ref={row} className="flex gap-2 overflow-x-auto no-scrollbar px-4 py-2">
       {items.map((it) => {
-        const on = it.value === selected;
+        const on = Array.isArray(selected) ? selected.includes(it.value) : it.value === selected;
         return (
           <button
             type="button"
