@@ -7,10 +7,12 @@ import { startAppConfig } from "./lib/appConfig";
 import { initAnalytics, installErrorReporting, setAnalyticsUser } from "./lib/analytics";
 import { refreshPush } from "./lib/push";
 import { session } from "./lib/session";
+import { startSupportPrompt } from "./lib/supportPrompt";
 import "./index.css";
 
 initTheme();
 startAppConfig();
+startSupportPrompt();
 // Firebase (Analytics, push). Each does nothing when the build has no Firebase config.
 initAnalytics();
 installErrorReporting();

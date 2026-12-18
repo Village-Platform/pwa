@@ -9,6 +9,7 @@ import { S } from "./lib/strings";
 import { MessageBox, ScreenTitle } from "./components/ui.jsx";
 import { routes, guarded, TAB_PATHS } from "./routes.jsx";
 import Welcome, { welcomeDone } from "./features/welcome/Welcome.jsx";
+import { SupportPromptHost } from "./features/support/SupportPromptSheet.jsx";
 
 function Shell() {
   const { pathname } = useLocation();
@@ -60,6 +61,7 @@ function Shell() {
       </ErrorBoundary>
       {showTabs && <TabBar />}
       <ToastHost />
+      <SupportPromptHost />
     </div>
   );
 }

@@ -137,6 +137,15 @@ export const S = {
   contactFacebook: "صفحتنا على فيسبوك",
   contactWhatsapp: "كلمنا واتساب",
 
+  // Support invitations: the Home and profile card, and the sheet after a good moment
+  supportCardTitle: "ادعم أجهور الكبرى",
+  supportCardBody: "التطبيق مجاني لكل أهل البلد، ودعمك بيساعدنا نكمّل ونطوّره.",
+  supportCardClose: "اقفل",
+  supportPromptTitle: "مبسوط من التطبيق؟",
+  supportPromptBody: "أجهور الكبرى مجاني وهيفضل مجاني. لو حابب، دعم بسيط منك بيساعدنا نكمّل ونضيف خدمات جديدة.",
+  supportPromptAction: "ادعمنا",
+  supportPromptLater: "مش دلوقتي",
+
   // Firms (owner)
   editFirm: "تعديل النشاط",
   manageFirm: "إدارة النشاط",

@@ -18,10 +18,16 @@ import {
   SkeletonRows,
 } from "../../components/ui.jsx";
 import { asset } from "../../lib/asset";
+import { track } from "../../lib/analytics";
+import { useSupport } from "../../lib/appConfig";
+import { hideHomeCard, useHomeSupportCardVisible } from "../../lib/supportPrompt";
+import SupportCard from "../support/SupportCard.jsx";
 
 export default function Home() {
   const nav = useNavigate();
   const { user } = useSession();
+  const support = useSupport();
+  const supportCardVisible = useHomeSupportCardVisible();
 
   const cats = useLoad(() => Api.categories().then((r) => r.data));
   // Featured firms and news are bonus sections: the page still works if they fail.
@@ -125,6 +131,22 @@ export default function Home() {
         {(firms.loading || news.loading) && !firms.data && (
           <div className="mt-4">
             <SkeletonRows count={3} />
+          </div>
+        )}
+
+        {/* After the news, before the emergency card; closing it hides it for 30 days. */}
+        {support && supportCardVisible && !(firms.loading && !firms.data) && !(news.loading && !news.data) && (
+          <div className="px-4 mt-6">
+            <SupportCard
+              onOpen={() => {
+                track("support_prompt", { placement: "home", action: "open" });
+                nav("/support");
+              }}
+              onClose={() => {
+                hideHomeCard();
+                track("support_prompt", { placement: "home", action: "close" });
+              }}
+            />
           </div>
         )}
       </div>

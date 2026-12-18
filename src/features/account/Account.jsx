@@ -13,6 +13,7 @@ import { APP_VERSION } from "../../lib/version";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
+import SupportCard from "../support/SupportCard.jsx";
 import {
   AlertBox,
   Badge,
@@ -75,6 +76,7 @@ function GuestProfile({ onAbout, onAppearance }) {
       <GhostButton className="w-full" onClick={() => nav("/register", { state: { from: "/account" } })}>
         {S.register}
       </GhostButton>
+      <ProfileSupportCard />
       <InstallBanner />
       <SurfaceCard className="overflow-hidden divide-y divide-line">
         <Row icon="bell" label={S.notifications} onClick={() => nav("/notifications")} />
@@ -125,6 +127,7 @@ function Profile({ user, onAbout, onAppearance }) {
 
       <div className="p-4 space-y-3.5">
         {!data && profile.error && <ErrorBanner error={profile.error} onRetry={profile.reload} />}
+        <ProfileSupportCard />
         <InstallBanner />
         <SurfaceCard className="overflow-hidden divide-y divide-line">
           <Row
@@ -168,6 +171,20 @@ function Profile({ user, onAbout, onAppearance }) {
         />
       )}
     </>
+  );
+}
+
+/** «ادعم أجهور الكبرى» under the profile header or the sign-in buttons, while support is offered. */
+function ProfileSupportCard() {
+  const nav = useNavigate();
+  if (!useSupport()) return null;
+  return (
+    <SupportCard
+      onOpen={() => {
+        track("support_prompt", { placement: "profile", action: "open" });
+        nav("/support");
+      }}
+    />
   );
 }
 

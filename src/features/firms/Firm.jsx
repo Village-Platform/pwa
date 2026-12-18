@@ -7,6 +7,7 @@ import { firmStatusLabel, firmStatusTone, mapUrl, whatsappUrl } from "../../lib/
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import { track } from "../../lib/analytics";
+import { recordPositive } from "../../lib/supportPrompt";
 import ReviewControls from "../../components/ReviewControls.jsx";
 import { toast } from "../../components/Toast.jsx";
 import {
@@ -224,6 +225,7 @@ function ManageControls({ firm, can, onEdit, onChanged, onDeleted }) {
             setConfirm(false);
             run(async () => {
               await Api.deleteFirm(firm.id);
+              recordPositive();
               onDeleted();
             });
           }}
