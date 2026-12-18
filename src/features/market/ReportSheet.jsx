@@ -32,7 +32,7 @@ export default function ReportSheet({ listingId, onClose }) {
   };
 
   return (
-    <Modal title={S.listingReportTitle} onClose={onClose}>
+    <Modal sheet title={S.listingReportTitle} onClose={onClose}>
       <div role="radiogroup" aria-label={S.listingReportTitle} className="mt-3 space-y-1">
         {REASONS.map((r) => (
           <label key={r} className="flex items-center gap-3 h-11 px-1 rounded-lg active:bg-surface2">

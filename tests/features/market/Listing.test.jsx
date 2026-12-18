@@ -75,13 +75,13 @@ describe("Listing", () => {
     expect(screen.getByText("محمود")).toBeInTheDocument();
     expect(screen.getByText("عضو من يناير ٢٠٢٦ · ٣ إعلانات")).toBeInTheDocument();
     expect(screen.getByText(S.listingSafetyNote)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: S.listingPhoto(1, 2) })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.listingPhoto("١", "٢") })).toBeInTheDocument();
   });
 
   it("opens the photo viewer", async () => {
     mockApi();
     open();
-    fireEvent.click(await screen.findByRole("button", { name: S.listingPhoto(2, 2) }));
+    fireEvent.click(await screen.findByRole("button", { name: S.listingPhoto("٢", "٢") }));
     expect(screen.getByRole("dialog", { name: S.viewPhoto })).toBeInTheDocument();
     expect(screen.getByText(S.imageCounter(2, 2))).toBeInTheDocument();
   });

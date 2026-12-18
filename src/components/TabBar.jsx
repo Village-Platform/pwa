@@ -12,7 +12,7 @@ const ADD = "add";
 const TABS = [
   { to: "/", icon: "home", iconOn: "homeFilled", label: S.tabHome, end: true },
   // Food sits after Home while the server lets this user browse restaurants (Android foodTabOn).
-  { to: "/food", icon: "restaurant", iconOn: "restaurant", label: S.tabFood, when: "foodTab" },
+  { to: "/food", icon: "restaurant", iconOn: "restaurantFilled", label: S.tabFood, when: "foodTab" },
   { to: "/explore", icon: "explore", iconOn: "exploreFilled", label: S.tabExplore },
   ADD,
   { to: "/market", icon: "shoppingBag", iconOn: "shoppingBagFilled", label: S.tabMarket },

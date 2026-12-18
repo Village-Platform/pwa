@@ -1,13 +1,9 @@
 import { S } from "./strings";
 import type { PriceType } from "../api/types";
+import { arabicNumber } from "./format";
 
 // Marketplace wording and numbers (Android ui/components/Common.kt: listingPrice, listingCountLabel,
 // displayTitle, formatMonthYear). Pure functions, so the screens stay thin.
-
-const numberFormat = new Intl.NumberFormat("ar-EG", { useGrouping: true });
-
-/** 4500 → «٤٬٥٠٠» (Arabic-Indic digits, Arabic thousands separator). */
-export const arabicNumber = (n: number) => numberFormat.format(n);
 
 /**
  * A price for cards and the listing page: «ببلاش / هدية» when free, else «٤٬٥٠٠ ج», with «قابل

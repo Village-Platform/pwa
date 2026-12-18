@@ -118,8 +118,8 @@ describe("Home header and search", () => {
     mockHomeFetch(undefined, { notifications: () => json(200, { data: [], meta: { unread_count: 12 } }) });
     open();
     expect(screen.getByRole("heading", { name: "عبد الله" })).toBeInTheDocument();
-    const bell = await screen.findByRole("button", { name: S.notificationsUnreadDescription("12") });
-    expect(bell).toHaveTextContent("9+");
+    const bell = await screen.findByRole("button", { name: S.notificationsUnreadDescription("١٢") });
+    expect(bell).toHaveTextContent("٩+");
   });
 });
 

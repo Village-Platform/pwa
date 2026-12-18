@@ -1,5 +1,5 @@
 import { formatDate } from "../../lib/format";
-import { arabicNumber } from "../../lib/market";
+import { arabicNumber } from "../../lib/format";
 import { S } from "../../lib/strings";
 import type { ListingStatus, MyListing } from "../../api/types";
 

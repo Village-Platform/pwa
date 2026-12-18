@@ -180,8 +180,9 @@ function ContactRow({ contact: c }: { contact: EmergencyContact }) {
           <EmergencyIcon icon={c.icon} />
         </span>
         <span className="flex-1 min-w-0">
-          <span className="block font-semibold truncate">{c.name}</span>
-          <span dir="ltr" className="block text-end font-bold text-muted">
+          {/* bodyMedium semibold ink over a titleMedium bold number in muted (Android EmergencyContactRow). */}
+          <span className="block text-sm font-semibold truncate">{c.name}</span>
+          <span dir="ltr" className="block mt-0.5 text-end font-bold text-muted">
             {c.number}
           </span>
         </span>
@@ -193,16 +194,17 @@ function ContactRow({ contact: c }: { contact: EmergencyContact }) {
         </span>
       </a>
       {c.alternative && (
-        <div className="flex items-center gap-2 ps-[54px] text-sm text-muted">
-          <span>{S.emergencyAlternative}</span>
-          <span dir="ltr" className="font-bold" onContextMenu={copyOnContextMenu(c.alternative)}>
+        <div className="flex items-center ps-[54px] text-muted">
+          <span className="text-[11px] me-1">{S.emergencyAlternative}</span>
+          <span dir="ltr" className="text-sm font-semibold me-1.5" onContextMenu={copyOnContextMenu(c.alternative)}>
             {c.alternative}
           </span>
           <a
             href={`tel:${c.alternative}`}
             aria-label={S.emergencyCallLabel(c.name, c.alternative)}
-            className="ms-auto min-h-10 px-3 rounded-full bg-brand/10 text-brand font-bold grid place-items-center"
+            className="min-h-10 px-2 rounded-full text-brand text-xs font-bold flex items-center gap-[3px] active:bg-brand/10"
           >
+            <Icon name="phone" size={16} />
             {S.emergencyCallAction}
           </a>
         </div>

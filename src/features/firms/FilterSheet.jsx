@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { S } from "../../lib/strings";
-import { useModal } from "../../lib/useModal";
-import { GoldButton, IconTile } from "../../components/ui.jsx";
+import { GoldButton, IconTile, Modal } from "../../components/ui.jsx";
 
 /**
  * Explore's filter (Android ExploreFilterSheet): a bottom sheet with a checklist of categories.
@@ -9,7 +8,6 @@ import { GoldButton, IconTile } from "../../components/ui.jsx";
  */
 export default function FilterSheet({ categories, selected, onApply, onClose }) {
   const [picked, setPicked] = useState(() => new Set(selected));
-  const ref = useModal(onClose);
   const titleId = useId();
   const toggle = (id) =>
     setPicked((prev) => {
@@ -20,17 +18,8 @@ export default function FilterSheet({ categories, selected, onApply, onClose }) 
     });
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center" onClick={onClose}>
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="w-full max-w-lg rounded-t-3xl bg-surface px-5 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] outline-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden="true" />
+    <Modal sheet labelledBy={titleId} onClose={onClose}>
+      <div className="overflow-y-auto px-5 pb-5">
         <div className="flex items-center justify-between">
           <h3 id={titleId} className="text-lg font-bold">
             {S.exploreFilters}
@@ -65,6 +54,6 @@ export default function FilterSheet({ categories, selected, onApply, onClose }) 
           {S.exploreFiltersApply}
         </GoldButton>
       </div>
-    </div>
+    </Modal>
   );
 }

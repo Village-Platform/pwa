@@ -3,7 +3,7 @@ import type { EmergencyIconKey } from "./directory";
 
 // The drawing for each server icon key: the same table as Android's ui/emergency/EmergencyContactIcon.kt.
 const ICONS: Record<EmergencyIconKey, string> = {
-  phone: "phone",
+  phone: "phoneOutline",
   ambulance: "medicalServices",
   police: "localPolice",
   fire: "localFireDepartment",
@@ -20,7 +20,7 @@ const ICONS: Record<EmergencyIconKey, string> = {
   health: "medicalServices",
   support: "supportAgent",
   complaints: "reportProblem",
-  telecom: "phone",
+  telecom: "phoneOutline",
 };
 
 export default function EmergencyIcon({ icon, size }: { icon: EmergencyIconKey; size?: number }) {

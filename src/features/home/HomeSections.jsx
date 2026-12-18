@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { assetUrl } from "../../api/client";
-import { greeting } from "../../lib/format";
+import { arabicNumber, greeting, unreadBadge } from "../../lib/format";
 import { S } from "../../lib/strings";
 import FirmTile from "../../components/FirmTile.jsx";
 import Icon from "../../components/Icon.jsx";
@@ -28,14 +28,14 @@ export function HomeHeader({ user, firstName, unread, onNotifications }) {
   );
 }
 
-/** 42 circle on surface; the unread count in a 20 gold circle, «9+» above nine. */
+/** 42 circle on surface; the unread count in a 20 gold circle in Arabic digits, «٩+» above nine. */
 function BellButton({ unread, onClick }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="relative shrink-0 w-[42px] h-[42px] rounded-full bg-surface border border-line grid place-items-center text-ink"
-      aria-label={unread > 0 ? S.notificationsUnreadDescription(String(unread)) : S.notifications}
+      aria-label={unread > 0 ? S.notificationsUnreadDescription(arabicNumber(unread)) : S.notifications}
     >
       <Icon name="bell" size={22} />
       {unread > 0 && (
@@ -43,7 +43,7 @@ function BellButton({ unread, onClick }) {
           aria-hidden="true"
           className="absolute -top-1 -inset-e-1 w-5 h-5 rounded-full bg-gold text-onGold text-[11px] font-bold grid place-items-center"
         >
-          {unread > 9 ? "9+" : unread}
+          {unreadBadge(unread)}
         </span>
       )}
     </button>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { arabicDigits, distanceText, retryAfterText } from "@/lib/food/format";
+import { distanceText, retryAfterText } from "@/lib/food/format";
+import { arabicDigits } from "@/lib/format";
 import { S } from "@/lib/strings";
 
 describe("retryAfterText", () => {

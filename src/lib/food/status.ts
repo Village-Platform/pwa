@@ -49,7 +49,7 @@ export function statusIcon(status: string): { icon: string; className: string } 
     case OUT_FOR_DELIVERY:
       return { icon: "delivery", className: "text-brand" };
     case DELIVERED:
-      return { icon: "checkCircle", className: "text-ok" };
+      return { icon: "checkCircleOutline", className: "text-ok" };
     case CANCELLED:
       return { icon: "cancel", className: "text-muted" };
     default:

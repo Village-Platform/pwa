@@ -69,9 +69,11 @@ describe("AddSheet", () => {
     expect(screen.getByText("login page")).toBeInTheDocument();
   });
 
+  // Android's AddSheet keeps a ✕ beside its title, unlike the other sheets; the drag handle sits above.
   it("closes from its close button", () => {
     renderAt();
     open();
+    expect(screen.getByTestId("sheet-handle")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: S.close }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });

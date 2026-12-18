@@ -44,7 +44,7 @@ function AddSheet({ onClose }) {
   const titleId = useId();
   return (
     <Modal sheet labelledBy={titleId} onClose={onClose}>
-      <div className="overflow-y-auto px-4 pt-5 pb-7 space-y-3">
+      <div className="overflow-y-auto px-4 pb-7 space-y-3">
         <div className="flex items-center gap-2 px-1">
           <div className="flex-1 min-w-0 space-y-0.5">
             <h3 id={titleId} className="text-2xl font-black">

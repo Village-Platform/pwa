@@ -8,13 +8,14 @@ import { LetterAvatar } from "./ui.jsx";
 /**
  * A person's picture, or the first letter of their name when there is none or it fails to load
  * (Android UserAvatar). `user` is a User or a PublicUser: `{ name, avatar_url }`. With `onClick` it is a
- * button that opens the picture.
+ * button that opens the picture. A rounded square by default (edit profile); `round` makes it a circle,
+ * as Android clips it everywhere else (حسابي, profiles, posts, comments, the owner card).
  */
-export default function UserAvatar({ user, size = 56, onClick = undefined }) {
+export default function UserAvatar({ user, size = 56, round = false, onClick = undefined }) {
   const url = assetUrl(user?.avatar_url);
   // Remember which URL failed, so a new picture gets its own try.
   const [failed, setFailed] = useState(null);
-  const radius = size * 0.28;
+  const radius = round ? "50%" : size * 0.28;
   const face =
     url && failed !== url ? (
       <img
@@ -27,7 +28,7 @@ export default function UserAvatar({ user, size = 56, onClick = undefined }) {
         onError={() => setFailed(url)}
       />
     ) : (
-      <LetterAvatar name={user?.name} size={size} />
+      <LetterAvatar name={user?.name} size={size} round={round} />
     );
   if (!onClick) return face;
   return (
@@ -57,7 +58,7 @@ export function ProfileAvatar({ user, size = 42 }) {
       className="shrink-0 rounded-full overflow-hidden grid place-items-center bg-surface2 text-muted"
       style={{ width: size, height: size }}
     >
-      {user ? <UserAvatar user={user} size={size} /> : <Icon name="person" size={size * 0.5} />}
+      {user ? <UserAvatar user={user} size={size} round /> : <Icon name="person" size={size * 0.5} />}
     </button>
   );
 }

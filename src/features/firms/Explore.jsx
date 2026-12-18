@@ -9,7 +9,7 @@ import PagedList from "../../components/PagedList.jsx";
 import { ProfileAvatar } from "../../components/UserAvatar.jsx";
 import { CategoryImage, FilterChipsRow, ScreenTitle, SearchPill } from "../../components/ui.jsx";
 import FirmCard from "../../components/FirmCard.jsx";
-import { arabicNumber } from "../../lib/market";
+import { arabicNumber } from "../../lib/format";
 import FilterSheet from "./FilterSheet.jsx";
 import { formatCategoryIds, parseCategoryIds } from "./categoryIds";
 

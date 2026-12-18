@@ -260,7 +260,7 @@ function CommentCard({
             onClick={() => nav(`/users/${author.id}`)}
             className="min-w-0 flex-1 flex items-center gap-2 text-start"
           >
-            <UserAvatar user={author} size={36} />
+            <UserAvatar user={author} size={36} round />
             <CommentByline name={name} verified={author.verified} comment={comment} />
           </button>
         ) : (

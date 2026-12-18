@@ -5,7 +5,7 @@ import { S } from "./strings";
 export const REACTIONS = [
   { key: "like", icon: "thumbUp", label: S.reactLike, color: "#0E6648" },
   { key: "love", icon: "favorite", label: S.reactLove, color: "#D84B5B" },
-  { key: "pray", icon: "volunteerActivism", label: S.reactPray, color: "#C48A34" },
+  { key: "pray", icon: "volunteerActivismFilled", label: S.reactPray, color: "#C48A34" },
 ] as const satisfies readonly { key: ReactionKind; icon: string; label: string; color: string }[];
 
 export type ReactionInfo = (typeof REACTIONS)[number];

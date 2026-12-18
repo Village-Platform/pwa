@@ -173,16 +173,16 @@ function Profile({ user, onAbout, onAppearance }) {
 
       <div className="px-4 -mt-[50px] relative">
         <div className="relative inline-block">
-          <div className="bg-page p-1" style={{ borderRadius: AVATAR * 0.28 + 4 }}>
+          {/* A circle in a 4 px ring of the page colour (Android AccountScreen). */}
+          <div className="bg-page p-1 rounded-full">
             <button
               type="button"
               // With a picture it opens full screen; without one, Edit profile (where it is set).
               onClick={user.avatar_url ? () => setViewing(true) : () => nav("/edit-profile")}
               aria-label={user.avatar_url ? S.viewPhoto : S.changePhoto}
-              className="block"
-              style={{ borderRadius: (AVATAR - 8) * 0.28 }}
+              className="block rounded-full"
             >
-              <UserAvatar user={user} size={AVATAR - 8} />
+              <UserAvatar user={user} size={AVATAR - 8} round />
             </button>
           </div>
           <button
@@ -253,7 +253,7 @@ function Profile({ user, onAbout, onAppearance }) {
           label={S.tabFavorites}
           onSelect={() => setTab("favorites")}
         />
-        <ProfileTab on={tab === "posts"} icon="news" label={S.tabMyPosts} onSelect={() => setTab("posts")} />
+        <ProfileTab on={tab === "posts"} icon="article" label={S.tabMyPosts} onSelect={() => setTab("posts")} />
       </div>
 
       <div role="tabpanel" className="px-4 pt-3">

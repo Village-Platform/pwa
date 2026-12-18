@@ -4,12 +4,12 @@ import UserAvatar from "./UserAvatar.jsx";
 import { BrandMark, SurfaceCard, VerifiedBadge } from "./ui.jsx";
 import { assetUrl } from "../api/client";
 import { useEngagement, withEngagement } from "../lib/engagement";
-import { collapseWhitespace, relativeTime } from "../lib/format";
+import { arabicDigits, arabicNumber, collapseWhitespace, relativeTime } from "../lib/format";
 
 /**
  * A news post as a card (Android `HomeNewsCard`, #72): the author with the verified check, the time,
  * the comment count when there are comments, the title if the author wrote one, the text, and a
- * thumbnail of the first photo. No kind badge.
+ * thumbnail of the first photo. No kind badge. The time and the count in Arabic digits, as on Android.
  *
  * `post` is a full `Article` (`body`, `attachments`) or the short shape of `GET /home`'s
  * `latest_news.items` (`excerpt`, `cover_url`), so Home can move to that endpoint without changes here.
@@ -26,7 +26,7 @@ export default function PostCard({ post, onClick, onAuthor }) {
   const byline = author && (
     <>
       <span className="shrink-0 me-2">
-        <UserAvatar user={author} size={32} />
+        <UserAvatar user={author} size={32} round />
       </span>
       <span className="min-w-0 truncate text-sm font-bold text-ink">{author.name}</span>
       <span className="ms-1">
@@ -37,11 +37,11 @@ export default function PostCard({ post, onClick, onAuthor }) {
   );
   const meta = (
     <>
-      <span className="shrink-0 text-muted">{relativeTime(post.published_at || post.created_at)}</span>
+      <span className="shrink-0 text-muted">{arabicDigits(relativeTime(post.published_at || post.created_at))}</span>
       {comments > 0 && (
         <span className="ms-auto shrink-0 flex items-center gap-1 ps-2 text-muted" data-testid="comments-count">
           <Icon name="chatBubbleOutline" size={14} />
-          {comments}
+          {arabicNumber(comments)}
         </span>
       )}
     </>
