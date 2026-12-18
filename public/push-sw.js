@@ -4,7 +4,8 @@
 // use the app's modules.
 //
 // Payload (docs/architecture/integrations.md): a `notification` block (title, body) and string `data`
-// with `screen` (none, article, firm, category, subscription) and `id`.
+// with `screen` (none, article, firm, category, subscription, food_order) and `id` (for food_order, the
+// order's tracking token).
 
 const scope = new URL(self.registration.scope); // e.g. https://village-platform.github.io/pwa/
 const base = scope.pathname; // "/pwa/"
@@ -22,6 +23,8 @@ function pathFor(data) {
       return id ? `explore?category=${id}` : "explore";
     case "subscription":
       return "payments";
+    case "food_order":
+      return id ? `food/orders/${encodeURIComponent(id)}` : "notifications";
     default:
       return "notifications";
   }
@@ -37,8 +40,15 @@ self.addEventListener("push", (event) => {
   const data = payload.data || {};
   const notification = payload.notification || {};
   const title = notification.title || data.title || "أجهور الكبرى";
+  // A food order changed: an open order screen for it refreshes at once (Android foodOrderUpdates).
+  const tellWindows =
+    data.screen === "food_order" && data.id
+      ? clients
+          .matchAll({ type: "window", includeUncontrolled: true })
+          .then((windows) => windows.forEach((w) => w.postMessage({ type: "food_order", id: data.id })))
+      : Promise.resolve();
   event.waitUntil(
-    self.registration.showNotification(title, {
+    tellWindows.then(() => self.registration.showNotification(title, {
       body: notification.body || data.body || "",
       icon: `${base}icons/icon-192.png`,
       badge: `${base}icons/favicon-32.png`,
@@ -46,15 +56,22 @@ self.addEventListener("push", (event) => {
       lang: "ar",
       tag: data.notification_id || data.campaign_id || undefined,
       data,
-    }),
+    })),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(pathFor(event.notification.data), scope).href;
+  const data = event.notification.data || {};
+  const url = new URL(pathFor(data), scope).href;
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      // That order already on screen: refresh it there instead of loading it again.
+      const same = data.screen === "food_order" && data.id && windows.find((w) => w.url === url);
+      if (same) {
+        same.postMessage({ type: "food_order", id: data.id });
+        return same.focus();
+      }
       const open = windows.find((w) => w.url.startsWith(scope.href));
       if (open) return open.focus().then((w) => w.navigate(url));
       return clients.openWindow(url);

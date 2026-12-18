@@ -7,6 +7,7 @@ import { useLoad } from "../../lib/hooks";
 import { detachPush } from "../../lib/push";
 import { session, useSession } from "../../lib/session";
 import { useFlag } from "../../lib/features";
+import { useFoodFlags } from "../../lib/food/flags";
 import { APP_VERSION } from "../../lib/version";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
@@ -88,6 +89,7 @@ function GuestProfile({ onAbout, onAppearance }) {
 function Profile({ user, onAbout, onAppearance }) {
   const nav = useNavigate();
   const plansOn = useFlag("plans");
+  const foodOrderingOn = useFoodFlags().ordering === true;
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   // Each time the profile is shown: role / subscription / firms may have changed on the server.
@@ -138,6 +140,7 @@ function Profile({ user, onAbout, onAppearance }) {
         ) : null}
         <InstallBanner />
         <SurfaceCard className="overflow-hidden divide-y divide-line">
+          {foodOrderingOn && <Row icon="receipt" label={S.foodMyOrders} onClick={() => nav("/food/orders")} />}
           <Row
             icon="storefront"
             label={S.myFirms}

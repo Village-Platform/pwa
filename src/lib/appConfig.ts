@@ -113,6 +113,11 @@ export function startAppConfig() {
   session.subscribe(() => {
     if (currentOwner() === owner) return;
     owner = currentOwner();
+    // Until the new caller's answer lands: their own saved one, else unknown (gates stay open). Never the
+    // previous caller's: a guest's food_ordering=false would close the order a signed-out push tap
+    // returns to after sign-in (Android #91), since flags are per user.
+    saved = load();
+    publish(saved ? saved.config : null);
     refreshAppConfig(true);
   });
 }

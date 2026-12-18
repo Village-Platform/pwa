@@ -294,6 +294,77 @@ export interface FoodPlacedOrder {
   status_url: string;
 }
 
+/**
+ * An order status: pending, received, preparing, ready, out_for_delivery, delivered, cancelled.
+ * Kept as a string: a status DorfSys adds later must not break the screens (lib/food/status.ts).
+ */
+export type FoodOrderStatus = string;
+
+/** One row of GET aghour/me/orders. */
+export interface FoodOrderSummary {
+  tracking_token: string;
+  restaurant_slug: string;
+  restaurant_name: string;
+  status: FoodOrderStatus;
+  cancel_reason: string | null;
+  total_cents: number;
+  created_at: string | null;
+}
+
+/** GET aghour/me/orders: 20 a page, newest first; `next_before` is the next page's cursor, null at the end. */
+export interface FoodMyOrders {
+  orders: FoodOrderSummary[];
+  next_before: string | null;
+}
+
+export interface FoodOrderLine {
+  name: string;
+  quantity: number;
+  unit_price_cents: number;
+  variant: { name: string; name_ar: string } | null;
+  options: { group_name: string; name: string; price_delta_cents: number }[];
+}
+
+/**
+ * GET aghour/orders/{token} (the user's own orders only) and the answer of POST public/orders/{token}/cancel.
+ * `steps`: when the order reached each status, null when it has not. The delivery address and pin come
+ * only from the aghour route.
+ */
+export interface FoodOrder {
+  status: FoodOrderStatus;
+  cancel_reason: string | null;
+  restaurant_slug: string;
+  created_at: string | null;
+  steps: Record<string, string | null>;
+  items: FoodOrderLine[];
+  subtotal_cents: number;
+  delivery_fee_cents: number;
+  service_fee_cents: number;
+  total_cents: number;
+  restaurant_name: string;
+  restaurant_phone: string | null;
+  delivery_address: string | null;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+}
+
+/** GET aghour/orders/{token}/tracking (inside `data`): only while the order is out for delivery. */
+export interface FoodTracking {
+  status: FoodOrderStatus;
+  /** First name only. */
+  driver: { first_name: string | null } | null;
+  /** Null when the driver sent no fix in the last 5 minutes. */
+  position: FoodPosition | null;
+  /** Straight line to the delivery pin; null without a pin or a position. */
+  distance_m: number | null;
+}
+
+export interface FoodPosition {
+  lat: number;
+  lng: number;
+  recorded_at: string | null;
+}
+
 /** POST dorfsys/token (our backend): a JWT DorfSys accepts for this user, ~15 minutes. */
 export interface DorfsysToken {
   token: string;

@@ -45,6 +45,11 @@ describe("route registry", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/explore?category=12");
   });
 
+  it("keeps the food order screens behind ordering and an account", () => {
+    expect(routes.find((r) => r.path === "/food/orders").guards).toEqual(["foodOrdering", "user"]);
+    expect(routes.find((r) => r.path === "/food/orders/:token").guards).toEqual(["foodOrdering", "user"]);
+  });
+
   it("keeps reviewer screens behind the reviewer guard", () => {
     expect(routes.find((r) => r.path === "/review").guards).toEqual(["reviewer"]);
   });

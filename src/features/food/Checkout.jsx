@@ -9,7 +9,7 @@ import DeliveryPin from "./DeliveryPin.jsx";
 import { AlertText, Totals } from "./parts.jsx";
 import { useCheckout } from "./useCheckout";
 
-/** The order screen of a tracking token. TODO(feat/food-orders): the screen itself. */
+/** The order screen of a tracking token (Order.jsx). */
 export const orderPath = (token) => `/food/orders/${encodeURIComponent(token)}`;
 
 /**

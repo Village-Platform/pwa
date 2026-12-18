@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { cartStore } from "@/lib/food/cart";
 import { invalidateDorfsysToken } from "@/lib/food/token";
@@ -133,8 +133,9 @@ describe("Checkout", () => {
     expect(screen.getByText(S.foodAddressRequired)).toBeInTheDocument();
     fireEvent.change(screen.getByPlaceholderText(S.foodAddressHint), { target: { value: "شارع المدرسة" } });
     fireEvent.click(place);
-    expect(await screen.findByText(S.foodOrderTitle)).toBeInTheDocument();
-    expect(screen.getByTestId("where")).toHaveTextContent("/food/orders/trk");
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/food/orders/trk"));
+    // The order screen is titled with the restaurant until the order loads.
+    expect(screen.getByRole("heading", { name: "بيتزا حوا" })).toBeInTheDocument();
     expect(cartStore.get()).toBeNull();
     unmount();
     // Back from the order screen lands on the emptied cart once: it leaves for the restaurants.
