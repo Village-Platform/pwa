@@ -5,7 +5,7 @@ import { track } from "../../lib/analytics";
 import { session } from "../../lib/session";
 import { normalizeDigits, validPhone } from "../../lib/format";
 import { S } from "../../lib/strings";
-import { BrandMark, ErrorBanner, FormField, GoldButton, ScreenTitle } from "../../components/ui.jsx";
+import { BrandLogo, ErrorBanner, FormField, GoldButton, ScreenTitle } from "../../components/ui.jsx";
 
 // <form onSubmit> handler for a useForm form.
 const onSubmit = (form) => (e) => {
@@ -45,7 +45,7 @@ export function Login() {
       <ScreenTitle title={S.login} />
       <form onSubmit={onSubmit(form)} className="px-4 pt-6 space-y-4 max-w-md mx-auto" noValidate>
         <div className="flex flex-col items-center gap-2 mb-2">
-          <BrandMark className="h-16" />
+          <BrandLogo className="h-28" />
           <h2 className="text-2xl font-extrabold">{S.loginTitle}</h2>
           <p className="text-muted">{S.loginHint}</p>
         </div>

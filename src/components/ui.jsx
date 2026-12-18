@@ -171,8 +171,21 @@ export function ErrorBanner({ error, onRetry }) {
   );
 }
 
-export function MessageBox({ text }) {
-  return <p className="text-center text-muted py-12 px-6">{text}</p>;
+/** Empty or failed state (Android MessageBox): the faded logo mark, the message, and an optional retry. */
+export function MessageBox({ text, onRetry = undefined }) {
+  return (
+    <div className="flex flex-col items-center py-10 px-6 text-center">
+      <span className="opacity-25" aria-hidden="true">
+        <BrandMark className="h-[72px] w-[72px] object-contain" />
+      </span>
+      <p className="mt-3 text-sm text-muted whitespace-pre-line">{text}</p>
+      {onRetry && (
+        <GhostButton className="mt-4 w-[180px]" onClick={onRetry}>
+          {S.retry}
+        </GhostButton>
+      )}
+    </div>
+  );
 }
 
 export function SkeletonRows({ count = 5 }) {
@@ -567,6 +580,16 @@ export function FormPage({
         </form>
       )}
     </div>
+  );
+}
+
+/** The logo with the «أجهور الكبرى / تطبيق القرية» wordmark (Android BrandLogo): sign-in, guest profile, about. */
+export function BrandLogo({ className = "h-28" }) {
+  return (
+    <>
+      <img src={asset("brand/logo_green.png")} alt="" className={`${className} w-auto dark:hidden`} />
+      <img src={asset("brand/logo_cream.png")} alt="" className={`${className} w-auto hidden dark:block`} />
+    </>
   );
 }
 

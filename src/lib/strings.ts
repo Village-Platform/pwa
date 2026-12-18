@@ -149,7 +149,7 @@ export const S = {
   benefitFirms: "ضيف منشأتك عشان أهل البلد يوصلولك",
   benefitNotifications: "تابع إشعارات اشتراكك وأخبار البلد",
   benefitFree: "التصفح ببلاش ومش محتاج حساب",
-  appearanceMenu: "المظهر (فاتح / داكن)",
+  appearanceMenu: "المظهر",
   roleSuperAdmin: "سوبر أدمن",
   ok: "تمام",
   featureUnavailable: "الخدمة دي مش متاحة دلوقتي.",

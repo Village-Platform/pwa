@@ -25,7 +25,7 @@ import SupportCard from "../support/SupportCard.jsx";
 import {
   AlertBox,
   Badge,
-  BrandMark,
+  BrandLogo,
   CheckLine,
   Dialog,
   ErrorBanner,
@@ -58,7 +58,7 @@ export default function Account() {
       {about && (
         <AlertBox body={`${S.aboutAppBody}\n${APP_VERSION}`} onClose={() => setAbout(false)}>
           <div className="flex justify-center mb-3">
-            <BrandMark className="h-24" />
+            <BrandLogo className="h-[110px]" />
           </div>
         </AlertBox>
       )}
@@ -75,7 +75,7 @@ function GuestProfile({ onAbout, onAppearance }) {
       <ScreenTitle title={S.tabAccount} />
       <div className="px-5 pt-2 space-y-4">
         <div className="flex justify-center">
-          <BrandMark className="h-28" />
+          <BrandLogo className="h-28" />
         </div>
         <h2 className="text-2xl font-black">{S.guestProfileTitle}</h2>
         <p className="text-muted">{S.guestProfileBodyFull}</p>
