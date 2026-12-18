@@ -7,7 +7,7 @@ import { track } from "../../lib/analytics";
 import { useForm } from "../../lib/useForm";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
-import LocationPicker from "./LocationPicker.jsx";
+import LocationPicker from "./LocationPicker";
 import { toast } from "../../components/Toast.jsx";
 import {
   AlertBox,
