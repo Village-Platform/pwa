@@ -6,17 +6,35 @@ import { formatDate, kindLabel, kindTone } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import ReviewControls from "../../components/ReviewControls.jsx";
+import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
+import { toast } from "../../components/Toast.jsx";
+import { canDelete, canEdit } from "../../lib/access";
+import { useSession } from "../../lib/session";
 import { Badge, ErrorBanner, ScreenTitle, SkeletonRows, VerifiedBadge } from "../../components/ui.jsx";
 
 export default function Article() {
   const { id } = useParams();
   const nav = useNavigate();
+  const { user } = useSession();
+  const [deleting, setDeleting] = useState(false);
   const { data: loaded, error, loading, reload } = useLoad(() => Api.article(id).then((r) => r.data), [id]);
   const [override, setOverride] = useState(null); // article after approve / reject
   const a = override?.id === loaded?.id ? override : loaded;
 
   const shareArticle = useShare();
   const share = () => shareArticle({ title: a.title });
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await Api.deleteArticle(a.id);
+      toast(S.deleted);
+      if (history.length > 1) nav(-1);
+      else nav("/news", { replace: true });
+    } catch (e) {
+      toast(e.message);
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="pb-8">
@@ -25,15 +43,18 @@ export default function Article() {
         action={
           a && (
             <div className="flex">
-              {/* The author (while it is under review) or the super admin; the server sends `can`. */}
-              {a.can?.update && (
-                <button onClick={() => nav(`/articles/${a.id}/edit`)} className="px-3 text-sm font-bold text-brand">
-                  {S.edit}
-                </button>
-              )}
               <button onClick={share} className="p-2 rounded-full active:bg-surface2" aria-label={S.share}>
                 <Icon name="share" />
               </button>
+              {/* The author (while it is under review) or the super admin; the server sends `can`. */}
+              <OwnerItemMenu
+                label={S.manageArticle}
+                deleteTitle={S.deleteArticleTitle}
+                deleteBody={S.deleteArticleBody(a.title)}
+                onEdit={canEdit(a, user) ? () => nav(`/articles/${a.id}/edit`) : null}
+                onDelete={canDelete(a, user) ? remove : null}
+                busy={deleting}
+              />
             </div>
           )
         }

@@ -6,17 +6,8 @@ import { track } from "../../lib/analytics";
 import { useForm } from "../../lib/useForm";
 import { S } from "../../lib/strings";
 import { toast } from "../../components/Toast.jsx";
-import {
-  AlertBox,
-  DangerButton,
-  Dialog,
-  FieldLabel,
-  FormField,
-  FormPage,
-  Segmented,
-  SwitchRow,
-  TextArea,
-} from "../../components/ui.jsx";
+import SubmissionSent from "../../components/SubmissionSent.jsx";
+import { AlertBox, FieldLabel, FormField, FormPage, Segmented, SwitchRow, TextArea } from "../../components/ui.jsx";
 
 const KINDS = ["news", "deaths"];
 /** A kind the form offers; older `article` / `announcement` posts (and anything unknown) become news. */
@@ -28,9 +19,8 @@ export default function ArticleForm() {
   const articleId = id ? Number(id) : null;
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const [reviewDialog, setReviewDialog] = useState(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState({ busy: false, error: null });
+  const [reviewDialog, setReviewDialog] = useState(null); // saved id: an edit sent for review, or a draft
+  const [sentId, setSentId] = useState(null); // a new article sent for review: the "sent" screen
 
   const load = useLoad(
     () => (articleId ? Api.article(articleId).then((r) => r.data) : Promise.resolve(null)),
@@ -39,8 +29,9 @@ export default function ArticleForm() {
 
   const done = (savedId) => (articleId ? nav(-1) : nav(`/news/${savedId}`, { replace: true }));
 
+  const initial = { title: "", body: "", kind: formKind(params.get("kind")), published: true, publishedAt: null };
   const form = useForm({
-    initial: { title: "", body: "", kind: formKind(params.get("kind")), published: true, publishedAt: null },
+    initial,
     validate: (f) => {
       const errs = {};
       if (!f.title.trim()) errs.title = S.errorRequired;
@@ -55,7 +46,9 @@ export default function ArticleForm() {
     },
     onSuccess: (res) => {
       track("article_submit", { mode: articleId ? "edit" : "create", kind: res.data.kind });
-      if (res.data.review_status === "pending" || !res.data.published_at) setReviewDialog(res.data.id);
+      // A new article waiting for review gets the "sent" screen (Android ArticleFormScreen).
+      if (!articleId && res.data.review_status === "pending") setSentId(res.data.id);
+      else if (res.data.review_status === "pending" || !res.data.published_at) setReviewDialog(res.data.id);
       else {
         toast(S.saved);
         done(res.data.id);
@@ -77,19 +70,23 @@ export default function ArticleForm() {
     });
   }, [loaded, reset]);
 
-  const remove = async () => {
-    setConfirmDelete(false);
-    setDeleting({ busy: true, error: null });
-    try {
-      await Api.deleteArticle(articleId);
-      toast(S.deleted);
-      // The article page under the form is gone too.
-      nav("/news", { replace: true });
-    } catch (error) {
-      setDeleting({ busy: false, error });
-    }
-  };
-  const busy = form.busy || deleting.busy;
+  if (sentId) {
+    return (
+      <SubmissionSent
+        title={S.articleSentTitle}
+        body={S.articleSentBody(S.submissionPending)}
+        highlight={S.submissionPending}
+        primaryLabel={S.articleSentView}
+        onPrimary={() => nav(`/news/${sentId}`, { replace: true })}
+        secondaryLabel={S.articleSentAddAnother}
+        onSecondary={() => {
+          reset(initial);
+          setSentId(null);
+        }}
+        onClose={() => (history.length > 1 ? nav(-1) : nav("/", { replace: true }))}
+      />
+    );
+  }
 
   return (
     <>
@@ -98,16 +95,9 @@ export default function ArticleForm() {
         loading={!!articleId && load.loading && !load.data}
         loadError={load.error && !load.data ? load.error : null}
         onRetry={load.reload}
-        error={form.error || deleting.error}
-        submitting={busy}
+        error={form.error}
+        submitting={form.busy}
         onSave={form.save}
-        extra={
-          articleId && (
-            <DangerButton type="button" className="w-full" onClick={() => setConfirmDelete(true)} disabled={busy}>
-              {S.delete}
-            </DangerButton>
-          )
-        }
       >
         <FormField
           label={S.articleTitle}
@@ -143,16 +133,6 @@ export default function ArticleForm() {
             setReviewDialog(null);
             done(savedId);
           }}
-        />
-      )}
-      {confirmDelete && (
-        <Dialog
-          danger
-          title={S.deleteArticleTitle}
-          body={S.deleteArticleBody(f.title)}
-          confirm={S.delete}
-          onConfirm={remove}
-          onCancel={() => setConfirmDelete(false)}
         />
       )}
     </>

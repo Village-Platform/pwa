@@ -116,4 +116,22 @@ describe("FirmForm", () => {
     expect(screen.getByText(S.errorCoordinates)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([, i]) => i?.method === "POST")).toBe(false);
   });
+
+  it("shows the sent screen for a new firm waiting for review", async () => {
+    mockApi(json(201, { data: { id: 42, status: "pending" } }));
+    open();
+    await fillAndSave();
+    expect(await screen.findByRole("heading", { name: S.firmSentTitle })).toBeInTheDocument();
+    expect(screen.getByText(S.submissionPending)).toHaveClass("text-goldInk");
+    fireEvent.click(screen.getByRole("button", { name: S.firmSentView }));
+    expect(await screen.findByText("firm page")).toBeInTheDocument();
+  });
+
+  it("starts an empty form from the sent screen", async () => {
+    mockApi(json(201, { data: { id: 42, status: "pending" } }));
+    open();
+    await fillAndSave();
+    fireEvent.click(await screen.findByRole("button", { name: S.firmSentAddAnother }));
+    expect(await screen.findByLabelText(new RegExp(S.firmName))).toHaveValue("");
+  });
 });

@@ -74,4 +74,22 @@ describe("ArticleForm", () => {
     await waitFor(() => expect(screen.getByLabelText(new RegExp(S.articleTitle))).toHaveValue(ARTICLE.title));
     expect(kindButton(S.kind.news)).toHaveAttribute("aria-pressed", "true");
   });
+
+  it("shows the sent screen for a new post waiting for review, and can start another", async () => {
+    spy.mockImplementation(async () => json(201, { data: { ...ARTICLE, id: 9, review_status: "pending" } }));
+    open("/articles/new?kind=deaths");
+    fireEvent.change(screen.getByLabelText(new RegExp(S.articleTitle)), { target: { value: "وفاة الحاج محمد" } });
+    fireEvent.change(screen.getByLabelText(new RegExp(S.articleBody)), { target: { value: "العزاء في الدوار" } });
+    fireEvent.click(screen.getByRole("button", { name: S.save }));
+    expect(await screen.findByRole("heading", { name: S.articleSentTitle })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.articleSentAddAnother }));
+    expect(screen.getByLabelText(new RegExp(S.articleTitle))).toHaveValue("");
+    expect(kindButton(S.kind.deaths)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("no longer offers delete in the form (the article page menu does)", async () => {
+    open("/articles/5/edit");
+    await waitFor(() => expect(screen.getByLabelText(new RegExp(S.articleTitle))).toHaveValue(ARTICLE.title));
+    expect(screen.queryByRole("button", { name: S.delete })).not.toBeInTheDocument();
+  });
 });
