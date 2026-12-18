@@ -42,6 +42,16 @@ export interface PublicUser {
   verified?: boolean;
 }
 
+/** `GET /users/:id` (`PublicUserSerializer.render`): the card plus the public profile page's numbers. */
+export interface PublicUserProfile extends PublicUser {
+  /** When the account was made (a timestamp). */
+  joined_at: string;
+  /** Live firms only. */
+  firms_count: number;
+  /** Published articles only. */
+  articles_count: number;
+}
+
 /** Fields of `PATCH /me`. */
 export interface UserUpdate {
   name?: string;

@@ -8,6 +8,7 @@ import { articleShareText, deepLink, shareSignature } from "../../lib/shareTexts
 import Icon from "../../components/Icon.jsx";
 import LinkifiedText from "../../components/LinkifiedText";
 import ReviewControls from "../../components/ReviewControls.jsx";
+import UserAvatar from "../../components/UserAvatar.jsx";
 import { Badge, ErrorBanner, ScreenTitle, SkeletonRows, VerifiedBadge } from "../../components/ui.jsx";
 
 export default function Article() {
@@ -56,10 +57,19 @@ export default function Article() {
             <span className="text-sm text-muted">{formatDate(a.published_at)}</span>
           </div>
           <h2 className="text-2xl font-extrabold leading-snug mt-3">{a.title}</h2>
-          <div className="flex items-center gap-1.5 mt-1">
-            <p className="text-sm text-muted">{a.author?.name}</p>
-            <VerifiedBadge verified={a.author?.verified} />
-          </div>
+          {a.author && (
+            <button
+              type="button"
+              onClick={() => nav(`/users/${a.author.id}`)}
+              className="flex items-center gap-2.5 mt-3 text-start max-w-full"
+            >
+              <UserAvatar user={a.author} size={44} />
+              <span className="flex items-center gap-1.5 min-w-0">
+                <span className="font-bold truncate">{a.author.name}</span>
+                <VerifiedBadge verified={a.author.verified} />
+              </span>
+            </button>
+          )}
           {/* Plain text from the API, rendered as text (never as HTML). */}
           <LinkifiedText text={a.body ?? ""} className="mt-5 leading-loose whitespace-pre-line text-[17px]" />
           {a.rejection_reason && a.review_status === "rejected" && (

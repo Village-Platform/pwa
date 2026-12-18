@@ -105,7 +105,7 @@ export default defineConfig({
             // app_config is left out: it differs per user, and lib/appConfig.ts keeps its own offline copy.
             urlPattern: ({ url, request }) =>
               request.method === "GET" &&
-              /\/api\/v1\/(categories|firms|articles)/.test(url.pathname) &&
+              /\/api\/v1\/(categories|firms|articles|users)/.test(url.pathname) &&
               !url.pathname.endsWith("/icon") &&
               // Owner- and reviewer-specific lists must never be served from a shared cache.
               !url.searchParams.has("mine") &&
