@@ -47,8 +47,9 @@ function Cover({ url }) {
 /**
  * A listing in the market grid and the saved listings (Android ListingCard): cover, condition pill,
  * a two-line title (the category name when it has none), the price and how long ago it went up.
+ * `hideCondition` leaves the pill out (Home's «جديد في السوق» row, as Android).
  */
-export default function ListingCard({ listing, onClick }) {
+export default function ListingCard({ listing, onClick, hideCondition = false }) {
   const title = listingTitle(listing.title, listing.category?.name);
   // The list price leaves the negotiable note out (the page shows it).
   const price = listingPrice(listing.price, listing.price_type, { withNote: false });
@@ -56,11 +57,11 @@ export default function ListingCard({ listing, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col w-full min-w-0 text-start rounded-2xl bg-surface border border-line overflow-hidden active:bg-surface2"
+      className="flex flex-col w-full h-full min-w-0 text-start rounded-2xl bg-surface border border-line overflow-hidden active:bg-surface2"
     >
       <div className="relative w-full">
         <Cover url={listing.cover_thumb_url} />
-        {listing.condition && S.condition[listing.condition] && (
+        {!hideCondition && listing.condition && S.condition[listing.condition] && (
           <span className="absolute top-2 inset-s-2 rounded-full bg-page/85 px-2 py-0.5 text-[11px] font-bold text-ink">
             {S.condition[listing.condition]}
           </span>

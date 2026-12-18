@@ -7,6 +7,7 @@ import { greeting, relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
+import NewInMarket from "./NewInMarket.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import {
   BrandMark,
@@ -29,10 +30,13 @@ export default function Home() {
   // Featured firms and news are bonus sections: the page still works if they fail.
   const firms = useLoad(() => Api.firms({ perPage: 4 }).then((r) => r.data));
   const news = useLoad(() => Api.articles({ perPage: 3 }).then((r) => r.data));
+  // «جديد في السوق»: the six newest listings (Android falls back to this without GET /home).
+  const market = useLoad(() => Api.listings({ perPage: 6 }).then((r) => r.data));
   // The bell is shown to guests too: their install has its own broadcast inbox.
   const unread = useLoad(() => Api.notifications({ perPage: 1 }).then((r) => r.meta?.unread_count ?? 0), [user?.id]);
 
-  const refreshAll = () => Promise.all([cats.reload(), firms.reload(), news.reload(), unread.reload()]);
+  const refreshAll = () =>
+    Promise.all([cats.reload(), firms.reload(), news.reload(), market.reload(), unread.reload()]);
 
   // Signed in → add a firm directly (the server answers if the plan does not allow it);
   // guests → the plans when they are on; otherwise the banner is only artwork.
@@ -105,6 +109,8 @@ export default function Home() {
             <img src={asset("brand/cover_banner.jpg")} alt="" className="w-full aspect-2/1 object-cover rounded-2xl" />
           )}
         </div>
+
+        <NewInMarket market={market} />
 
         {firms.data?.length > 0 && (
           <>
