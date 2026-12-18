@@ -21,10 +21,16 @@ import { asset } from "../../lib/asset";
 import EmergencyHomeCard from "../emergency/EmergencyHomeCard";
 import { refreshEmergency } from "../emergency/store";
 import HomeBanners from "./HomeBanners";
+import { track } from "../../lib/analytics";
+import { useSupport } from "../../lib/appConfig";
+import { hideHomeCard, useHomeSupportCardVisible } from "../../lib/supportPrompt";
+import SupportCard from "../support/SupportCard.jsx";
 
 export default function Home() {
   const nav = useNavigate();
   const { user } = useSession();
+  const support = useSupport();
+  const supportCardVisible = useHomeSupportCardVisible();
 
   const cats = useLoad(() => Api.categories().then((r) => r.data));
   // Featured firms and news are bonus sections: the page still works if they fail.
@@ -144,6 +150,21 @@ export default function Home() {
           </div>
         )}
 
+        {/* After the news, before the emergency card; closing it hides it for 30 days. */}
+        {support && supportCardVisible && !(firms.loading && !firms.data) && !(news.loading && !news.data) && (
+          <div className="px-4 mt-6">
+            <SupportCard
+              onOpen={() => {
+                track("support_prompt", { placement: "home", action: "open" });
+                nav("/support");
+              }}
+              onClose={() => {
+                hideHomeCard();
+                track("support_prompt", { placement: "home", action: "close" });
+              }}
+            />
+          </div>
+        )}
         {/* Last on Home, like Android; hidden while Home is still loading. */}
         {!(cats.loading && !cats.data) && <EmergencyHomeCard />}
       </div>

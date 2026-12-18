@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import Account from "@/features/account/Account.jsx";
 import { __setAppConfigForTest } from "@/lib/appConfig";
@@ -121,5 +121,33 @@ describe("الدعم والتواصل", () => {
     open();
     expect(await screen.findByText("7")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: S.supportMenu })).toBeInTheDocument();
+  });
+});
+
+describe("support card", () => {
+  const SUPPORT = { instapay: "village@instapay", instapay_link: null, vodafone_cash: null, message: null };
+
+  beforeEach(() => {
+    session.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("shows for a guest only while support is offered", () => {
+    __setAppConfigForTest({ features: {} });
+    open();
+    expect(screen.queryByText(S.supportCardTitle)).not.toBeInTheDocument();
+    act(() => __setAppConfigForTest({ features: {}, support: SUPPORT }));
+    expect(screen.getByRole("button", { name: new RegExp(S.supportCardTitle) })).toBeInTheDocument();
+    // On the profile it has no close button.
+    expect(screen.queryByRole("button", { name: S.supportCardClose })).not.toBeInTheDocument();
+  });
+
+  it("shows on the signed-in profile", async () => {
+    session.signIn({ token: "t", user: USER });
+    mockServer();
+    __setAppConfigForTest({ features: {}, support: SUPPORT });
+    open();
+    expect(await screen.findByText("7")).toBeInTheDocument();
+    expect(screen.getByText(S.supportCardTitle)).toBeInTheDocument();
   });
 });

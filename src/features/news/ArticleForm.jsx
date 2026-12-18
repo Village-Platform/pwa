@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { useLoad } from "../../lib/hooks";
 import { track } from "../../lib/analytics";
+import { recordPositive } from "../../lib/supportPrompt";
 import { useForm } from "../../lib/useForm";
 import { S } from "../../lib/strings";
 import { toast } from "../../components/Toast.jsx";
@@ -55,6 +56,7 @@ export default function ArticleForm() {
     },
     onSuccess: (res) => {
       track("article_submit", { mode: articleId ? "edit" : "create", kind: res.data.kind });
+      recordPositive();
       if (res.data.review_status === "pending" || !res.data.published_at) setReviewDialog(res.data.id);
       else {
         toast(S.saved);
@@ -82,6 +84,7 @@ export default function ArticleForm() {
     setDeleting({ busy: true, error: null });
     try {
       await Api.deleteArticle(articleId);
+      recordPositive();
       toast(S.deleted);
       // The article page under the form is gone too.
       nav("/news", { replace: true });

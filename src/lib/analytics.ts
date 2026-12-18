@@ -24,6 +24,7 @@ export type AnalyticsEvent =
   | "support_opened"
   | "support_action"
   | "contact_us"
+  | "support_prompt"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;
