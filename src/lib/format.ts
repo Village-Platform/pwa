@@ -83,7 +83,12 @@ export const greeting = (S: { goodMorning: string; goodEvening: string }) =>
   new Date().getHours() < 12 ? S.goodMorning : S.goodEvening;
 
 export const firmStatusTone = (s: string): Tone => (s === "pending" ? "gold" : s === "suspended" ? "red" : "green");
-export const kindTone = (k: string): Tone => (k === "announcement" ? "brand" : k === "article" ? "gray" : "green");
+/**
+ * Posts are news or deaths (Android Common.kt kindLabel / kindTone). The server still has the old
+ * `article` / `announcement` kinds, so anything that is not `deaths` shows as news.
+ */
+export const kindTone = (k: string): Tone => (k === "deaths" ? "gray" : "green");
+export const kindLabel = (k: string) => (k === "deaths" ? S.kind.deaths : S.kind.news);
 
 /** Icon name for a notification row, from the server's kind (Common.kt notificationIcon). */
 export function notificationIcon(kind = "") {

@@ -10,8 +10,7 @@ import { FilterChipsRow, NewsRow, ScreenTitle } from "../../components/ui.jsx";
 const KINDS = [
   { value: null, label: S.all },
   { value: "news", label: S.filterNews },
-  { value: "announcement", label: S.filterAnnouncements },
-  { value: "article", label: S.filterArticles },
+  { value: "deaths", label: S.filterDeaths },
 ];
 
 export default function News() {

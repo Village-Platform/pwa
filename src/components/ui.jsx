@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
 import { S } from "../lib/strings";
 import { ApiError, assetUrl } from "../api/client";
-import { kindTone } from "../lib/format";
+import { kindLabel, kindTone } from "../lib/format";
 import { asset } from "../lib/asset";
 import { errorAction } from "../lib/errors";
 import { useFlag } from "../lib/features";
@@ -219,7 +219,7 @@ export function NewsRow({ article, onClick, relative }) {
         </div>
         {article.body?.trim() && <p className="text-sm text-muted mt-2 line-clamp-2">{article.body}</p>}
         <div className="flex items-center gap-2 mt-2">
-          <Badge tone={kindTone(article.kind)}>{S.kind[article.kind] || article.kind}</Badge>
+          <Badge tone={kindTone(article.kind)}>{kindLabel(article.kind)}</Badge>
           <span className="text-xs text-muted">{relative}</span>
         </div>
       </SurfaceCard>

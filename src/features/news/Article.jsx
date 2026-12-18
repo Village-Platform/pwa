@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { useLoad, useShare } from "../../lib/hooks";
-import { formatDate, kindTone } from "../../lib/format";
+import { formatDate, kindLabel, kindTone } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import ReviewControls from "../../components/ReviewControls.jsx";
@@ -43,7 +43,7 @@ export default function Article() {
       {a && (
         <article className="px-4 pt-4">
           <div className="flex items-center gap-2">
-            <Badge tone={kindTone(a.kind)}>{S.kind[a.kind] || a.kind}</Badge>
+            <Badge tone={kindTone(a.kind)}>{kindLabel(a.kind)}</Badge>
             {(a.review_status === "pending" || !a.published_at) && <Badge tone="gold">{S.underReview}</Badge>}
             <span className="text-sm text-muted">{formatDate(a.published_at)}</span>
           </div>
