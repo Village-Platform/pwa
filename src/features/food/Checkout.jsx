@@ -43,7 +43,7 @@ export default function Checkout() {
   const message = state.error && [state.error, retryAfterText(state.retryAfterSeconds)].filter(Boolean).join(" ");
 
   return (
-    <div className="pb-44">
+    <div className="compose-text pb-44">
       <ScreenTitle title={S.foodCheckout} subtitle={cart ? S.foodCartFrom(cart.restaurantName) : null} />
       {!cart ? (
         <MessageBox text={S.foodCartGone} />
@@ -55,6 +55,7 @@ export default function Checkout() {
               label={S.foodAddress}
               placeholder={S.foodAddressHint}
               rows={3}
+              style={FIELD_LINE}
               value={state.address}
               readOnly={!editable}
               onChange={(e) => co.setAddress(e.target.value)}
@@ -67,7 +68,8 @@ export default function Checkout() {
               <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0 space-y-0.5">
                   <p className="font-bold text-[15px]">{user.name}</p>
-                  <p className="text-sm text-start" dir="ltr">
+                  {/* Android draws the number in a bare TextStyle (no theme line, Roboto): a 17dp line. */}
+                  <p className="text-sm text-start" dir="ltr" style={{ lineHeight: "17px" }}>
                     {user.phone}
                   </p>
                 </div>
@@ -82,11 +84,12 @@ export default function Checkout() {
               <p className="text-xs text-muted pt-1">{S.foodDetailsNote}</p>
             </SurfaceCard>
 
-            <CheckoutSection icon="edit" title={S.foodNotesTitle} />
+            <CheckoutSection icon="editNote" title={S.foodNotesTitle} />
             <TextArea
               label={S.foodNotes}
               placeholder={S.foodNotesHint}
-              rows={2}
+              rows={3}
+              style={FIELD_LINE}
               value={state.notes}
               readOnly={!editable}
               onChange={(e) => co.setNotes(e.target.value)}
@@ -111,7 +114,7 @@ export default function Checkout() {
             <Totals cart={cart} />
           </div>
 
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="fixed inset-x-0 bottom-0 z-30 bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <div className="mx-auto max-w-xl space-y-2">
               {message && <AlertText>{message}</AlertText>}
               {state.locked && <p className="text-xs text-muted">{S.foodLockedNote}</p>}
@@ -140,10 +143,13 @@ export default function Checkout() {
   );
 }
 
+/** Android's multi-line FormField: three lines in a 105dp box. */
+const FIELD_LINE = { lineHeight: "24.3px" };
+
 /** A checkout part's title: an icon in a soft green circle, then the words. */
 function CheckoutSection({ icon, title }) {
   return (
-    <h2 className="flex items-center gap-2 pt-1.5 text-base font-black">
+    <h2 className="flex items-center gap-2 pt-1.5 text-base font-extrabold">
       <span
         aria-hidden="true"
         className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/12 text-brand"

@@ -50,7 +50,7 @@ export default function Cart() {
   const next = () => (user ? nav("/food/checkout") : nav("/login", { state: { from: "/food/checkout" } }));
 
   return (
-    <div className={cart ? "pb-28" : "pb-6"}>
+    <div className={`compose-text ${cart ? "pb-28" : "pb-6"}`}>
       <ScreenTitle
         title={S.foodCart}
         subtitle={cart ? S.foodCartFrom(cart.restaurantName) : null}
@@ -87,7 +87,7 @@ export default function Cart() {
         </div>
       )}
       {cart && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+        <div className="fixed inset-x-0 bottom-0 z-30 bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-xl items-center gap-3.5">
             <BarTotal cents={totalCents(cart)} />
             {/* Refused items go first: DorfSys would refuse the order again. */}

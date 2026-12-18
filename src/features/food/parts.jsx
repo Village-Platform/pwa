@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Icon from "../../components/Icon.jsx";
+import { ApiError } from "../../api/client";
 import { Badge, BrandMark, SurfaceCard } from "../../components/ui.jsx";
 import { subtotalCents, totalCents } from "../../lib/food/cart";
 import { prefersReducedMotion } from "../../lib/bannerTarget";
@@ -7,6 +8,11 @@ import { arabicNumber, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
 
 // Small pieces shared by the food screens (Android ui/food/FoodScreen.kt internals and ItemSheet.kt).
+
+/** A failed load in words, for MessageBox: the server's (or DorfSys's) Arabic message, never a technical one. */
+export function errorText(error) {
+  return error instanceof ApiError && error.message ? error.message : S.genericError;
+}
 
 export function OpenBadge({ open }) {
   return open ? <Badge tone="green">{S.foodOpen}</Badge> : <Badge tone="gray">{S.foodClosed}</Badge>;
@@ -79,7 +85,7 @@ export function QuantityStepper({ quantity, onChange, max, min = 1 }) {
       aria-label={label}
       disabled={!enabled}
       onClick={() => onChange(to)}
-      className="w-11 h-11 grid place-items-center rounded-full text-ink disabled:text-line"
+      className="w-12 h-12 grid place-items-center rounded-full text-ink disabled:text-line"
     >
       <Icon name={icon} />
     </button>
@@ -87,7 +93,7 @@ export function QuantityStepper({ quantity, onChange, max, min = 1 }) {
   return (
     <div className="flex items-center rounded-full bg-surface2 shrink-0">
       {step(S.foodDecrease, "minus", quantity - 1, quantity > min)}
-      <span className="min-w-6 text-center font-bold" aria-label={S.foodQuantity(quantity)} role="status">
+      <span className="text-center font-bold" aria-label={S.foodQuantity(quantity)} role="status">
         {quantity}
       </span>
       {step(S.foodIncrease, "plus", quantity + 1, quantity < max)}
@@ -208,7 +214,7 @@ export function BarTotal({ cents }) {
   return (
     <div className="shrink-0">
       <p className="text-xs text-muted">{S.foodTotal}</p>
-      <p className="text-lg font-black">{egp(cents)}</p>
+      <p className="text-lg font-extrabold">{egp(cents)}</p>
     </div>
   );
 }
@@ -232,7 +238,7 @@ export function Totals({ cart }) {
 
 function TotalRow({ label, value, bold = false }) {
   return (
-    <div className={`flex items-center ${bold ? "text-base font-black" : "text-sm"}`}>
+    <div className={`flex items-center ${bold ? "text-base font-extrabold" : "text-sm"}`}>
       <span className="flex-1">{label}</span>
       <span>{value}</span>
     </div>

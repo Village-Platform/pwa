@@ -1,13 +1,14 @@
 import { useNavigate } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
-import { Badge, ErrorBanner, MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
+import { Badge, MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { ApiError } from "../../api/client";
 import { statusLabel, statusTone } from "../../lib/food/status";
 import { egp, relativeTime } from "../../lib/format";
 import { useOnVisible } from "../../lib/hooks";
 import { S } from "../../lib/strings";
 import { orderPath } from "./Checkout.jsx";
+import { errorText } from "./parts.jsx";
 import { useMyOrders } from "./useMyOrders";
 
 /**
@@ -22,13 +23,13 @@ export default function Orders() {
   const sentinel = useOnVisible(() => list.canLoadMore && list.loadMore(), [list.orders.length, list.canLoadMore]);
 
   return (
-    <div className="pb-6">
+    <div className="compose-text pb-6">
       <ScreenTitle title={S.foodMyOrders} />
       <PullToRefresh onRefresh={list.refresh}>
         {list.loading ? (
           <SkeletonRows count={4} />
         ) : list.error && list.orders.length === 0 ? (
-          <ErrorBanner error={list.error} onRetry={list.load} />
+          <MessageBox text={errorText(list.error)} onRetry={list.load} />
         ) : list.orders.length === 0 ? (
           <MessageBox text={S.foodOrdersEmpty} />
         ) : (

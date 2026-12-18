@@ -9,6 +9,7 @@ import { S } from "../../lib/strings";
 /**
  * Food delivery as the carousel's first slide, drawn by the app: green, a gold delivery mark,
  * «توصيل أكل», a line and a white «اطلب» pill. Fills the slide frame HomeBanners gives it.
+ * Text heights are Android's: Noto Sans Arabic's own line (2.125em), as Compose draws these styles.
  */
 export function HomeFoodSlide({ onOpen }) {
   return (
@@ -27,10 +28,10 @@ export function HomeFoodSlide({ onOpen }) {
           <span className="w-[46px] h-[46px] rounded-full bg-gold text-onGold grid place-items-center">
             <Icon name="delivery" size={28} />
           </span>
-          <span className="block text-[22px] leading-7 font-extrabold">{S.foodTitle}</span>
-          <span className="block text-[13px] leading-5 opacity-88 line-clamp-2">{S.foodHomeSubtitle}</span>
+          <span className="block text-[22px] leading-[2.125] font-extrabold">{S.foodTitle}</span>
+          <span className="block text-xs leading-[2.125] opacity-88 line-clamp-2">{S.foodHomeSubtitle}</span>
         </span>
-        <span className="shrink-0 flex items-center gap-1 rounded-full bg-onPrimary text-primary px-3.5 py-2 text-sm font-bold">
+        <span className="shrink-0 flex items-center gap-1 rounded-full bg-onPrimary text-primary px-3.5 py-2 text-sm leading-[2.125] font-bold">
           {S.foodHomeOrder}
           {/* Forward: the back arrow turned around (Icon already mirrors it for RTL). */}
           <span className="-scale-x-100 grid">
@@ -56,12 +57,14 @@ export function HomeFoodStrip({ strip, onOrder, onCart }) {
         <span className="text-goldInk">
           <Icon name={order ? "restaurant" : "cart"} size={18} />
         </span>
-        <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-ink">
+        <span className="flex-1 min-w-0 truncate text-xs leading-[2.125] font-semibold text-ink">
           {order
             ? S.foodHomeActiveOrder(strip.order.restaurant_name, statusLabel(strip.order.status))
             : S.foodHomeCart(arabicNumber(strip.count), strip.restaurant)}
         </span>
-        <span className="shrink-0 text-sm font-bold text-brand">{order ? S.foodHomeTrack : S.foodHomeOpenCart}</span>
+        <span className="shrink-0 text-sm leading-[2.125] font-bold text-brand">
+          {order ? S.foodHomeTrack : S.foodHomeOpenCart}
+        </span>
       </button>
     </div>
   );

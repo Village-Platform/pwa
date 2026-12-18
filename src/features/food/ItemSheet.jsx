@@ -37,7 +37,7 @@ export default function ItemSheet({ choice, onChange, onAdd, onDismiss }) {
         : null;
   return (
     <Modal sheet labelledBy={titleId} onClose={onDismiss}>
-      <div className="overflow-y-auto px-4 pb-4 space-y-4">
+      <div className="compose-text overflow-y-auto px-4 pb-4 space-y-4">
         {photo && (
           <img
             src={photo}
@@ -47,10 +47,14 @@ export default function ItemSheet({ choice, onChange, onAdd, onDismiss }) {
           />
         )}
         <div className="space-y-1">
-          <h3 id={titleId} className="text-xl font-black">
+          <h3 id={titleId} className="text-xl font-extrabold">
             {item.name}
           </h3>
-          {item.description.trim() && <p className="text-sm leading-5 text-muted">{item.description}</p>}
+          {item.description.trim() && (
+            <p className="text-sm text-muted" style={{ lineHeight: "20px", paddingBlock: "5px" }}>
+              {item.description}
+            </p>
+          )}
           <p className="font-bold">{egp(chosenVariant(choice)?.price_cents ?? item.price_cents)}</p>
         </div>
         {item.variants.length > 0 && (
@@ -99,7 +103,7 @@ export default function ItemSheet({ choice, onChange, onAdd, onDismiss }) {
           );
         })}
       </div>
-      <div className="flex items-center gap-3 border-t border-line px-4 pt-2 pb-4">
+      <div className="compose-text flex items-center gap-3 px-4 pt-2 pb-4">
         {onAdd ? (
           <>
             <QuantityStepper
@@ -112,7 +116,7 @@ export default function ItemSheet({ choice, onChange, onAdd, onDismiss }) {
             </GoldButton>
           </>
         ) : (
-          <p className="flex-1 text-center text-lg font-black">{egp(unitPriceCents(choice))}</p>
+          <p className="flex-1 text-center text-lg font-extrabold">{egp(unitPriceCents(choice))}</p>
         )}
       </div>
     </Modal>
@@ -149,20 +153,23 @@ function Group({ title, required, rule, done, children }) {
 function ChoiceRow({ name, label, price, selected, radio, disabled = false, onToggle }) {
   return (
     <label
-      className={`flex items-center gap-2.5 min-h-[52px] rounded-xl ps-3 pe-2.5 ${
+      className={`flex items-center gap-2.5 min-h-[52px] rounded-xl ps-1 pe-3.5 ${
         selected ? "border-[1.5px] border-primary bg-primary/8" : "border border-line bg-surface"
       } ${disabled ? "text-muted" : "active:bg-surface2"}`}
     >
-      <input
-        type={radio ? "radio" : "checkbox"}
-        name={name}
-        checked={selected}
-        disabled={disabled}
-        onChange={onToggle}
-        // A ticked radio fires no change; this lets a radio of an optional group be unticked.
-        onClick={radio && selected ? onToggle : undefined}
-        className="w-5 h-5 accent-primary"
-      />
+      {/* Android's RadioButton / Checkbox: a 20dp control in a 48dp square. */}
+      <span className="grid w-12 h-12 shrink-0 place-items-center">
+        <input
+          type={radio ? "radio" : "checkbox"}
+          name={name}
+          checked={selected}
+          disabled={disabled}
+          onChange={onToggle}
+          // A ticked radio fires no change; this lets a radio of an optional group be unticked.
+          onClick={radio && selected ? onToggle : undefined}
+          className="w-5 h-5 accent-primary"
+        />
+      </span>
       <span className={`flex-1 text-[15px] ${selected ? "font-semibold" : ""}`}>{label}</span>
       {price && <span className={`text-sm ${selected ? "text-ink" : "text-muted"}`}>{price}</span>}
     </label>

@@ -14,7 +14,8 @@ import { useSwipeToClose } from "../lib/useSwipeToClose";
 // Web counterparts of the Android ui/components widgets (same names where they exist there).
 
 /**
- * `subtitle` makes the bar 68px tall instead of 60px (sticky bars below it must use that height).
+ * `subtitle` makes the bar at least 68px tall instead of 60px (sticky bars below it must use that height;
+ * inside `.compose-text` it grows to Android's 84dp, and nothing sticks under it there).
  * `onBack` replaces the back button's default (history back, else Home): a form asks first.
  * `lead`: shown at the start in place of the back button (Explore's profile avatar).
  * @param {{ title: string, subtitle?: string, back?: boolean, action?: import("react").ReactNode, onBack?: () => void, lead?: import("react").ReactNode }} props
@@ -24,7 +25,7 @@ export function ScreenTitle({ title, subtitle, back = true, action, onBack, lead
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
       {/* Android ScreenTitle: a 60dp row (8 top + 48 + 4 bottom), titleLarge (22sp) in black weight. */}
-      <div className={`flex items-center gap-2 px-2 ${subtitle ? "h-[68px]" : "h-[60px]"}`}>
+      <div className={`flex items-center gap-2 px-2 ${subtitle ? "min-h-[68px] pt-2 pb-1" : "h-[60px]"}`}>
         {back && (
           <button
             onClick={onBack ?? (() => (history.length > 1 ? nav(-1) : nav("/")))}
@@ -38,7 +39,7 @@ export function ScreenTitle({ title, subtitle, back = true, action, onBack, lead
         {subtitle ? (
           <div className={`flex-1 min-w-0 ${back || lead ? "" : "px-2"}`}>
             <h1 className="text-[22px] leading-7 font-black truncate">{title}</h1>
-            <p className="text-xs font-bold text-muted truncate">{subtitle}</p>
+            <p className="compose-small text-xs font-bold text-muted truncate">{subtitle}</p>
           </div>
         ) : (
           <h1 className={`flex-1 text-[22px] leading-7 font-black truncate ${back || lead ? "" : "px-2"}`}>{title}</h1>
@@ -53,7 +54,7 @@ export function GoldButton({ children, className = "", ...props }) {
   return (
     <button
       {...props}
-      className={`h-12 rounded-xl bg-primary text-onPrimary font-bold px-5 active:opacity-80 disabled:opacity-50 ${className}`}
+      className={`h-[50px] rounded-xl bg-primary text-onPrimary font-bold px-5 active:opacity-80 disabled:opacity-50 ${className}`}
     >
       {children}
     </button>
@@ -115,9 +116,9 @@ const TONES = {
 export function Badge({ children, tone = "green", icon }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 text-xs font-semibold rounded-full px-2 py-0.5 whitespace-nowrap ${TONES[tone]}`}
+      className={`inline-flex items-center gap-[3px] text-[11px] font-semibold rounded-full px-2 py-px whitespace-nowrap ${TONES[tone]}`}
     >
-      {icon && <Icon name={icon} size={14} />}
+      {icon && <Icon name={icon} size={12} />}
       {children}
     </span>
   );
@@ -381,7 +382,7 @@ export function NewsRow({ article, onClick, relative }) {
 /** `selected` is one value, or an array of values when several chips can be on at once (Explore's
     filter). `scrollToSelected` brings the first selected chip into view when the selection changes.
     An item's optional `icon` (a node) leads its label, as on Explore's category chips. */
-export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = false }) {
+export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = false, minTouchTarget = false }) {
   const row = useRef(null);
   const selectionKey = JSON.stringify(selected ?? null);
   useEffect(() => {
@@ -389,7 +390,8 @@ export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = f
     row.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [scrollToSelected, selectionKey, items.length]);
   return (
-    <div ref={row} className="flex gap-2 overflow-x-auto no-scrollbar px-4 py-2">
+    // minTouchTarget (Android's): 41-high chips (12px labels) centred in a 48-high row, as on the menu.
+    <div ref={row} className={`flex gap-2 overflow-x-auto no-scrollbar px-4 ${minTouchTarget ? "py-[3.5px]" : "py-2"}`}>
       {items.map((it) => {
         // An item with `node` is drawn as given (e.g. Explore's food link after «الكل»), never selected.
         if (it.node) return <Fragment key={it.key}>{it.node}</Fragment>;
@@ -400,9 +402,9 @@ export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = f
             key={String(it.value)}
             aria-pressed={on}
             onClick={() => onSelect(it.value)}
-            className={`shrink-0 h-9 px-3.5 rounded-full text-[13px] font-bold flex items-center gap-1.5 ${
-              on ? "bg-primary text-onPrimary" : "bg-surface2 text-muted"
-            }`}
+            className={`shrink-0 px-3.5 rounded-full font-bold flex items-center gap-1.5 ${
+              minTouchTarget ? "h-[41px] text-xs" : "h-9 text-[13px]"
+            } ${on ? "bg-primary text-onPrimary" : "bg-surface2 text-muted"}`}
           >
             {it.icon}
             {it.label}
@@ -455,7 +457,7 @@ export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, r
 
 /** Small muted label above a field (Android FieldLabel / FormField's label: labelMedium, muted). */
 export function FieldLabel({ children, htmlFor = undefined }) {
-  const className = "block text-xs font-semibold text-muted mb-1";
+  const className = "compose-small block text-xs font-semibold text-muted mb-1";
   return htmlFor ? (
     <label htmlFor={htmlFor} className={className}>
       {children}
@@ -533,7 +535,7 @@ export function TextArea({ label, error, rows = 5, ...props }) {
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={`px-4 py-4 resize-y leading-relaxed ${fieldBox(error)}`}
+        className={`block px-4 py-4 resize-y leading-relaxed ${fieldBox(error)}`}
       />
       <FieldError id={errorId} error={error} />
     </div>

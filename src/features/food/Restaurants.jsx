@@ -2,13 +2,13 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { toast } from "../../components/Toast.jsx";
-import { ErrorBanner, MessageBox, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
+import { MessageBox, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { itemCount, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
 import { deliveryFeeText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
-import { CartButton, OfflineBanner, OpenBadge, RestaurantLogo } from "./parts.jsx";
+import { CartButton, OfflineBanner, OpenBadge, RestaurantLogo, errorText } from "./parts.jsx";
 import { useRestaurants } from "./useFood";
 
 /**
@@ -29,7 +29,7 @@ export default function Restaurants() {
   }, [error, data]);
 
   return (
-    <div className="pb-6">
+    <div className="compose-text pb-6">
       <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
         <div className="flex items-center gap-2 ps-2 pe-3 pt-5 pb-2.5">
           <button
@@ -41,7 +41,7 @@ export default function Restaurants() {
             <Icon name="back" />
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-2xl font-black">{S.foodTitle}</h1>
+            <h1 className="text-2xl font-extrabold">{S.foodTitle}</h1>
             <p className="text-[13px] text-muted mt-0.5">{S.foodSubtitle}</p>
           </div>
           {orderingOn && <CartButton count={itemCount(cart)} onClick={() => nav("/food/cart")} />}
@@ -51,7 +51,7 @@ export default function Restaurants() {
         {list.loading && !list.data ? (
           <SkeletonRows />
         ) : list.error && !list.data ? (
-          <ErrorBanner error={list.error} onRetry={list.reload} />
+          <MessageBox text={errorText(list.error)} onRetry={list.reload} />
         ) : restaurants.length === 0 ? (
           <MessageBox text={S.foodEmpty} />
         ) : (
