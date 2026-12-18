@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
+import { applyAttachments, emptyDraft } from "../../lib/attachments";
 import { useLoad } from "../../lib/hooks";
+import { arabicNumber } from "../../lib/market";
 import { track } from "../../lib/analytics";
 import { recordPositive } from "../../lib/supportPrompt";
 import { useForm } from "../../lib/useForm";
 import { S } from "../../lib/strings";
+import AttachmentsEditor from "../../components/AttachmentsEditor.jsx";
 import { toast } from "../../components/Toast.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
-import { AlertBox, FieldLabel, FormField, FormPage, Segmented, SwitchRow, TextArea } from "../../components/ui.jsx";
+import { AlertBox, FieldLabel, FormField, FormPage, Segmented, TextArea } from "../../components/ui.jsx";
 
 const KINDS = ["news", "deaths"];
 /** A kind the form offers; older `article` / `announcement` posts (and anything unknown) become news. */
@@ -20,8 +23,14 @@ export default function ArticleForm() {
   const articleId = id ? Number(id) : null;
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const [reviewDialog, setReviewDialog] = useState(null); // saved id: an edit sent for review, or a draft
+  const [reviewDialog, setReviewDialog] = useState(null); // saved id: an edit sent for review
   const [sentId, setSentId] = useState(null); // a new article sent for review: the "sent" screen
+  // Images: sent after the article itself is saved, one request each (Android ArticleFormViewModel).
+  const [images, setImages] = useState(() => emptyDraft());
+  const [imageError, setImageError] = useState(null);
+  const [progress, setProgress] = useState(null); // 0..1 while an image goes up
+  // The article on the server: set after a create, so saving again after a failed upload edits it.
+  const serverId = useRef(articleId);
 
   const load = useLoad(
     () => (articleId ? Api.article(articleId).then((r) => r.data) : Promise.resolve(null)),
@@ -30,27 +39,45 @@ export default function ArticleForm() {
 
   const done = (savedId) => (articleId ? nav(-1) : nav(`/news/${savedId}`, { replace: true }));
 
-  const initial = { title: "", body: "", kind: formKind(params.get("kind")), published: true, publishedAt: null };
+  // `reviewStatus` / `publishedAt` (edit only) pick the review note; they are never sent.
+  const initial = { title: "", body: "", kind: formKind(params.get("kind")), reviewStatus: null, publishedAt: null };
   const form = useForm({
     initial,
-    validate: (f) => {
-      const errs = {};
-      if (!f.title.trim()) errs.title = S.errorRequired;
-      if (!f.body.trim()) errs.body = S.errorRequired;
-      return errs;
-    },
-    submit: (f) => {
-      // Published: keep the original date, or publish now. Draft: no date (Android ArticleFormViewModel).
-      const published_at = f.published ? f.publishedAt || new Date().toISOString() : null;
-      const body = { title: f.title.trim(), body: f.body.trim(), kind: f.kind, published_at };
-      return articleId ? Api.updateArticle(articleId, body) : Api.createArticle(body);
+    // The title is optional (the server's Article only limits its length): the feed leads with the text.
+    validate: (f) => (f.body.trim() ? {} : { body: S.errorRequired }),
+    submit: async (f) => {
+      // Users don't pick a status: the server's review decides when it goes live. A new article asks
+      // to be published now; an edit sends no date, so the server keeps its own (Android ArticleFormViewModel).
+      const body = {
+        title: f.title.trim(),
+        body: f.body.trim(),
+        kind: f.kind,
+        ...(articleId ? {} : { published_at: new Date().toISOString() }),
+      };
+      const id = serverId.current;
+      const res = await (id ? Api.updateArticle(id, body) : Api.createArticle(body));
+      serverId.current = res.data.id;
+      // The article is saved; now its images. An added image may send it back to review.
+      const sync = await applyAttachments(
+        images,
+        (attachmentId) => Api.deleteArticleAttachment(res.data.id, attachmentId),
+        (image) => {
+          setProgress(0);
+          return Api.addArticleAttachment(res.data.id, image.blob, setProgress);
+        },
+        (r) => r.data.attachments,
+      );
+      setProgress(null);
+      setImages(sync.draft);
+      if (sync.error) throw sync.error;
+      return sync.last ?? res;
     },
     onSuccess: (res) => {
       track("article_submit", { mode: articleId ? "edit" : "create", kind: res.data.kind });
       recordPositive();
       // A new article waiting for review gets the "sent" screen (Android ArticleFormScreen).
       if (!articleId && res.data.review_status === "pending") setSentId(res.data.id);
-      else if (res.data.review_status === "pending" || !res.data.published_at) setReviewDialog(res.data.id);
+      else if (res.data.review_status === "pending") setReviewDialog(res.data.id);
       else {
         toast(S.saved);
         done(res.data.id);
@@ -67,10 +94,17 @@ export default function ArticleForm() {
       title: loaded.title,
       body: loaded.body,
       kind: formKind(loaded.kind),
-      published: !!loaded.published_at,
+      reviewStatus: loaded.review_status,
       publishedAt: loaded.published_at,
     });
+    setImages(emptyDraft(loaded.attachments ?? []));
   }, [loaded, reset]);
+
+  const editImages = (update) => {
+    setImages(update);
+    setImageError(null);
+    form.setError(null);
+  };
 
   if (sentId) {
     return (
@@ -83,6 +117,8 @@ export default function ArticleForm() {
         secondaryLabel={S.articleSentAddAnother}
         onSecondary={() => {
           reset(initial);
+          setImages(emptyDraft());
+          serverId.current = null;
           setSentId(null);
         }}
         onClose={() => (history.length > 1 ? nav(-1) : nav("/", { replace: true }))}
@@ -100,6 +136,7 @@ export default function ArticleForm() {
         error={form.error}
         submitting={form.busy}
         onSave={form.save}
+        busyLabel={progress == null ? S.loading : S.listingFormUploading(arabicNumber(Math.round(progress * 100)))}
       >
         <FormField
           label={S.articleTitle}
@@ -115,15 +152,25 @@ export default function ArticleForm() {
             onSelect={(k) => set({ kind: k })}
           />
         </div>
-        {!articleId && <p className="text-sm text-muted">{S.articleReviewNote}</p>}
-        <SwitchRow label={S.published} checked={f.published} onChange={(v) => set({ published: v })} />
+        {!articleId ? (
+          <p className="text-xs text-muted">{S.articleReviewNote}</p>
+        ) : f.reviewStatus === "approved" && f.publishedAt ? (
+          // The server sends an author's edit of a published article back for review (Articles::Update).
+          <p className="text-xs text-muted">{S.articleEditReviewNote}</p>
+        ) : null}
         <TextArea
           label={S.articleBody}
-          rows={10}
           value={f.body}
           onChange={(e) => set({ body: e.target.value })}
           error={errors.body}
         />
+        <AttachmentsEditor
+          draft={images}
+          onChange={editImages}
+          onUnreadable={() => setImageError(S.errorImageUnreadable)}
+          disabled={form.busy}
+        />
+        {imageError && <p className="text-xs text-bad">{imageError}</p>}
       </FormPage>
 
       {reviewDialog && (

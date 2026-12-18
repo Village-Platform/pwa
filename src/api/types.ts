@@ -271,7 +271,8 @@ export interface ArticleInput {
   title: string;
   body: string;
   kind: ArticleKind;
-  published_at: string | null;
+  /** Sent on create only (publish now); an edit leaves it out so the server keeps its own. */
+  published_at?: string | null;
 }
 
 export interface AppNotification {

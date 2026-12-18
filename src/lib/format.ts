@@ -106,6 +106,12 @@ export function normalizeDigits(text: string) {
 
 export const validPhone = (p: string) => /^01\d{9}$/.test(normalizeDigits(p).trim());
 
+/** Android's phone fields keep digits only (Arabic ones become 0-9), at most 11. */
+export const phoneDigits = (text: string) => normalizeDigits(text).replace(/\D/g, "").slice(0, 11);
+
+/** The one `name` the server takes, from sign-up's first and last name (Android AuthViewModel.register). */
+export const fullName = (first: string, last: string) => `${first.trim()} ${last.trim()}`.trim();
+
 /** Both empty, or both numbers within range (lat ±90, lng ±180), like the server's rule F13. */
 export function validCoordinates(latitude: string, longitude: string) {
   const lat = normalizeDigits(latitude).trim();

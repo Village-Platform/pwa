@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   firstName,
+  fullName,
+  phoneDigits,
   clockTime,
   displayTitle,
   egp,
@@ -198,5 +200,16 @@ describe("firstName", () => {
     expect(firstName("عبد")).toBe("عبد");
     expect(firstName("  ")).toBeNull();
     expect(firstName(null)).toBeNull();
+  });
+});
+
+describe("sign-up fields (Android AuthViewModel)", () => {
+  it("keeps a phone to 11 plain digits", () => {
+    expect(phoneDigits("٠١٠ ١٢٣-٤٥٦٧٨٩٩")).toBe("01012345678");
+  });
+
+  it("joins the first and last name, trimmed, without a trailing space when the last is empty", () => {
+    expect(fullName("  أحمد ", " محمد ")).toBe("أحمد محمد");
+    expect(fullName("أحمد", "  ")).toBe("أحمد");
   });
 });
