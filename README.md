@@ -71,7 +71,8 @@ https://village-platform.github.io/pwa/
 - Pages has no rewrites, so the workflow copies `index.html` to `404.html`: a deep link such as
   `/pwa/firms/12` loads the app (with HTTP status 404, which browsers and iOS ignore).
 - Pages sends `Cache-Control: max-age=600` for every file and it cannot be changed. The service worker
-  still updates: browsers check `sw.js` past the HTTP cache, and new builds take over on next launch.
+  still updates: browsers check `sw.js` past the HTTP cache. A new build installs in the background and
+  waits; the app shows "update ready" and switches only when the user taps it (see Design notes).
 - Custom domain later (e.g. `app.dorfsys.com`): add it under Settings → Pages, a CNAME record at
   Cloudflare, and the repository variable `BASE_PATH=/`. Then set the backend's `CORS_ORIGINS`.
 
@@ -156,6 +157,12 @@ reports, and import converted modules without an extension.
   PWA's origin once deployed.
 - **Offline:** the app shell is precached; `categories`, `firms`, `articles` GETs are NetworkFirst
   (3 s timeout, 7-day cache); category icons are CacheFirst (the server versions them with `?v=`).
+- **Updates** (`src/lib/swUpdate.ts`, like Android's flexible in-app update): `registerType: "prompt"`. A new
+  deploy installs and waits; `UpdateReadyBar` shows «نزّلنا نسخة جديدة من التطبيق» and «حدّث دلوقتي»
+  activates it and reloads. Nothing reloads by itself, so a half-filled form survives. The app checks for a
+  new `sw.js` every hour and when it returns to the foreground (at most hourly), because a standalone app
+  can stay open for days. Closing every window of the app also picks up the waiting build on next launch.
+  Never add `skipWaiting` to the workbox config or `public/push-sw.js`: it would bring back unprompted reloads.
 - **Tokens:** colours in `src/index.css` mirror `ui/theme/Theme.kt`; Noto Sans Arabic font and logos are copied
   from the Android app.
 - **Deep links:** `/firms/:id`, `/news/:id`, `/explore?category=:id` match the server's

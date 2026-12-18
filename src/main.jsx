@@ -1,11 +1,11 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { registerSW } from "virtual:pwa-register";
 import App from "./App.jsx";
 import { initTheme } from "./lib/theme";
 import { startAppConfig } from "./lib/appConfig";
 import { initAnalytics, installErrorReporting, setAnalyticsUser } from "./lib/analytics";
 import { refreshPush } from "./lib/push";
+import { startSwUpdates } from "./lib/swUpdate";
 import { session } from "./lib/session";
 import "./index.css";
 
@@ -25,8 +25,8 @@ session.subscribe(() => {
   setAnalyticsUser(signedInAs, user?.role);
   refreshPush();
 });
-// New deploys take over on the next launch (autoUpdate): no "reload?" prompt in v1.
-registerSW({ immediate: true });
+// A new deploy waits for the user's tap on the update bar (UpdateReadyBar), never reloads by itself.
+startSwUpdates();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

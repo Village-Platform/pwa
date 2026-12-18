@@ -89,6 +89,9 @@ export const S = {
   installIosNotSafari: "افتح الصفحة دي في Safari عشان تنزّل التطبيق.",
   installButton: "نزّل التطبيق",
   installLater: "بعدين",
+  // sw-update-prompt
+  updateReady: "نزّلنا نسخة جديدة من التطبيق",
+  updateRestart: "حدّث دلوقتي",
   offline: "إنت مش متصل بالنت. بنعرض آخر بيانات متسجلة.",
   networkError: "مقدرناش نوصل للسيرفر. اتأكد من النت وجرّب تاني.",
   genericError: "حصلت مشكلة مش متوقعة. جرّب تاني.",

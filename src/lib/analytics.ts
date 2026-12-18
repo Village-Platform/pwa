@@ -20,6 +20,7 @@ export type AnalyticsEvent =
   | "firm_submit"
   | "article_submit"
   | "push_enable"
+  | "update_offered"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;
