@@ -195,12 +195,16 @@ Crashlytics has no web SDK.
 
 **Push** (`src/lib/push.ts`, `public/push-sw.js`): the card at the top of Notifications → "enable notifications"
 asks for permission, gets an FCM token for this browser, and registers it with
-`PUT devices/:installation_id` (`platform: "ios"`, `app_version` = the release version). The service worker shows incoming pushes and opens the
+`PUT devices/:installation_id` (`platform`: `"ios"` on an iPhone or iPad, `"web"` in any other browser;
+`app_version` = the release version). The same platform and version go with every API call
+(`X-App-Platform`, `X-Platform`, `X-App-Version`). The service worker shows incoming pushes and opens the
 screen from the payload's `screen` and `id` (unknown screens open the inbox). The device is registered
 again after sign-in and sign-out, and detached from the user before logout, like the Android app.
 On iPhone, push works only once the app is added to the Home Screen (iOS 16.4+).
 
-**Server side:** the server accepts `"ios"` as an app platform (the server's `"web"` is its own admin
-dashboard browsers, refused on this endpoint) and sends web-push urgency high. The section stays hidden
+**Server side:** the server accepts `"ios"` and `"web"` as app platforms (backend `Device::APP_PLATFORMS`;
+its admin dashboard browsers are `"dashboard"`, refused on this endpoint). A browser that an older build
+registered as `"ios"` may come back as `"web"`. The server needs that change before this build ships, or it
+refuses `"web"` registrations and sends web-push urgency high. The section stays hidden
 until the server sends the `web_push` feature flag as `true` in `app_config`. Topic subscription goes
 through the legacy Instance ID API (removed 2027-09-29), which accepts web tokens until then.
