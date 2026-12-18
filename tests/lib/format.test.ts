@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   displayTitle,
+  egp,
   formatDate,
   kindLabel,
   kindTone,
@@ -52,6 +53,10 @@ describe("relativeTime", () => {
 
 describe("format helpers", () => {
   it("formats dates with Latin digits", () => expect(formatDate("2026-03-05T10:00:00")).toBe("2026/03/05"));
+  it("formats piasters as pounds", () => {
+    expect(egp(24900)).toBe("249 ج.م");
+    expect(egp(24950)).toBe("249.50 ج.م");
+  });
   it("makes wa.me links from local numbers", () =>
     expect(whatsappUrl("01012345678")).toBe("https://wa.me/201012345678"));
   it("validates Egyptian mobile numbers", () => {

@@ -94,6 +94,12 @@ export function validCoordinates(latitude: string, longitude: string) {
 export const greeting = (S: { goodMorning: string; goodEvening: string }) =>
   new Date().getHours() < 12 ? S.goodMorning : S.goodEvening;
 
+/** 24900 piasters -> "249 ج.م" (same as egp() in the Android app). */
+export function egp(cents: number) {
+  const pounds = cents / 100;
+  return `${Number.isInteger(pounds) ? pounds : pounds.toFixed(2)} ${S.currency}`;
+}
+
 export const firmStatusTone = (s: string): Tone => (s === "pending" ? "gold" : s === "suspended" ? "red" : "green");
 /**
  * Posts are news or deaths (Android Common.kt kindLabel / kindTone). The server still has the old

@@ -400,3 +400,65 @@ export interface ListingInput {
 
 /** One `images[]` part, in order: the id of a photo the listing keeps, or a new picture. */
 export type ListingPhotoPart = number | Blob;
+// Food delivery: DorfSys's public shapes (Android data/food/FoodDtos.kt, backend docs/food-ordering.md).
+// DorfSys is another company's server: no { data } envelope, each route answers its own object.
+// Money is in piasters (cents). lib/food/dorfsys.ts fills the defaults Android's DTOs have.
+
+/** GET aghour/restaurants (each item) and GET public/restaurants/{slug}. */
+export interface FoodRestaurant {
+  slug: string;
+  name: string;
+  name_ar: string | null;
+  logo_url: string | null;
+  address: string | null;
+  open_now: boolean;
+  accepting_orders: boolean;
+  delivery_fee_cents: number;
+  service_fee_cents: number;
+}
+
+/** GET public/restaurants/{slug}/menu: only what can be ordered right now is listed. */
+export interface FoodMenu {
+  restaurant_slug: string;
+  categories: FoodCategory[];
+}
+
+export interface FoodCategory {
+  id: number;
+  name: string;
+  items: FoodItem[];
+}
+
+/** `price_cents` is the item's price, or its cheapest size's when it has `variants` (then one must be picked). */
+export interface FoodItem {
+  id: number;
+  name: string;
+  description: string;
+  price_cents: number;
+  photo_url: string | null;
+  variants: FoodVariant[];
+  option_groups: FoodOptionGroup[];
+}
+
+/** A size, priced as a whole. */
+export interface FoodVariant {
+  id: number;
+  name: string;
+  name_ar: string;
+  price_cents: number;
+}
+
+/** Extras: "pick one" when `max_choices` is 1, else "pick up to max_choices"; `required` needs a pick. */
+export interface FoodOptionGroup {
+  id: number;
+  name: string;
+  required: boolean;
+  max_choices: number;
+  options: FoodOption[];
+}
+
+export interface FoodOption {
+  id: number;
+  name: string;
+  price_delta_cents: number;
+}

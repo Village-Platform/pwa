@@ -452,9 +452,11 @@ export function LetterAvatar({ name, size = 56 }) {
 /** Confirm dialog. `danger` paints the confirm button red (delete, logout). */
 /**
  * The backdrop and panel shared by Dialog and AlertBox: role=dialog, focus kept inside, Escape closes.
- * `sheet` docks it to the bottom like Android's ModalBottomSheet.
+ * `sheet`: a bottom sheet (Android ModalBottomSheet) instead of a centred dialog. `labelledBy`: the id of
+ * the heading that names it, when it draws its own instead of `title`; such a sheet also lays out its own
+ * padding (a scrolling body with a fixed footer), while a titled sheet gets the dialog's padding.
  */
-export function Modal({ title, lead, onClose, sheet = false, className = "", children }) {
+export function Modal({ title, lead, onClose, className = "", sheet = false, labelledBy = undefined, children }) {
   const ref = useModal(onClose);
   const titleId = useId();
   return (
@@ -466,9 +468,15 @@ export function Modal({ title, lead, onClose, sheet = false, className = "", chi
         ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
+        aria-labelledby={title ? titleId : labelledBy}
         tabIndex={-1}
-        className={`w-full bg-surface p-5 outline-hidden ${sheet ? "max-w-xl rounded-t-3xl pb-[calc(1.25rem+env(safe-area-inset-bottom))]" : "max-w-sm rounded-2xl"} ${className}`}
+        className={`w-full bg-surface outline-hidden ${
+          !sheet
+            ? "max-w-sm rounded-2xl p-5"
+            : labelledBy
+              ? "max-w-xl rounded-t-3xl max-h-[92vh] flex flex-col pb-safe"
+              : "max-w-xl rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+        } ${className}`}
         onClick={(e) => e.stopPropagation()}
       >
         {lead}

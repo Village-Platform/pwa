@@ -11,6 +11,8 @@ import { routes as emergency } from "./features/emergency/routes";
 import { routes as support } from "./features/support/routes.jsx";
 import { routes as favorites } from "./features/favorites/routes.jsx";
 import { routes as market } from "./features/market/routes.jsx";
+import { routes as food } from "./features/food/routes.jsx";
+import FoodGate from "./features/food/FoodGate.jsx";
 
 /**
  * Every screen, composed from the features. Each feature owns its screens and its `routes.jsx`
@@ -23,6 +25,8 @@ import { routes as market } from "./features/market/routes.jsx";
  *   guards  wrappers, outermost first (see GUARDS below):
  *           "user"  signed-in users only (guests are sent to Login, then back here)
  *           "reviewer" admin or super_admin only (a hint; the server authorizes)
+ *           "foodTab" the Food tab is on (food_browsing or food_ordering); off → Home
+ *           "foodOrdering" ordering is on (food_ordering); tab off → Home, ordering off → /food
  *   tab     true: shown with the bottom tab bar (an exact path match, so only top-level screens)
  *
  * Order does not matter: React Router ranks routes by specificity (/firms/new beats /firms/:id).
@@ -40,13 +44,15 @@ export const routes = [
   ...support,
   ...favorites,
   ...market,
+  ...food,
 ];
 
 const GUARDS = {
   user: ({ children }) => <RequireUser>{children}</RequireUser>,
   reviewer: ({ children }) => <RequireReviewer>{children}</RequireReviewer>,
-  // A new flag-gated screen: import components/FeatureGate.jsx and add
-  // `name: ({ children }) => <FeatureGate flag="name">{children}</FeatureGate>`.
+  foodTab: ({ children }) => <FoodGate>{children}</FoodGate>,
+  foodOrdering: ({ children }) => <FoodGate ordering>{children}</FoodGate>,
+  // A new flag-gated screen: add `name: ({ children }) => <FeatureGate flag="name">{children}</FeatureGate>`.
 };
 
 /** Wraps a route's element in its guards, outermost first. */
