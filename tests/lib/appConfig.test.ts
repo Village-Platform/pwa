@@ -87,6 +87,20 @@ describe("app config refresh", () => {
     expect(result.current).toBe(true);
   });
 
+  it("does not gate a new user with the guest's answer while theirs loads (#91)", async () => {
+    const { session, startAppConfig, useFlag } = await load();
+    startAppConfig();
+    calls[0].resolve(flags({ food_ordering: false }));
+    await settle();
+    const { result } = renderHook(() => useFlag("food_ordering"));
+    expect(result.current).toBe(false);
+    act(() => session.signIn({ token: "user-token", user: testUser() }));
+    expect(result.current).toBeNull();
+    calls[1].resolve(flags({ food_ordering: true }));
+    await settle();
+    expect(result.current).toBe(true);
+  });
+
   it("refetches after a sign-out and keeps the user's answer away from the guest", async () => {
     const { session, startAppConfig, useFlag } = await load();
     session.signIn({ token: "user-token", user: testUser() });
