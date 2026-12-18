@@ -64,7 +64,41 @@ export default defineConfig({
         // App shell: every navigation gets index.html from the cache, so the app opens offline.
         navigateFallback: `${base}index.html`,
         globPatterns: ["**/*.{js,css,html,png,jpg,svg,ttf}"],
+        // MapLibre (about 1.7 MB with its worker) is not downloaded at install: only by those who open a
+        // map, then kept by the "maplibre" rule below.
+        globIgnores: ["**/maplibre-gl-*"],
         runtimeCaching: [
+          {
+            // The map library chunks (hashed names, so a cached copy is never stale).
+            urlPattern: ({ url }) => url.pathname.includes("/assets/maplibre-gl-"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "maplibre",
+              expiration: { maxEntries: 10, maxAgeSeconds: 365 * 24 * 3600 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // Map styles (OpenFreeMap liberty / positron / dark): the last copy at once, refreshed in the
+            // background, like Android's style disk cache. Must come before the tiles rule.
+            urlPattern: ({ url }) => url.hostname === "tiles.openfreemap.org" && url.pathname.startsWith("/styles/"),
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "map-styles",
+              expiration: { maxEntries: 10, maxAgeSeconds: 7 * 24 * 3600 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // Map tiles, sprites and fonts: places already seen stay on the map offline.
+            urlPattern: ({ url }) => url.hostname === "tiles.openfreemap.org",
+            handler: "CacheFirst",
+            options: {
+              cacheName: "map-tiles",
+              expiration: { maxEntries: 800, maxAgeSeconds: 30 * 24 * 3600 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
           {
             // Read-only API data: show the last answer offline, refresh when online.
             // Only GETs are cached; auth, writes and the notification inbox always go to the network.

@@ -53,8 +53,6 @@ export function whatsappUrl(number: string) {
   return `https://wa.me/${digits.startsWith("0") ? "2" + digits : digits}`;
 }
 
-export const mapUrl = (lat: number | string, lng: number | string) => `https://maps.google.com/?q=${lat},${lng}`;
-
 /**
  * Arabic-Indic (٠١٢…) and Eastern Arabic-Indic (۰۱۲…) digits, and the Arabic decimal separator (٫),
  * as Latin ones. Arabic keyboards type these; the API and Number() expect 0-9.

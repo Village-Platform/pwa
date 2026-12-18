@@ -99,6 +99,7 @@ describe("FirmForm", () => {
     open();
     fireEvent.change(await screen.findByLabelText(new RegExp(S.firmName)), { target: { value: "صيدلية" } });
     fireEvent.click(await screen.findByRole("button", { name: "صيدليات" }));
+    fireEvent.click(screen.getByRole("button", { name: S.manualCoordinates }));
     fireEvent.change(screen.getByLabelText(new RegExp(`^${S.latitude}`)), { target: { value: "200" } });
     fireEvent.change(screen.getByLabelText(new RegExp(`^${S.longitude}`)), { target: { value: "31" } });
     fireEvent.click(screen.getByRole("button", { name: S.save }));

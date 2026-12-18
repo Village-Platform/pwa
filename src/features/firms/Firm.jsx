@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { useLoad, useShare } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
-import { firmStatusLabel, firmStatusTone, mapUrl, whatsappUrl } from "../../lib/format";
+import { firmStatusLabel, firmStatusTone, whatsappUrl } from "../../lib/format";
+import { directionsUrl, mapShareUrl, placeUrl } from "../../lib/mapLinks";
 import { S } from "../../lib/strings";
 import { deepLink, firmShareText, shareSignature } from "../../lib/shareTexts";
 import Icon from "../../components/Icon.jsx";
@@ -24,6 +25,7 @@ import {
   SurfaceCard,
 } from "../../components/ui.jsx";
 import { asset } from "../../lib/asset";
+import MapPreview from "../../components/map/MapPreview";
 
 /**
  * Which controls to show. The server sends them in `can` (its FirmPolicy); without it, the same
@@ -61,20 +63,26 @@ export default function Firm() {
     );
   }
 
+  const phone = firm.phone?.trim() || null;
+  const wa = firm.whatsapp?.trim() || phone;
+  const hasCoords = firm.latitude != null && firm.longitude != null;
   const share = () =>
     shareFirm({
       title: firm.name,
-      // TODO(feat/maps): pass `mapsLink` (the firm's maps link) once that branch adds it.
       text: firmShareText(
-        { name: firm.name, category: firm.category?.name, address: firm.address, phone: firm.phone },
+        {
+          name: firm.name,
+          category: firm.category?.name,
+          address: firm.address,
+          phone: firm.phone,
+          mapsLink: hasCoords ? mapShareUrl(firm.latitude, firm.longitude) : null,
+        },
         shareSignature(deepLink(`firms/${firm.id}`)),
       ),
       contentType: "firm",
       id: firm.id,
     });
-  const phone = firm.phone?.trim() || null;
-  const wa = firm.whatsapp?.trim() || phone;
-  const hasCoords = firm.latitude != null && firm.longitude != null;
+  const trackMap = () => track("contact_firm", { method: "map", firm_id: firm.id });
   const can = access(firm, user);
 
   return (
@@ -125,9 +133,9 @@ export default function Firm() {
           />
           <Tile
             icon="place"
-            onClick={() => track("contact_firm", { method: "map", firm_id: firm.id })}
+            onClick={trackMap}
             label={S.location}
-            href={hasCoords && mapUrl(firm.latitude, firm.longitude)}
+            href={hasCoords && directionsUrl(firm.latitude, firm.longitude)}
             color="#D1242F"
             dark="#FF7B72"
           />
@@ -140,6 +148,21 @@ export default function Firm() {
             <Info icon="clock" value={firm.working_hours} />
             <Info icon="phoneAndroid" value={firm.phone} ltr />
           </SurfaceCard>
+        )}
+
+        {hasCoords && (
+          <section className="space-y-2">
+            <h2 className="font-bold">{S.location}</h2>
+            <MapPreview
+              latitude={firm.latitude}
+              longitude={firm.longitude}
+              title={firm.name}
+              onOpen={() => {
+                trackMap();
+                window.open(placeUrl(firm.latitude, firm.longitude), "_blank", "noopener");
+              }}
+            />
+          </section>
         )}
 
         {firm.description?.trim() && (
