@@ -144,6 +144,7 @@ function Profile({ user, onAbout, onAppearance }) {
             trailing={data ? String(data.firmCount) : null}
             onClick={() => nav("/my-firms")}
           />
+          <Row icon="favorite" label={S.favoritesTitle} onClick={() => nav("/favorites")} />
           {isReviewer(user) && <Row icon="verified" label={S.reviewQueue} onClick={() => nav("/review")} />}
           <Row icon="addBusiness" label={S.addFirm} onClick={() => nav("/firms/new")} />
           <Row icon="news" label={S.myArticles} onClick={() => nav("/my-articles")} />
