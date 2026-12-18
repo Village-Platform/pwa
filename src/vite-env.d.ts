@@ -16,6 +16,8 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_MEASUREMENT_ID?: string;
   /** Web push certificate public key (Cloud Messaging → Web Push certificates). */
   readonly VITE_FIREBASE_VAPID_KEY?: string;
+  /** Folder of OpenFreeMap-compatible map styles (no trailing slash needed). Default: OpenFreeMap's public server. */
+  readonly VITE_MAP_STYLES_URL?: string;
 }
 
 interface ImportMeta {

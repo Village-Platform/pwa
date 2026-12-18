@@ -3,7 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { useLoad, useShare } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
-import { firmStatusLabel, firmStatusTone, mapUrl, whatsappUrl } from "../../lib/format";
+import { firmStatusLabel, firmStatusTone, whatsappUrl } from "../../lib/format";
+import { directionsUrl, mapShareUrl, placeUrl } from "../../lib/mapLinks";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import { track } from "../../lib/analytics";
@@ -21,6 +22,7 @@ import {
   SurfaceCard,
 } from "../../components/ui.jsx";
 import { asset } from "../../lib/asset";
+import MapPreview from "../../components/map/MapPreview";
 
 /**
  * Which controls to show. The server sends them in `can` (its FirmPolicy); without it, the same
@@ -58,11 +60,11 @@ export default function Firm() {
     );
   }
 
-  const share = () =>
-    shareFirm({ title: firm.name, text: [firm.name, firm.address, firm.phone].filter(Boolean).join("\n") });
   const phone = firm.phone?.trim() || null;
   const wa = firm.whatsapp?.trim() || phone;
   const hasCoords = firm.latitude != null && firm.longitude != null;
+  const share = () => shareFirm({ title: firm.name, text: firmShareText(firm) });
+  const trackMap = () => track("contact_firm", { method: "map", firm_id: firm.id });
   const can = access(firm, user);
 
   return (
@@ -110,9 +112,9 @@ export default function Firm() {
           />
           <Tile
             icon="place"
-            onClick={() => track("contact_firm", { method: "map", firm_id: firm.id })}
+            onClick={trackMap}
             label={S.location}
-            href={hasCoords && mapUrl(firm.latitude, firm.longitude)}
+            href={hasCoords && directionsUrl(firm.latitude, firm.longitude)}
             color="#D1242F"
             dark="#FF7B72"
           />
@@ -125,6 +127,21 @@ export default function Firm() {
             <Info icon="clock" value={firm.working_hours} />
             <Info icon="phoneAndroid" value={firm.phone} ltr />
           </SurfaceCard>
+        )}
+
+        {hasCoords && (
+          <section className="space-y-2">
+            <h2 className="font-bold">{S.location}</h2>
+            <MapPreview
+              latitude={firm.latitude}
+              longitude={firm.longitude}
+              title={firm.name}
+              onOpen={() => {
+                trackMap();
+                window.open(placeUrl(firm.latitude, firm.longitude), "_blank", "noopener");
+              }}
+            />
+          </section>
         )}
 
         {firm.description?.trim() && (
@@ -162,6 +179,20 @@ export default function Firm() {
       </div>
     </div>
   );
+}
+
+/**
+ * The shared text: name, category, address, phone and a map link, each when there is one (Android
+ * firmShareText). The share sheet adds the page link.
+ * TODO(feat/text-links-share): that branch moves this to lib/shareTexts.ts and adds the signature; it
+ * should build the map line with mapShareUrl from lib/mapLinks (one compactCoordinate for the app).
+ */
+function firmShareText(firm) {
+  const map = firm.latitude != null && firm.longitude != null ? mapShareUrl(firm.latitude, firm.longitude) : null;
+  return [firm.name, firm.category?.name, firm.address, firm.phone, map]
+    .map((line) => line?.trim())
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** Owner / super-admin actions, kept apart so a failed request shows its error under the buttons. */

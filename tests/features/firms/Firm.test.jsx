@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Firm from "@/features/firms/Firm.jsx";
 import MyFirms from "@/features/firms/MyFirms.jsx";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
+
+vi.mock("@/lib/maplibre", () => ({ loadMapLibre: () => Promise.reject(new Error("no WebGL")) }));
 
 globalThis.IntersectionObserver ??= class {
   observe() {}
@@ -66,5 +68,64 @@ describe("rejected firms", () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText(S.firmStatus.suspended)).toBeInTheDocument();
+  });
+});
+
+const PLACED = {
+  id: 5,
+  name: "صيدلية النور",
+  status: "active",
+  address: "شارع المحطة",
+  phone: "01012345678",
+  latitude: 30.3601,
+  longitude: 31.2173,
+  owner_id: 2,
+  category: { id: 2, name: "صيدليات", icon: null, icon_url: null },
+};
+
+function openFirm(firm) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: firm }));
+  render(
+    <MemoryRouter initialEntries={[`/firms/${firm.id}`]}>
+      <Routes>
+        <Route path="/firms/:id" element={<Firm />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("firm location", () => {
+  it("routes the contact map tile to Google Maps directions", async () => {
+    openFirm(PLACED);
+    const tile = await screen.findByRole("link", { name: S.location });
+    expect(tile).toHaveAttribute("href", "https://www.google.com/maps/dir/?api=1&destination=30.3601,31.2173");
+  });
+
+  it("shows a map preview that opens the place in Google Maps", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    openFirm(PLACED);
+    fireEvent.click(await screen.findByRole("button", { name: PLACED.name }));
+    expect(open).toHaveBeenCalledWith(
+      "https://www.google.com/maps/search/?api=1&query=30.3601,31.2173",
+      "_blank",
+      "noopener",
+    );
+  });
+
+  it("has no preview without coordinates", async () => {
+    openFirm({ ...PLACED, latitude: null, longitude: null });
+    await screen.findByText(PLACED.name, { selector: "h1" });
+    expect(screen.queryByRole("button", { name: PLACED.name })).not.toBeInTheDocument();
+  });
+
+  it("shares name, category, address, phone and a map link", async () => {
+    const share = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    openFirm(PLACED);
+    fireEvent.click(await screen.findByRole("button", { name: S.share }));
+    expect(share.mock.calls[0][0].text).toBe(
+      "صيدلية النور\nصيدليات\nشارع المحطة\n01012345678\nhttps://maps.google.com/?q=30.3601,31.2173",
+    );
+    delete navigator.share;
   });
 });
