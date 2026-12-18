@@ -157,7 +157,7 @@ export const S = {
   favoritesTabFirms: "أماكن",
   favoritesTabListings: "السوق",
   favoritesEmptyFirms: "مفيش أماكن محفوظة. دوس على القلب في أي مكان عشان تحفظه.",
-  /** For feat/marketplace-browse's saved listings tab. */
+  /** The saved listings tab. */
   favoritesEmptyListings: "لسه ما حفظتش أي إعلان. دوس على القلب في أي إعلان عشان يظهر هنا.",
   favoriteAdd: "ضيف للمفضلة",
   favoriteRemove: "شيل من المفضلة",
@@ -186,6 +186,64 @@ export const S = {
     if (n === 2) return "تعليقين";
     return new Intl.PluralRules("ar").select(n) === "few" ? `${n} تعليقات` : `${n} تعليق`;
   },
+  // marketplace-browse
+  tabMarket: "السوق",
+  marketTitle: "سوق أجهور",
+  marketSubtitle: "بيع واشتري جديد ومستعمل من أهل القرية",
+  marketSearchHint: "دوّر على تلاجة، موبايل، عجلة…",
+  marketMyListings: "إعلاناتي",
+  marketMore: "خيارات السوق",
+  /** `n` already in Arabic digits (arabicNumber). */
+  marketCount: (n: string) => `${n} إعلان`,
+  marketNewestFirst: "الأحدث أولاً",
+  marketEmpty: "مفيش إعلانات بالبحث ده.\nجرّب كلمة تانية أو قسم تاني.",
+  marketOffline: "مفيش إنترنت. ده آخر اللي اتحمّل من السوق.",
+  listingStatus: { pending: "قيد المراجعة", active: "نشط", rejected: "مرفوض", sold: "اتباع", expired: "منتهي" },
+  priceType: { fixed: "سعر محدد", negotiable: "قابل للتفاوض", free: "ببلاش" },
+  priceFreeGift: "ببلاش / هدية",
+  /** The short pound sign after a price: `${n} ج`. */
+  pound: "ج",
+  condition: { new: "جديد", like_new: "كالجديد", used: "مستعمل" },
+  reportReason: {
+    fraud: "احتيال",
+    prohibited: "ممنوع بيعه",
+    wrong_info: "معلومات غلط",
+    duplicate: "مكرر",
+    other: "أخرى",
+  },
+  listingDescription: "الوصف",
+  listingBackToMarket: "رجوع للسوق",
+  listingFavoriteAdd: "حفظ في المفضلة",
+  listingFavoriteRemove: "إزالة من المفضلة",
+  listingPhoto: (i: number, n: number) => `صورة ${i} من ${n}`,
+  listingNoPhoto: "مفيش صور للإعلان ده",
+  listingMemberSince: (d: string) => `عضو من ${d}`,
+  listingSafetyNote: "عاين الحاجة بنفسك قبل ما تدفع، ومتحوّلش فلوس قبل المعاينة.",
+  listingReport: "إبلاغ عن الإعلان",
+  listingReportTitle: "ليه بتبلّغ عن الإعلان ده؟",
+  listingReportNote: "ملاحظة (اختياري)",
+  listingReportSend: "إرسال البلاغ",
+  listingReportThanks: "شكراً، هنراجع الإعلان",
+  listingManage: "إدارة الإعلان",
+  listingWhatsappMessage: (t: string) => `السلام عليكم، بخصوص إعلانك «${t}» على تطبيق أجهور الكبرى`,
+  listingLoginToContact: "سجّل دخولك عشان تتواصل مع البائع",
+  listingLoginToSave: "سجّل دخولك عشان تحفظ الإعلان",
+  listingLoginToReport: "سجّل دخولك عشان تبلّغ عن الإعلان",
+  listingDeleted: "الإعلان اتمسح.",
+  /** Arabic counting for the seller's other listings (`n` in Arabic digits for few / many). */
+  listingCount: {
+    zero: "مفيش إعلانات تانية",
+    one: "إعلان واحد",
+    two: "إعلانين",
+    few: (n: string) => `${n} إعلانات`,
+    many: (n: string) => `${n} إعلان`,
+  },
+  listingsMore: "خيارات الإعلان",
+  listingsDeleteTitle: "تمسح الإعلان؟",
+  listingsDeleteBody: (t: string) => `«${t}» وصوره هيتمسحوا خالص.`,
+  priceSpoken: (n: number) => `${n} جنيه`,
+  priceSpokenNegotiable: (n: number) => `${n} جنيه، قابل للتفاوض`,
+  priceSpokenFree: "ببلاش",
   underReview: "تحت المراجعة",
 
   // Optional support and contact us (values from GET app_config)

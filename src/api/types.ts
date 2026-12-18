@@ -291,3 +291,73 @@ export interface FavoriteToggle {
   article_id?: number;
   is_favorite: boolean;
 }
+
+// Marketplace (docs/marketplace-api.md; MarketListingSerializer, MarketListingDetailsSerializer).
+export type ListingStatus = "pending" | "active" | "rejected" | "sold" | "expired";
+export type PriceType = "fixed" | "negotiable" | "free";
+export type ListingCondition = "new" | "like_new" | "used";
+export type ReportReason = "fraud" | "prohibited" | "wrong_info" | "duplicate" | "other";
+
+export interface ListingCategory {
+  id: number;
+  name: string;
+  /** phones, appliances, furniture, vehicles, livestock, agriculture, clothes, other */
+  icon: string | null;
+  position: number;
+}
+
+/** Photo paths are relative to the API host: pass them through assetUrl(). */
+export interface ListingImage {
+  id: number;
+  position: number;
+  url: string;
+  thumb_url: string;
+}
+
+/** A listing in the market's lists (browse, favorites). Never carries the seller's phone. */
+export interface Listing {
+  id: number;
+  /** "" without one: show listingTitle() instead. */
+  title: string;
+  /** Whole pounds; null exactly when price_type is "free". */
+  price: number | null;
+  price_type: PriceType;
+  condition: ListingCondition | null;
+  cover_thumb_url: string | null;
+  category: { id: number; name: string; icon: string | null };
+  location_note: string | null;
+  created_at: string;
+  is_favorite: boolean;
+}
+
+/** GET /listings/:id. The owner may open their own listing in any status; others only active ones. */
+export interface ListingDetails extends Listing {
+  description: string | null;
+  status: ListingStatus;
+  expires_at: string | null;
+  images: ListingImage[];
+  /** Kept for old servers; `can` decides when present. */
+  mine: boolean;
+  can?: Partial<{ update: boolean; destroy: boolean; favorite: boolean; report: boolean; review: boolean }>;
+  seller: {
+    id: number;
+    first_name: string | null;
+    verified: boolean;
+    member_since: string | null;
+    active_listings_count: number;
+  } | null;
+  /** Signed-in users only; null for guests. */
+  contact: { phone: string; whatsapp_link: string } | null;
+}
+
+export interface ListingFilters {
+  q?: string;
+  categoryId?: number | null;
+  condition?: ListingCondition;
+  priceType?: PriceType;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: "newest" | "price_asc" | "price_desc";
+  page?: number;
+  perPage?: number;
+}

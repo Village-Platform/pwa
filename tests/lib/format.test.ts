@@ -5,6 +5,7 @@ import {
   kindLabel,
   kindTone,
   notificationAction,
+  notificationIcon,
   normalizeDigits,
   parseCoordinates,
   relativeTime,
@@ -134,6 +135,14 @@ describe("notificationAction", () => {
     expect(notificationAction(n(undefined, "firm_approved"))).toBe("/my-firms");
     expect(notificationAction(n({ screen: "none" }, "new_article"))).toBe("/news");
     expect(notificationAction(n(undefined, "announcement"))).toBe("/notifications");
+  });
+
+  it("routes listing notifications", () => {
+    expect(notificationAction(n({ screen: "my_listing", id: "7" }, "listing_approved"))).toBe("/market/7");
+    expect(notificationAction(n({ screen: "my_listing", id: "7" }, "listing_rejected"))).toBe("/my-listings");
+    expect(notificationAction(n({ screen: "my_listing" }, "listing_approved"))).toBe("/my-listings");
+    expect(notificationAction(n(undefined, "listing_expiring"))).toBe("/my-listings");
+    expect(notificationIcon("listing_approved")).toBe("shoppingBag");
   });
 });
 

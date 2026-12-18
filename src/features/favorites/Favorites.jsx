@@ -6,20 +6,27 @@ import { S } from "../../lib/strings";
 import PagedList from "../../components/PagedList.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { FilterChipsRow, FirmRow, ScreenTitle } from "../../components/ui.jsx";
+import ListingCard, { gridSkeleton, LISTING_GRID } from "../market/ListingCard.jsx";
+
+/**
+ * Android reloads the open tab when the screen comes back into view (ReloadOnReturn). Returning
+ * through the router remounts the tab; coming back to the browser tab or the installed app lands here.
+ */
+function useReloadOnReturn(refresh) {
+  const latest = useRef(refresh);
+  latest.current = refresh;
+  useEffect(() => {
+    const onVisible = () => document.visibilityState === "visible" && latest.current();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
+}
 
 /** The firms the user saved, newest saved first (Android FavoritesScreen, «أماكن» tab). */
 function SavedFirms() {
   const nav = useNavigate();
   const list = usePaged((page) => Api.favoriteFirms({ page }));
-  // Android reloads the open tab when the screen comes back into view (ReloadOnReturn). Returning
-  // through the router remounts this; coming back to the browser tab or the installed app lands here.
-  const refresh = useRef(list.refresh);
-  refresh.current = list.refresh;
-  useEffect(() => {
-    const onVisible = () => document.visibilityState === "visible" && refresh.current();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, []);
+  useReloadOnReturn(list.refresh);
   return (
     <PullToRefresh onRefresh={() => list.refresh()}>
       {/* Unsaving keeps the row (its heart turns empty) until the next reload, like Android. */}
@@ -33,10 +40,31 @@ function SavedFirms() {
   );
 }
 
-// One entry per chip; the chip row shows once there is more than one.
-// TODO(feat/marketplace-browse): add { value: "listings", label: S.favoritesTabListings, Body: SavedListings }
-// (2-column grid, empty S.favoritesEmptyListings); the market's favorites icon opens /favorites?tab=listings.
-const TABS = [{ value: "firms", label: S.favoritesTabFirms, Body: SavedFirms }];
+/** The listings the user saved, newest saved first, in the market's grid («السوق» tab). */
+function SavedListings() {
+  const nav = useNavigate();
+  const list = usePaged((page) => Api.favoriteListings({ page }));
+  useReloadOnReturn(list.refresh);
+  return (
+    <PullToRefresh onRefresh={() => list.refresh()}>
+      <PagedList
+        list={list}
+        className={LISTING_GRID}
+        skeletons={[6, 2]}
+        skeleton={gridSkeleton}
+        empty={S.favoritesEmptyListings}
+        renderItem={(l) => <ListingCard key={l.id} listing={l} onClick={() => nav(`/market/${l.id}`)} />}
+      />
+    </PullToRefresh>
+  );
+}
+
+// One entry per chip; the chip row shows once there is more than one. The market's ⋮ menu opens
+// /favorites?tab=listings; the profile opens the firms tab.
+const TABS = [
+  { value: "firms", label: S.favoritesTabFirms, Body: SavedFirms },
+  { value: "listings", label: S.favoritesTabListings, Body: SavedListings },
+];
 
 /** «المفضلة», signed-in only. `?tab=` picks the chip (Android FavoritesRoute(tab)). */
 export default function Favorites() {

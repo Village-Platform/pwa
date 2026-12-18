@@ -1,8 +1,8 @@
 import { api } from "./client";
-import type { Comment, Envelope, FavoriteToggle, Firm, Page, ReactionKind, ReactionState } from "./types";
+import type { Comment, Envelope, FavoriteToggle, Firm, Listing, Page, ReactionKind, ReactionState } from "./types";
 
-// Engagement: favorites (firms; listings come with feat/marketplace-browse), article reactions and
-// comments. Reacting and writing need a signed-in user; anyone who can open an article reads its comments.
+// Engagement: favorites (firms and marketplace listings), article reactions and comments. Reacting and
+// writing need a signed-in user; anyone who can open an article reads its comments.
 export const engagement = {
   favoriteFirm: (id: number) => api<Envelope<FavoriteToggle>>(`firms/${id}/favorite`, { method: "POST" }),
   unfavoriteFirm: (id: number) => api<Envelope<FavoriteToggle>>(`firms/${id}/favorite`, { method: "DELETE" }),
@@ -25,4 +25,9 @@ export const engagement = {
   /** 204, no body. */
   deleteComment: (articleId: number, id: number) =>
     api<null>(`articles/${articleId}/comments/${id}`, { method: "DELETE" }),
+  favoriteListing: (id: number) => api<Envelope<FavoriteToggle>>(`listings/${id}/favorite`, { method: "POST" }),
+  unfavoriteListing: (id: number) => api<Envelope<FavoriteToggle>>(`listings/${id}/favorite`, { method: "DELETE" }),
+  /** The user's saved listings, newest saved first (still active ones only). Signed-in only. */
+  favoriteListings: ({ page = 1, perPage = 20 }: { page?: number; perPage?: number } = {}) =>
+    api<Page<Listing>>("me/favorites", { query: { page, per_page: perPage } }),
 };

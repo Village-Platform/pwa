@@ -1,5 +1,6 @@
 import { S } from "./strings";
 import type { AppNotification } from "../api/types";
+import { listingNotificationTarget, MY_LISTINGS_PATH } from "./market";
 
 /**
  * A firm's status for its owner. The server marks a rejection as `suspended` plus a `rejection_reason`
@@ -103,6 +104,7 @@ export const kindLabel = (k: string) => (k === "deaths" ? S.kind.deaths : S.kind
 
 /** Icon name for a notification row, from the server's kind (Common.kt notificationIcon). */
 export function notificationIcon(kind = "") {
+  if (kind.includes("listing")) return "shoppingBag";
   if (kind.includes("firm")) return "storefront";
   if (kind.includes("article") || kind.includes("news")) return "news";
   if (kind.includes("invit")) return "handshake";
@@ -123,12 +125,15 @@ export function notificationAction(n: AppNotification) {
       article: id ? `/news/${id}` : "/news",
       firm: id ? `/firms/${id}` : "/my-firms",
       category: id ? `/explore?category=${id}` : null,
+      // The kind travels with inbox rows (and with pushes once the server adds it to their data).
+      my_listing: listingNotificationTarget(n.kind, id),
     };
     // A screen this app does not know yet opens the inbox (the contract that keeps old apps safe).
     to = Object.hasOwn(targets, screen) ? targets[screen] : "/notifications";
   } else if (n.kind) {
     const k = n.kind;
-    if (k.includes("firm")) to = "/my-firms";
+    if (k.includes("listing")) to = MY_LISTINGS_PATH;
+    else if (k.includes("firm")) to = "/my-firms";
     else if (k.includes("article") || k.includes("news")) to = "/news";
   }
   return to;
