@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within, cleanup } from "@testing-library/react";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { cartStore } from "@/lib/food/cart";
 import { invalidateDorfsysToken } from "@/lib/food/token";
@@ -26,6 +26,9 @@ beforeEach(() => {
   session.clear();
 });
 afterEach(() => {
+  // Unmount before resetting the config: setup's cleanup() runs after this hook, and a screen still
+  // mounted would react to the reset (e.g. start a fetch that lands in the next test).
+  cleanup();
   vi.restoreAllMocks();
   session.clear();
   __setAppConfigForTest(null);

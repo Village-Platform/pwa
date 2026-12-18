@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, cleanup } from "@testing-library/react";
 import { __clearDorfsysMemory } from "@/lib/food/dorfsys";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { S } from "@/lib/strings";
@@ -14,6 +14,9 @@ beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, "fetch");
 });
 afterEach(() => {
+  // Unmount before resetting the config: setup's cleanup() runs after this hook, and a screen still
+  // mounted would react to the reset (e.g. start a fetch that lands in the next test).
+  cleanup();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   __setAppConfigForTest(null);
@@ -79,6 +82,7 @@ describe("Restaurants", () => {
   });
 
   it("sends the user Home when the Food tab is off", () => {
+    fetchSpy.mockResolvedValue(json(200, { restaurants: [] }));
     setFood({ browsing: false });
     openAt("/food");
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
