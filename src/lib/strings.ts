@@ -106,6 +106,9 @@ export const S = {
   goodMorning: "صباح الخير",
   goodEvening: "مساء الخير",
   addYourFirm: "ضيف منشأتك",
+  // Home banners
+  homeBanners: "الإعلانات الرئيسية",
+  bannerPlayVideo: "شغّل الفيديو",
   guestProfileBodyFull: "عشان تضيف منشأتك وتشترك في الباقات وتتابع الإشعارات.",
   benefitFirms: "ضيف منشأتك عشان أهل البلد يوصلولك",
   benefitNotifications: "تابع إشعارات اشتراكك وأخبار البلد",

@@ -73,6 +73,20 @@ export interface Category {
   active?: boolean;
 }
 
+/** GET home_banners: «الإعلانات الرئيسية» at the top of Home (`HomeBannerSerializer`). */
+export interface HomeBanner {
+  id: number;
+  title: string;
+  description: string | null;
+  /** Relative to the API host (assetUrl()). The server requires an image; it is also the video's poster. */
+  image_url: string | null;
+  /** MP4, optional and relative; missing on older API versions. */
+  video_url?: string | null;
+  /** https://… link, or firm:12 / article:5 / listing:7 / category:3; null = not tappable. */
+  destination: string | null;
+  position?: number;
+}
+
 export type FirmStatus = "pending" | "active" | "suspended";
 
 /** What the server lets the caller do with a record. A UI hint: the policy decides every request. */

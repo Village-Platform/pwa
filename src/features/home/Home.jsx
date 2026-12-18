@@ -20,6 +20,7 @@ import {
 import { asset } from "../../lib/asset";
 import EmergencyHomeCard from "../emergency/EmergencyHomeCard";
 import { refreshEmergency } from "../emergency/store";
+import HomeBanners from "./HomeBanners";
 
 export default function Home() {
   const nav = useNavigate();
@@ -29,11 +30,21 @@ export default function Home() {
   // Featured firms and news are bonus sections: the page still works if they fail.
   const firms = useLoad(() => Api.firms({ perPage: 4 }).then((r) => r.data));
   const news = useLoad(() => Api.articles({ perPage: 3 }).then((r) => r.data));
+  // Banners load apart from the rest, like Android: while loading, when there are none or when the
+  // call fails, Home shows no banners and never an error (a failed refresh keeps the last ones).
+  const banners = useLoad(() => Api.homeBanners().then((r) => r.data));
   // The bell is shown to guests too: their install has its own broadcast inbox.
   const unread = useLoad(() => Api.notifications({ perPage: 1 }).then((r) => r.meta?.unread_count ?? 0), [user?.id]);
 
   const refreshAll = () =>
-    Promise.all([cats.reload(), firms.reload(), news.reload(), unread.reload(), refreshEmergency(true)]);
+    Promise.all([
+      cats.reload(),
+      banners.reload(),
+      firms.reload(),
+      news.reload(),
+      unread.reload(),
+      refreshEmergency(true),
+    ]);
 
   // Everyone goes to the new-firm form; RequireUser sends a guest to login first, then back here.
   const onAddFirm = () => nav("/firms/new");
@@ -65,6 +76,8 @@ export default function Home() {
             <SearchPill placeholder={S.searchHint} readOnly />
           </div>
         </div>
+
+        <HomeBanners banners={banners.data ?? []} />
 
         <InstallBanner />
 

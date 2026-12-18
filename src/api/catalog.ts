@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { Article, Category, Envelope, Firm, Page } from "./types";
+import type { Article, Category, Envelope, Firm, HomeBanner, Page } from "./types";
 
 /**
  * Published = approved and published_at in the past (rule R5). The server already sends only these to
@@ -28,4 +28,6 @@ export const catalog = {
       data: res.data.filter((a) => isPublished(a)),
     })),
   article: (id: number | string) => api<Envelope<Article>>(`articles/${id}`),
+  /** Active banners in dashboard order. Separate from the rest of Home: a failure there hides only the banners. */
+  homeBanners: () => api<Page<HomeBanner>>("home_banners", { query: { per_page: 10 } }),
 };
