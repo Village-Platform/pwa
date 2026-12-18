@@ -3,17 +3,17 @@ import { Api } from "../../api/endpoints";
 import { useLoad } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { useFlag } from "../../lib/features";
-import { greeting, relativeTime } from "../../lib/format";
+import { greeting } from "../../lib/format";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
+import PostCard from "../../components/PostCard.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import {
   BrandMark,
   ErrorBanner,
   FirmRow,
   IconTile,
-  NewsRow,
   SearchPill,
   SectionHeader,
   SkeletonRows,
@@ -28,6 +28,7 @@ export default function Home() {
   const cats = useLoad(() => Api.categories().then((r) => r.data));
   // Featured firms and news are bonus sections: the page still works if they fail.
   const firms = useLoad(() => Api.firms({ perPage: 4 }).then((r) => r.data));
+  // The featured article and two more, as GET /home's latest_news (Home::Feed::NEWS_ITEMS + 1).
   const news = useLoad(() => Api.articles({ perPage: 3 }).then((r) => r.data));
   // The bell is shown to guests too: their install has its own broadcast inbox.
   const unread = useLoad(() => Api.notifications({ perPage: 1 }).then((r) => r.meta?.unread_count ?? 0), [user?.id]);
@@ -119,15 +120,10 @@ export default function Home() {
 
         {news.data?.length > 0 && (
           <>
-            <SectionHeader title={S.sectionLatestNews} onSeeAll={() => nav("/news")} />
-            <div className="px-4 space-y-2">
+            <SectionHeader title={S.homeLatestNews} seeAllLabel={S.homeAllNews} onSeeAll={() => nav("/news")} />
+            <div className="px-4 space-y-2.5">
               {news.data.map((a) => (
-                <NewsRow
-                  key={a.id}
-                  article={a}
-                  relative={relativeTime(a.published_at)}
-                  onClick={() => nav(`/news/${a.id}`)}
-                />
+                <PostCard key={a.id} post={a} onClick={() => nav(`/news/${a.id}`)} />
               ))}
             </div>
           </>

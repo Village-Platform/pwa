@@ -47,6 +47,19 @@ export function relativeTime(iso: string | null | undefined) {
   return formatDate(iso);
 }
 
+/** The text on one line: runs of whitespace (newlines too) as one space. */
+export const collapseWhitespace = (text: string | null | undefined) => (text || "").replace(/\s+/g, " ").trim();
+
+/**
+ * A title for rows that need one line: the title, or (titles are optional) the start of `fallback`
+ * with whitespace collapsed, cut at `length` characters + «…». Android `displayTitle` (Common.kt).
+ */
+export function displayTitle(title: string | null | undefined, fallback: string | null | undefined, length = 60) {
+  if (title?.trim()) return title;
+  const text = collapseWhitespace(fallback);
+  return text.length > length ? text.slice(0, length).trimEnd() + "…" : text;
+}
+
 /** Egyptian local numbers (01xxxxxxxxx) become international (201xxxxxxxxx) for wa.me links. */
 export function whatsappUrl(number: string) {
   const digits = String(number).replace(/\D/g, "");

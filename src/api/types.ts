@@ -110,11 +110,19 @@ export interface FirmInput {
   status?: FirmStatus;
 }
 
+/** An image of a firm or an article; `url` is relative to the API host (assetUrl()). */
+export interface Attachment {
+  id: number;
+  url: string;
+  content_type?: string | null;
+}
+
 export type ArticleKind = "news" | "article" | "announcement";
 export type ReviewStatus = "pending" | "approved" | "rejected";
 
 export interface Article {
   id: number;
+  /** "" when the author wrote none (optional titles): show displayTitle() where one line is needed. */
   title: string;
   body: string;
   kind: ArticleKind;
@@ -122,7 +130,11 @@ export interface Article {
   review_status: ReviewStatus;
   rejection_reason: string | null;
   created_at?: string;
-  author: PublicUser;
+  /** null: the account was deleted since. */
+  author: PublicUser | null;
+  /** Photos in upload order; the first is the cover. Missing on older API versions. */
+  attachments?: Attachment[];
+  comments_count?: number;
   can?: { update?: boolean; destroy?: boolean; review?: boolean };
 }
 

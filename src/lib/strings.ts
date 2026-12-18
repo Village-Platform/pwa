@@ -13,8 +13,10 @@ export const S = {
   exploreHint: "دكاترة، مطاعم، خدمات…",
   sectionCategories: "الأقسام",
   featuredFirms: "أنشطة مميزة",
-  sectionLatestNews: "آخر الأخبار",
   seeAll: "عرض الكل",
+  // home-news-cards
+  homeLatestNews: "آخر أخبار القرية",
+  homeAllNews: "كل الأخبار",
   all: "الكل",
   resultsCount: (n: number) => `${n} نتيجة`,
   noFirms: "مفيش أنشطة في القسم ده لسه.",
