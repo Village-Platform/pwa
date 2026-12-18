@@ -5,11 +5,11 @@ import { ApiError } from "../../api/client";
 import { useLoad, usePaged } from "../../lib/hooks";
 import { formatDate, relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
-import Icon from "../../components/Icon.jsx";
 import ImageViewer from "../../components/ImageViewer.jsx";
 import PagedList from "../../components/PagedList.jsx";
 import ProfileCover from "../../components/ProfileCover.jsx";
 import FirmTile from "../../components/FirmTile.jsx";
+import { ProfileStat as Stat, ProfileTab as Tab } from "../../components/ProfileParts.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
 import {
   ErrorBanner,
@@ -129,33 +129,5 @@ function ProfileBody({ profile, onBack }) {
 
       {viewing && <ImageViewer urls={[profile.avatar_url]} onClose={() => setViewing(false)} />}
     </div>
-  );
-}
-
-function Stat({ count, label }) {
-  return (
-    <div className="flex-1 text-center">
-      <p className="text-xl font-extrabold">{count}</p>
-      <p className="text-xs text-muted">{label}</p>
-    </div>
-  );
-}
-
-/** Icon + label with a 3px green underline when selected. */
-function Tab({ on, icon, label, onSelect }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={on}
-      onClick={onSelect}
-      className={`flex-1 flex flex-col items-center pt-2.5 rounded-t-lg font-bold text-sm ${on ? "text-brand" : "text-muted"}`}
-    >
-      <span className="flex items-center gap-1.5">
-        <Icon name={icon} size={18} />
-        {label}
-      </span>
-      <span className={`mt-2 h-[3px] w-full rounded-full ${on ? "bg-primary" : "bg-transparent"}`} />
-    </button>
   );
 }
