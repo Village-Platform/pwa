@@ -182,6 +182,25 @@ export interface AuthResult {
   user: User;
 }
 
+/** GET app_config `support`. `message` has a server default; the others are null when unset. */
+export interface SupportConfig {
+  instapay: string | null;
+  instapay_link: string | null;
+  vodafone_cash: string | null;
+  message: string | null;
+}
+
+/** GET app_config `contact`. `whatsapp` is digits only. */
+export interface ContactConfig {
+  facebook_url: string | null;
+  whatsapp: string | null;
+}
+
+/** GET app_config. `features` is worked out per caller from the token. */
 export interface AppConfig {
   features: Record<string, boolean>;
+  support?: SupportConfig;
+  contact?: ContactConfig;
+  android?: { min_version_code: number | null };
+  dorfsys_api_url?: string | null;
 }

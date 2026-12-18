@@ -3,14 +3,14 @@ import ReactDOM from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
 import App from "./App.jsx";
 import { initTheme } from "./lib/theme";
-import { startFeatureFlags } from "./lib/features";
+import { startAppConfig } from "./lib/appConfig";
 import { initAnalytics, installErrorReporting, setAnalyticsUser } from "./lib/analytics";
 import { refreshPush } from "./lib/push";
 import { session } from "./lib/session";
 import "./index.css";
 
 initTheme();
-startFeatureFlags();
+startAppConfig();
 // Firebase (Analytics, push). Each does nothing when the build has no Firebase config.
 initAnalytics();
 installErrorReporting();
