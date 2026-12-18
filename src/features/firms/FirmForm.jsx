@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
+import { applyAttachments, emptyDraft } from "../../lib/attachments";
 import { normalizeDigits, validCoordinates } from "../../lib/format";
+import { arabicNumber } from "../../lib/market";
 import { useLoad } from "../../lib/hooks";
 import { track } from "../../lib/analytics";
 import { recordPositive } from "../../lib/supportPrompt";
@@ -9,10 +11,12 @@ import { useForm } from "../../lib/useForm";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import LocationPicker from "./LocationPicker";
+import AttachmentsEditor from "../../components/AttachmentsEditor.jsx";
 import { toast } from "../../components/Toast.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
 import {
   AlertBox,
+  CategoryImage,
   FieldLabel,
   FilterChipsRow,
   FormField,
@@ -45,6 +49,12 @@ export default function FirmForm() {
 
   const [reviewDialog, setReviewDialog] = useState(null); // saved firm id (an edit sent for review)
   const [sentId, setSentId] = useState(null); // a new firm sent for review: the "sent" screen
+  // Images: sent after the firm itself is saved, one request each (Android FirmFormViewModel).
+  const [images, setImages] = useState(() => emptyDraft());
+  const [imageError, setImageError] = useState(null);
+  const [progress, setProgress] = useState(null); // 0..1 while an image goes up
+  // The firm on the server: set after a create, so saving again after a failed upload edits it.
+  const serverId = useRef(firmId);
 
   // Categories, and the firm when editing.
   const load = useLoad(async () => {
@@ -68,7 +78,7 @@ export default function FirmForm() {
       return errs;
     },
     // Same body as Android's FirmInput.toBody(): empty strings become null so a cleared field clears.
-    submit: (f) => {
+    submit: async (f) => {
       const lat = f.latitude.trim();
       const lng = f.longitude.trim();
       const body = {
@@ -83,7 +93,23 @@ export default function FirmForm() {
         working_hours: f.workingHours.trim() || null,
         ...(canSetStatus ? { status: f.status } : {}),
       };
-      return firmId ? Api.updateFirm(firmId, body) : Api.createFirm(body);
+      const id = serverId.current;
+      const res = await (id ? Api.updateFirm(id, body) : Api.createFirm(body));
+      serverId.current = res.data.id;
+      // The firm is saved; now its images. An added image may send it back to review.
+      const sync = await applyAttachments(
+        images,
+        (attachmentId) => Api.deleteFirmAttachment(res.data.id, attachmentId),
+        (image) => {
+          setProgress(0);
+          return Api.addFirmAttachment(res.data.id, image.blob, setProgress);
+        },
+        (r) => r.data.attachments,
+      );
+      setProgress(null);
+      setImages(sync.draft);
+      if (sync.error) throw sync.error;
+      return sync.last ?? res;
     },
     onSuccess: (res) => {
       track("firm_submit", { mode: firmId ? "edit" : "create", status: res.data.status });
@@ -115,7 +141,14 @@ export default function FirmForm() {
       workingHours: loadedFirm.working_hours || "",
       status: loadedFirm.status,
     });
+    setImages(emptyDraft(loadedFirm.attachments ?? []));
   }, [loadedFirm, reset]);
+
+  const editImages = (update) => {
+    setImages(update);
+    setImageError(null);
+    form.setError(null);
+  };
 
   if (sentId) {
     return (
@@ -128,6 +161,8 @@ export default function FirmForm() {
         secondaryLabel={S.firmSentAddAnother}
         onSecondary={() => {
           reset(EMPTY);
+          setImages(emptyDraft());
+          serverId.current = null;
           setSentId(null);
         }}
         onClose={() => (history.length > 1 ? nav(-1) : nav("/", { replace: true }))}
@@ -145,6 +180,7 @@ export default function FirmForm() {
         error={form.error}
         submitting={form.busy}
         onSave={form.save}
+        busyLabel={progress == null ? S.loading : S.listingFormUploading(arabicNumber(Math.round(progress * 100)))}
       >
         <FormField
           label={S.firmName}
@@ -156,12 +192,16 @@ export default function FirmForm() {
           <FieldLabel>{S.firmCategory}</FieldLabel>
           <div className="-mx-4">
             <FilterChipsRow
-              items={categories.map((c) => ({ value: c.id, label: c.name }))}
+              items={categories.map((c) => ({
+                value: c.id,
+                label: c.name,
+                icon: <CategoryImage url={c.icon_url} size={22} className="rounded-md" />,
+              }))}
               selected={f.categoryId}
               onSelect={(v) => set({ categoryId: v })}
             />
           </div>
-          {errors.categoryId && <p className="text-sm text-bad">{errors.categoryId}</p>}
+          {errors.categoryId && <p className="text-xs text-bad">{errors.categoryId}</p>}
         </div>
 
         {canSetStatus ? (
@@ -174,9 +214,9 @@ export default function FirmForm() {
             />
           </div>
         ) : !firmId ? (
-          <p className="text-sm text-muted">{S.firmReviewNote}</p>
+          <p className="text-xs text-muted">{S.firmReviewNote}</p>
         ) : f.status === "active" ? (
-          <p className="text-sm text-muted">{S.firmEditReviewNote}</p>
+          <p className="text-xs text-muted">{S.firmEditReviewNote}</p>
         ) : null}
 
         <FormField
@@ -223,6 +263,13 @@ export default function FirmForm() {
           onChange={(e) => set({ description: e.target.value })}
           error={errors.description}
         />
+        <AttachmentsEditor
+          draft={images}
+          onChange={editImages}
+          onUnreadable={() => setImageError(S.errorImageUnreadable)}
+          disabled={form.busy}
+        />
+        {imageError && <p className="text-xs text-bad">{imageError}</p>}
       </FormPage>
 
       {reviewDialog && (

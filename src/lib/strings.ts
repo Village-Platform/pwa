@@ -92,6 +92,14 @@ export const S = {
   errorPasswordRequired: "اكتب كلمة السر.",
   errorPasswordShort: "كلمة السر لازم تكون 8 حروف على الأقل.",
   errorPasswordMismatch: "كلمتين السر مش زي بعض.",
+  // forms-auth-parity: sign-up name fields and the fields' placeholders (Android AuthScreens)
+  firstName: "الاسم الأول",
+  lastName: "اسم العائلة",
+  firstNamePlaceholder: "أحمد",
+  lastNamePlaceholder: "محمد",
+  phonePlaceholder: "01X XXXX XXXX",
+  emailPlaceholder: "you@email.com",
+  passwordPlaceholder: "••••••••",
   guestProfileTitle: "سجّل دخولك",
   guestProfileBody: "عشان تتابع الإشعارات وتدير حسابك.",
   myAccount: "بيانات الحساب",
@@ -484,13 +492,18 @@ export const S = {
 
   // Articles (owner)
   editArticle: "تعديل الخبر",
-  articleTitle: "العنوان",
+  articleTitle: "العنوان (اختياري)",
   articleKind: "النوع",
   articleBody: "النص",
   published: "منشور (ظاهر للكل)",
   deleteArticleTitle: "تحذف الخبر؟",
   deleteArticleBody: (n: string) => `«${n}» هيتحذف نهائيًا ومش هتقدر ترجع فيه.`,
   articleReviewNote: "الخبر هيظهر للكل بعد ما الإدارة تراجعه وتوافق عليه.",
+  articleEditReviewNote: "لو عدّلت خبر منشور هيرجع للمراجعة، ويختفي من الأخبار لحد ما الإدارة توافق عليه.",
+  // forms-auth-parity: images of a firm or an article (Android AttachmentsEditor)
+  attachmentsLabel: (n: number, max: number) => `الصور (${n} من ${max})`,
+  addImages: "ضيف صور",
+  removeImage: "شيل الصورة",
   articleSentForReview: "اتحفظ. الخبر اتبعت للمراجعة وهيظهر للكل أول ما الإدارة توافق.",
 
   // Copy to clipboard, and the action on a "too many pending firms" error

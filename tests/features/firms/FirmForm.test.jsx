@@ -4,9 +4,17 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import FirmForm from "@/features/firms/FirmForm.jsx";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
+import { FakeXhr } from "../../helpers";
+
+// jsdom cannot decode or draw pictures: every picked file "decodes" to a small WebP.
+vi.mock("@/lib/images", async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadImage: vi.fn(async (file) => (file.type.startsWith("image/") ? { width: 10, height: 10, close() {} } : null)),
+  encodeImage: vi.fn(async () => new Blob(["webp"], { type: "image/webp" })),
+}));
 
 const json = (status, body) => new Response(JSON.stringify(body), { status });
-const CATEGORIES = { data: [{ id: 7, name: "صيدليات" }], meta: {} };
+const CATEGORIES = { data: [{ id: 7, name: "صيدليات", icon_url: "/categories/7/icon" }], meta: {} };
 
 function mockApi(createResponse) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
@@ -123,5 +131,68 @@ describe("FirmForm", () => {
     await fillAndSave();
     fireEvent.click(await screen.findByRole("button", { name: S.firmSentAddAnother }));
     expect(await screen.findByLabelText(new RegExp(S.firmName))).toHaveValue("");
+  });
+});
+
+describe("FirmForm images", () => {
+  beforeEach(() => {
+    session.signIn({ token: "t", user: { id: 1, role: "firm_admin" } });
+    vi.restoreAllMocks();
+    FakeXhr.install();
+    URL.createObjectURL = vi.fn(() => "blob:preview");
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  const pick = (...names) =>
+    fireEvent.change(screen.getByTestId("attachments-input"), {
+      target: { files: names.map((n) => new File(["x"], n, { type: "image/jpeg" })) },
+    });
+
+  it("shows category icons on the chips and the review note under them", async () => {
+    mockApi(json(201, {}));
+    open();
+    const chip = await screen.findByRole("button", { name: "صيدليات" });
+    expect(chip.querySelector("img")).toBeInTheDocument();
+    expect(screen.getByText(S.firmReviewNote)).toBeInTheDocument();
+  });
+
+  it("uploads the picked images after creating the firm, one request each", async () => {
+    mockApi(json(201, { data: { id: 42, status: "active", attachments: [] } }));
+    FakeXhr.reply = (xhr) =>
+      xhr.respond(201, { data: { id: 42, status: "active", attachments: [{ id: FakeXhr.all.length, url: "/x" }] } });
+    open();
+    expect(await screen.findByText(S.attachmentsLabel(0, 5))).toBeInTheDocument();
+    pick("a.jpg", "b.jpg");
+    expect(await screen.findByText(S.attachmentsLabel(2, 5))).toBeInTheDocument();
+    await fillAndSave();
+    expect(await screen.findByText("firm page")).toBeInTheDocument();
+    expect(FakeXhr.all).toHaveLength(2);
+    expect(FakeXhr.all[0].url).toMatch(/\/firms\/42\/attachments$/);
+    expect(FakeXhr.all[0].body.get("file")).toBeInstanceOf(Blob);
+  });
+
+  it("keeps the firm and retries only the failed image", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init = {}) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/categories")) return json(200, CATEGORIES);
+      if (path.endsWith("/firms") && init.method === "POST") return json(201, { data: { id: 42, status: "active" } });
+      if (path.endsWith("/firms/42") && init.method === "PATCH")
+        return json(200, { data: { id: 42, status: "active" } });
+      throw new Error(`unexpected ${init.method} ${path}`);
+    });
+    FakeXhr.reply = (xhr) => xhr.respond(422, { error: { code: "validation_failed", message: "الصورة كبيرة" } });
+    open();
+    await screen.findByText(S.attachmentsLabel(0, 5));
+    pick("a.jpg");
+    await screen.findByText(S.attachmentsLabel(1, 5));
+    await fillAndSave();
+    expect(await screen.findByText("الصورة كبيرة")).toBeInTheDocument();
+    FakeXhr.reply = (xhr) =>
+      xhr.respond(201, { data: { id: 42, status: "active", attachments: [{ id: 1, url: "/x" }] } });
+    fireEvent.click(screen.getByRole("button", { name: S.save }));
+    expect(await screen.findByText("firm page")).toBeInTheDocument();
+    // The second save edits the firm made by the first one.
+    expect(fetchMock.mock.calls.filter(([, i]) => i?.method === "POST")).toHaveLength(1);
+    expect(fetchMock.mock.calls.some(([u, i]) => i?.method === "PATCH" && String(u).endsWith("/firms/42"))).toBe(true);
   });
 });

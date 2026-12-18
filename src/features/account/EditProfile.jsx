@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { Api } from "../../api/endpoints";
 import { imageFileName, loadImage } from "../../lib/images";
-import { normalizeDigits, validPhone } from "../../lib/format";
+import { phoneDigits, validPhone } from "../../lib/format";
 import { session, useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import { useForm } from "../../lib/useForm";
@@ -57,16 +57,6 @@ export default function EditProfile() {
         error={errors.name}
       />
       <FormField
-        label={S.phoneNumber}
-        type="tel"
-        inputMode="numeric"
-        autoComplete="tel"
-        dir="ltr"
-        value={f.phone}
-        onChange={(e) => set({ phone: normalizeDigits(e.target.value) })}
-        error={errors.phone}
-      />
-      <FormField
         label={S.emailOptional}
         type="email"
         autoComplete="email"
@@ -74,6 +64,18 @@ export default function EditProfile() {
         value={f.email}
         onChange={(e) => set({ email: e.target.value })}
         error={errors.email}
+      />
+      {/* Android has no phone field here. The PWA keeps it: food checkout sends a user whose phone the
+          server refused here to fix it, and PATCH /me accepts a phone change (with the current password). */}
+      <FormField
+        label={S.phoneNumber}
+        type="tel"
+        inputMode="numeric"
+        autoComplete="tel"
+        dir="ltr"
+        value={f.phone}
+        onChange={(e) => set({ phone: phoneDigits(e.target.value) })}
+        error={errors.phone}
       />
       {phoneChanged && (
         <>
@@ -148,14 +150,20 @@ function AvatarEditor({ user, name }) {
             </div>
           )}
         </div>
-        <div className="flex flex-col items-start gap-1.5">
-          <GhostButton type="button" className="h-10" disabled={busy} onClick={() => input.current?.click()}>
+        <div className="flex-1 min-w-0 flex flex-col items-start gap-1.5">
+          {/* Android GhostButton: full width, 44 high, surface2 fill. */}
+          <GhostButton
+            type="button"
+            className="w-full h-11 rounded-[10px] bg-surface2 font-bold text-sm"
+            disabled={busy}
+            onClick={() => input.current?.click()}
+          >
             {S.changePhoto}
           </GhostButton>
           {hasPhoto && (
             <button
               type="button"
-              className="px-2 py-1 font-semibold text-bad disabled:opacity-50"
+              className="px-3 py-2 text-sm font-bold text-bad disabled:opacity-50"
               disabled={busy}
               onClick={() => save(Api.deleteAvatar)}
             >

@@ -434,52 +434,90 @@ export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, r
   );
 }
 
-export function FieldLabel({ children }) {
-  return <span className="block text-sm font-semibold mb-1">{children}</span>;
-}
-
-export function FormField({ label, error, ...props }) {
-  const errorId = useId();
-  return (
-    <label className="block">
-      <FieldLabel>{label}</FieldLabel>
-      <input
-        {...props}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
-        className={`w-full h-12 rounded-xl bg-surface2 px-4 text-base outline-hidden border ${
-          error ? "border-bad" : "border-line focus:border-primary"
-        }`}
-      />
-      {error && (
-        <span id={errorId} className="block text-sm text-bad mt-1">
-          {error}
-        </span>
-      )}
+/** Small muted label above a field (Android FieldLabel / FormField's label: labelMedium, muted). */
+export function FieldLabel({ children, htmlFor = undefined }) {
+  const className = "block text-xs font-semibold text-muted mb-1";
+  return htmlFor ? (
+    <label htmlFor={htmlFor} className={className}>
+      {children}
     </label>
+  ) : (
+    <span className={className}>{children}</span>
   );
 }
 
-export function TextArea({ label, error, rows = 5, ...props }) {
-  const errorId = useId();
+// Android FormField's OutlinedTextField: 56 high, 12 rounded, surface2 fill, a line border that turns
+// primary (2dp) when focused and bad on an error. The text stays 16px so iOS doesn't zoom in on focus.
+const fieldBox = (error) =>
+  `w-full rounded-xl bg-surface2 text-ink text-base outline-hidden border placeholder:text-muted/60 ${
+    error
+      ? "border-bad ring-1 ring-inset ring-bad"
+      : "border-line focus:border-primary focus:ring-1 focus:ring-inset focus:ring-primary"
+  }`;
+
+function FieldError({ id, error }) {
+  if (!error) return null;
   return (
-    <label className="block">
-      <FieldLabel>{label}</FieldLabel>
+    <span id={id} className="block text-xs text-bad mt-1 px-4">
+      {error}
+    </span>
+  );
+}
+
+/**
+ * Android FormField: a muted label above the field. `type="password"` adds Android's «إظهار» / «إخفاء»
+ * text button inside the field. Placeholders are shown faded, as on Android.
+ */
+export function FormField({ label, error, type = "text", className = "", ...props }) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  const [visible, setVisible] = useState(false);
+  const password = type === "password";
+  return (
+    <div className={className}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <div className="relative">
+        <input
+          {...props}
+          id={id}
+          type={password && visible ? "text" : type}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          className={`h-14 px-4 ${password ? "pe-20" : ""} ${fieldBox(error)}`}
+        />
+        {password && (
+          <button
+            type="button"
+            onClick={() => setVisible((v) => !v)}
+            aria-pressed={visible}
+            className="absolute inset-y-0 inset-e-1 my-auto h-10 px-3 rounded-full text-sm font-bold text-brand active:bg-line/40"
+          >
+            {visible ? S.hidePassword : S.showPassword}
+          </button>
+        )}
+      </div>
+      <FieldError id={errorId} error={error} />
+    </div>
+  );
+}
+
+/** Android FormField(multiline): the same field, at least three lines high. */
+export function TextArea({ label, error, rows = 5, ...props }) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <textarea
         rows={rows}
         {...props}
+        id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className={`w-full rounded-xl bg-surface2 px-4 py-3 text-base outline-hidden border resize-y ${
-          error ? "border-bad" : "border-line focus:border-primary"
-        }`}
+        className={`px-4 py-4 resize-y leading-relaxed ${fieldBox(error)}`}
       />
-      {error && (
-        <span id={errorId} className="block text-sm text-bad mt-1">
-          {error}
-        </span>
-      )}
-    </label>
+      <FieldError id={errorId} error={error} />
+    </div>
   );
 }
 
@@ -630,6 +668,7 @@ export function FormPage({
   submitting,
   onSave,
   saveLabel = S.save,
+  busyLabel = S.loading,
   children,
   extra,
 }) {
@@ -642,7 +681,7 @@ export function FormPage({
         <ErrorBanner error={loadError} onRetry={onRetry} />
       ) : (
         <form
-          className="px-4 pt-4 space-y-4"
+          className="px-4 pt-4 space-y-3"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
@@ -652,7 +691,7 @@ export function FormPage({
           {children}
           <ErrorBanner error={error} />
           <GoldButton type="submit" disabled={submitting} className="w-full">
-            {submitting ? S.loading : saveLabel}
+            {submitting ? busyLabel : saveLabel}
           </GoldButton>
           {extra}
         </form>
