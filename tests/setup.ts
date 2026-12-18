@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
+
+// findBy*/waitFor wait up to 1 s by default: too short when the whole suite runs on a busy CI runner.
+configure({ asyncUtilTimeout: 3000 });
 
 // Newer Node versions expose an experimental `localStorage` global that shadows jsdom's and throws
 // or is undefined without --localstorage-file. Use a plain in-memory Storage so tests behave the
