@@ -137,6 +137,30 @@ export const S = {
   favoriteAdd: "ضيف للمفضلة",
   favoriteRemove: "شيل من المفضلة",
   loginToSave: "سجّل دخولك عشان تحفظ في المفضلة.",
+  // article-engagement
+  reactLike: "عجبني",
+  reactLove: "حبّيته",
+  reactPray: "دعاء",
+  comment: "تعليق",
+  commentsTitle: "التعليقات",
+  commentsEmpty: "مفيش تعليقات لسه. اكتب أول تعليق.",
+  commentHint: "اكتب تعليق…",
+  commentSend: "ابعت",
+  commentEdited: "(متعدّل)",
+  commentEditTitle: "تعديل التعليق",
+  commentDeleteTitle: "تمسح التعليق؟",
+  commentDeleteBody: "التعليق هيتمسح ومحدش هيشوفه تاني.",
+  /** In place of the name of an author whose account was deleted. */
+  commentRemovedUser: "حساب اتمسح",
+  commentsLoadMore: "شوف تعليقات أكتر",
+  loginToComment: "سجّل دخولك عشان تعلّق.",
+  loginToReact: "سجّل دخولك عشان تتفاعل.",
+  /** Android plurals `comments_count`: one, two, few (3–10), other. */
+  commentsCount: (n: number) => {
+    if (n === 1) return "تعليق واحد";
+    if (n === 2) return "تعليقين";
+    return new Intl.PluralRules("ar").select(n) === "few" ? `${n} تعليقات` : `${n} تعليق`;
+  },
   subscriptionActive: "مشترك",
   underReview: "تحت المراجعة",
   noSubscription: "مفيش اشتراك شغّال",

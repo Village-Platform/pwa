@@ -127,7 +127,47 @@ export interface Article {
   rejection_reason: string | null;
   created_at?: string;
   author: PublicUser;
-  can?: { update?: boolean; destroy?: boolean; review?: boolean };
+  /** Count per kind; kinds nobody chose are left out. */
+  reactions?: Partial<Record<ReactionKind, number>>;
+  reactions_count?: number;
+  /** The signed-in user's reaction (null for guests). The engagement store overlays this run's changes. */
+  my_reaction?: ReactionKind | null;
+  comments_count?: number;
+  /** `react` / `comment`: signed in and the article published (or a super admin); false for guests. */
+  can?: {
+    update?: boolean;
+    destroy?: boolean;
+    review?: boolean;
+    favorite?: boolean;
+    react?: boolean;
+    comment?: boolean;
+  };
+}
+
+/** The keys are a contract with the server (Reaction.kinds): like, love, pray. */
+export type ReactionKind = "like" | "love" | "pray";
+
+/** PUT/DELETE articles/:id/reaction → { data: ReactionState } */
+export interface ReactionState {
+  article_id: number;
+  reactions: Partial<Record<ReactionKind, number>>;
+  reactions_count: number;
+  my_reaction: ReactionKind | null;
+}
+
+/** A comment under an article (CommentSerializer); oldest first, 30 a page. */
+export interface Comment {
+  id: number;
+  body: string;
+  /** null: the account was deleted since. */
+  author: PublicUser | null;
+  created_at: string;
+  /** Changed after it was written. */
+  edited: boolean;
+  /** update: its author or a super admin; destroy: its author or a reviewer. */
+  can?: { update?: boolean; destroy?: boolean };
+  commentable_type?: string;
+  commentable_id?: number;
 }
 
 export interface ArticleInput {

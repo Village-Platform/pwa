@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Api } from "@/api/endpoints";
-import { engagement, isFavoriteNow } from "@/lib/engagement";
+import { engagement, isFavoriteNow, withEngagement } from "@/lib/engagement";
 import { session } from "@/lib/session";
 import { json, sent, testUser } from "../helpers";
 
@@ -96,5 +96,80 @@ describe("engagement store", () => {
     await engagement.setFavorite("firm", 9, true);
     session.setUser(testUser({ id: 1, name: "Omar" }));
     expect(fav("firm", 9)).toBe(true);
+  });
+});
+
+const STATE = { article_id: 5, reactions: { love: 3, like: 1 }, reactions_count: 4, my_reaction: "love" as const };
+
+describe("reactions and comments API", () => {
+  it("sends the right calls", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: STATE }));
+    await Api.react(5, "love");
+    expect(sent(spy).init.method).toBe("PUT");
+    expect(sent(spy).url.pathname).toMatch(/\/articles\/5\/reaction$/);
+    expect(JSON.parse(String(sent(spy).init.body))).toEqual({ kind: "love" });
+    await Api.unreact(5);
+    expect(sent(spy).init.method).toBe("DELETE");
+    expect(sent(spy).url.pathname).toMatch(/\/articles\/5\/reaction$/);
+
+    spy.mockImplementation(async () => json(200, { data: [], meta: { total_pages: 1 } }));
+    await Api.comments(5, 2);
+    expect(sent(spy).url.pathname).toMatch(/\/articles\/5\/comments$/);
+    expect(sent(spy).url.searchParams.get("page")).toBe("2");
+    await Api.addComment(5, "أهلا");
+    expect(sent(spy).init.method).toBe("POST");
+    expect(JSON.parse(String(sent(spy).init.body))).toEqual({ body: "أهلا" });
+    await Api.updateComment(5, 7, "تاني");
+    expect(sent(spy).init.method).toBe("PATCH");
+    expect(sent(spy).url.pathname).toMatch(/\/articles\/5\/comments\/7$/);
+    spy.mockImplementation(async () => json(204));
+    await Api.deleteComment(5, 7);
+    expect(sent(spy).init.method).toBe("DELETE");
+    expect(sent(spy).url.pathname).toMatch(/\/articles\/5\/comments\/7$/);
+  });
+});
+
+describe("reactions and comment counts in the store", () => {
+  const article = { id: 5, reactions: { like: 1 }, reactions_count: 1, my_reaction: null, comments_count: 2 };
+
+  it("leaves an article alone when nothing changed", () => {
+    expect(withEngagement(article, engagement.get())).toBe(article);
+  });
+
+  it("stores the server's answer to a reaction, not a guess", async () => {
+    let answer!: (r: Response) => void;
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise<Response>((r) => (answer = r)));
+    const done = engagement.react(5, "love");
+    expect(engagement.get().reactions.has(5)).toBe(false);
+    await vi.waitFor(() => expect(answer).toBeTypeOf("function"));
+    answer(json(200, { data: STATE }));
+    await done;
+    expect(withEngagement(article, engagement.get())).toMatchObject({
+      reactions: { love: 3, like: 1 },
+      reactions_count: 4,
+      my_reaction: "love",
+      comments_count: 2,
+    });
+  });
+
+  it("removes a reaction and rethrows a failure without changing anything", async () => {
+    const spy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => json(200, { data: { ...STATE, my_reaction: null } }));
+    await engagement.react(5, null);
+    expect(sent(spy).init.method).toBe("DELETE");
+    expect(engagement.get().reactions.get(5)?.my_reaction).toBeNull();
+    spy.mockImplementation(async () => json(429, { error: { code: "rate_limited", message: "طلبات كثيرة" } }));
+    await expect(engagement.react(5, "pray")).rejects.toThrow("طلبات كثيرة");
+    expect(engagement.get().reactions.get(5)?.my_reaction).toBeNull();
+  });
+
+  it("overlays comment counts, never below zero, and forgets them on sign-out", () => {
+    engagement.noteCommentCount(5, 3);
+    expect(withEngagement(article, engagement.get()).comments_count).toBe(3);
+    engagement.noteCommentCount(5, -1);
+    expect(withEngagement(article, engagement.get()).comments_count).toBe(0);
+    session.clear();
+    expect(engagement.get().commentCounts.size).toBe(0);
   });
 });

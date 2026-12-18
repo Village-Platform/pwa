@@ -1,26 +1,25 @@
 import { useSyncExternalStore } from "react";
 import { Api } from "../api/endpoints";
-import type { Envelope, FavoriteToggle } from "../api/types";
+import type { Article, Envelope, FavoriteToggle, ReactionKind, ReactionState } from "../api/types";
 import { session } from "./session";
 
-// What the user changed in this run (hearts now; reactions and comment counts with
-// feat/article-engagement), kept as overrides on top of the server's flags so a change made on one
+// What the user changed in this run (hearts, article reactions and comment counts), kept as overrides on top of the server's flags so a change made on one
 // screen shows on every screen at once (Android EngagementRepository). The server stays the source of
-// truth: every list and page still carries `is_favorite`; an override only wins until the next sign-in
-// or sign-out, which clears them all.
-//
-// TODO(feat/article-engagement): add `reactions: ReadonlyMap<number, ReactionState>` and
-// `commentCounts: ReadonlyMap<number, number>` (by article id) to the state and EMPTY, with their
-// actions below; subscribe, reset and the hooks already cover the whole state.
+// truth: every list and page still carries `is_favorite`, `my_reaction` and the counts; an override
+// only wins until the next sign-in or sign-out, which clears them all.
 
 export type FavoriteKind = "firm" | "listing";
 
 export interface EngagementState {
   /** Hearts changed in this run, keyed `${kind}:${id}`. */
   favorites: ReadonlyMap<string, boolean>;
+  /** The server's answer to this run's reactions, by article id. */
+  reactions: ReadonlyMap<number, ReactionState>;
+  /** Comment counts after this run's new and deleted comments, by article id. */
+  commentCounts: ReadonlyMap<number, number>;
 }
 
-const EMPTY: EngagementState = { favorites: new Map() };
+const EMPTY: EngagementState = { favorites: new Map(), reactions: new Map(), commentCounts: new Map() };
 
 let state = EMPTY;
 const listeners = new Set<() => void>();
@@ -54,6 +53,7 @@ let seq = 0;
 function reset() {
   generation++;
   latest.clear();
+  latestReaction.clear();
   set(EMPTY);
 }
 
@@ -83,11 +83,40 @@ async function setFavorite(kind: FavoriteKind, id: number, favorite: boolean): P
   }
 }
 
+// The latest reaction per article: an older reply is ignored, like hearts.
+const latestReaction = new Map<number, number>();
+
+/**
+ * Sets the user's reaction (`null` removes it). Not optimistic (Android): the counts change when the
+ * server answers, to its numbers. A failure rethrows the ApiError (the caller toasts its message).
+ */
+async function react(articleId: number, kind: ReactionKind | null): Promise<ReactionState> {
+  const gen = generation;
+  const mine = ++seq;
+  latestReaction.set(articleId, mine);
+  const res = await (kind ? Api.react(articleId, kind) : Api.unreact(articleId));
+  if (gen === generation && latestReaction.get(articleId) === mine) {
+    const reactions = new Map(state.reactions);
+    reactions.set(articleId, res.data);
+    set({ ...state, reactions });
+  }
+  return res.data;
+}
+
+/** The article now has `count` comments (one was written or deleted here). */
+function noteCommentCount(articleId: number, count: number) {
+  const commentCounts = new Map(state.commentCounts);
+  commentCounts.set(articleId, Math.max(0, count));
+  set({ ...state, commentCounts });
+}
+
 export const engagement = {
   get: (): EngagementState => state,
   subscribe: (l: () => void) => (listeners.add(l), () => listeners.delete(l)),
   reset,
   setFavorite,
+  react,
+  noteCommentCount,
 };
 
 // Overrides belong to one account: drop them when the signed-in user changes.
@@ -109,3 +138,17 @@ export const isFavoriteNow = (s: EngagementState, kind: FavoriteKind, id: number
 /** The live heart of one record. */
 export const useIsFavorite = (kind: FavoriteKind, id: number, server?: boolean | null) =>
   isFavoriteNow(useEngagement(), kind, id, server);
+
+/** The article with this run's reaction and comment-count changes laid over the server's numbers. */
+export function withEngagement<
+  T extends Pick<Article, "id" | "reactions" | "reactions_count" | "my_reaction" | "comments_count">,
+>(article: T, s: EngagementState): T {
+  const r = s.reactions.get(article.id);
+  const comments = s.commentCounts.get(article.id);
+  if (!r && comments === undefined) return article;
+  return {
+    ...article,
+    ...(r && { reactions: r.reactions, reactions_count: r.reactions_count, my_reaction: r.my_reaction }),
+    ...(comments !== undefined && { comments_count: comments }),
+  };
+}
