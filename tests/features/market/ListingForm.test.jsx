@@ -1,0 +1,229 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import ListingForm from "@/features/market/ListingForm.jsx";
+import ToastHost from "@/components/Toast.jsx";
+import { __resetListingCategoriesForTest } from "@/api/market";
+import { session } from "@/lib/session";
+import { S } from "@/lib/strings";
+import { FakeXhr, json, testUser } from "../../helpers";
+
+// jsdom cannot decode or draw pictures: every picked file "decodes" to a small WebP.
+vi.mock("@/lib/images", async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadImage: vi.fn(async (file) => (file.type.startsWith("image/") ? { width: 10, height: 10, close() {} } : null)),
+  encodeImage: vi.fn(async () => new Blob(["webp"], { type: "image/webp" })),
+}));
+
+const CATEGORIES = [
+  { id: 1, name: "موبايلات", icon: "phones", position: 1 },
+  { id: 2, name: "أجهزة", icon: "appliances", position: 2 },
+];
+const MINE = {
+  id: 7,
+  title: "غسالة توشيبا",
+  price: 4500,
+  price_type: "fixed",
+  condition: "used",
+  cover_thumb_url: null,
+  category: { id: 2, name: "أجهزة", icon: "appliances" },
+  location_note: null,
+  created_at: "2026-12-01T10:00:00Z",
+  is_favorite: false,
+  description: "شغالة",
+  status: "active",
+  expires_at: null,
+  images: [{ id: 12, position: 0, url: "/rails/a", thumb_url: "/rails/ta" }],
+  mine: true,
+  can: { update: true, destroy: true },
+  seller: null,
+  contact: null,
+};
+
+function mockApi(listing = MINE) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith("/listing_categories")) return json(200, { data: CATEGORIES });
+    if (path.endsWith("/listings/7")) return json(200, { data: listing });
+    throw new Error(`unexpected ${path}`);
+  });
+}
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+const open = (path = "/market/new") =>
+  render(
+    <MemoryRouter initialEntries={["/my-listings", path]} initialIndex={1}>
+      <Routes>
+        <Route path="/market/new" element={<ListingForm />} />
+        <Route path="/market/:id/edit" element={<ListingForm />} />
+        <Route path="*" element={<Where />} />
+      </Routes>
+      <ToastHost />
+    </MemoryRouter>,
+  );
+
+const photo = () => new File(["jpg"], "a.jpg", { type: "image/jpeg" });
+
+async function fillNew() {
+  fireEvent.change(screen.getByTestId("listing-photos-gallery"), { target: { files: [photo()] } });
+  expect(await screen.findByText(S.listingFormCover)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText(S.listingFormTitle), { target: { value: "غسالة توشيبا" } });
+  fireEvent.click(screen.getByRole("radio", { name: "أجهزة" }));
+  fireEvent.change(screen.getByLabelText(S.listingFormPrice), { target: { value: "٤٥٠٠ ج" } });
+}
+
+const submitButton = () => screen.getByRole("button", { name: S.listingFormSubmit });
+
+beforeEach(() => {
+  vi.restoreAllMocks();
+  sessionStorage.clear();
+  __resetListingCategoriesForTest();
+  session.signIn({ token: "t", user: testUser() });
+  FakeXhr.install();
+  URL.createObjectURL = vi.fn(() => "blob:preview");
+  URL.revokeObjectURL = vi.fn();
+});
+
+describe("ListingForm", () => {
+  it("waits for a photo, a title, a category and a price", async () => {
+    mockApi();
+    open();
+    const button = await screen.findByRole("button", { name: S.listingFormIncomplete });
+    expect(button).toBeDisabled();
+    await fillNew();
+    expect(screen.getByLabelText(S.listingFormPrice)).toHaveValue("٤٥٠٠");
+    expect(submitButton()).toBeEnabled();
+    // Without a title the description says what it is.
+    fireEvent.change(screen.getByLabelText(S.listingFormTitle), { target: { value: "" } });
+    expect(screen.getByRole("button", { name: S.listingFormIncomplete })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(S.listingFormDescription), { target: { value: "غسالة شغالة" } });
+    expect(submitButton()).toBeEnabled();
+  });
+
+  it("sends the listing with its photo and shows the sent screen", async () => {
+    mockApi();
+    open();
+    await screen.findByRole("radio", { name: "أجهزة" });
+    await fillNew();
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(FakeXhr.last).toBeDefined());
+    const xhr = FakeXhr.last;
+    expect(xhr.method).toBe("POST");
+    expect(xhr.body.get("listing[price]")).toBe("4500");
+    expect(xhr.body.get("listing[category_id]")).toBe("2");
+    expect(xhr.body.getAll("images[]")).toHaveLength(1);
+    xhr.progress(1, 2);
+    expect(await screen.findByText(S.listingFormUploading("٥٠"))).toBeInTheDocument();
+    xhr.respond(201, { data: { id: 9, status: "pending", category: { id: 2 } } });
+    expect(await screen.findByText(S.listingFormDoneTitle)).toBeInTheDocument();
+    expect(sessionStorage.getItem("aghour.listingDraft")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormViewMine }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/my-listings");
+  });
+
+  it("opens a dialog when a listing limit is reached", async () => {
+    mockApi();
+    FakeXhr.reply = (xhr) =>
+      xhr.respond(403, { error: { code: "listing_limit_reached", message: "وصلت للحد الأقصى ٥ إعلانات." } });
+    open();
+    await screen.findByRole("radio", { name: "أجهزة" });
+    await fillNew();
+    fireEvent.click(submitButton());
+    expect(await screen.findByRole("dialog", { name: S.listingFormLimitTitle })).toHaveTextContent(
+      "وصلت للحد الأقصى ٥ إعلانات.",
+    );
+  });
+
+  it("shows the server's validation message under its field", async () => {
+    mockApi();
+    FakeXhr.reply = (xhr) =>
+      xhr.respond(422, {
+        error: {
+          code: "validation_failed",
+          message: "البيانات المدخلة غير صحيحة.",
+          details: { title: ["العنوان قصير"] },
+        },
+      });
+    open();
+    await screen.findByRole("radio", { name: "أجهزة" });
+    await fillNew();
+    fireEvent.click(submitButton());
+    expect(await screen.findByText("العنوان قصير")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /العنوان \(اختياري\)/ })).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByText("البيانات المدخلة غير صحيحة.")).not.toBeInTheDocument();
+  });
+
+  it("keeps a new listing's text across a reload", async () => {
+    mockApi();
+    const first = open();
+    fireEvent.change(await screen.findByLabelText(S.listingFormTitle), { target: { value: "عجلة" } });
+    first.unmount();
+    open();
+    expect(await screen.findByLabelText(S.listingFormTitle)).toHaveValue("عجلة");
+  });
+
+  it("warns before a price edit sends an active listing back to review", async () => {
+    mockApi();
+    open("/market/7/edit");
+    const price = await screen.findByLabelText(S.listingFormPrice);
+    expect(price).toHaveValue("4500");
+    fireEvent.change(price, { target: { value: "4000" } });
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormSave }));
+    const dialog = await screen.findByRole("dialog", { name: S.listingFormReviewTitle });
+    expect(FakeXhr.all).toHaveLength(0);
+    FakeXhr.reply = (xhr) => xhr.respond(200, { data: { ...MINE, status: "pending" } });
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormReviewConfirm }));
+    expect(dialog).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/my-listings"));
+    expect(FakeXhr.last.method).toBe("PUT");
+    // The photos did not change, so they are not sent again.
+    expect(FakeXhr.last.body.has("images[]")).toBe(false);
+    expect(screen.getByText(S.listingFormSentBack)).toBeInTheDocument();
+  });
+
+  it("saves a description edit without asking, and asks before leaving with changes", async () => {
+    mockApi();
+    open("/market/7/edit");
+    const description = await screen.findByLabelText(S.listingFormDescription);
+    fireEvent.change(description, { target: { value: "شغالة كويس" } });
+    fireEvent.click(screen.getByRole("button", { name: S.back }));
+    expect(await screen.findByRole("dialog", { name: S.listingFormLeaveTitle })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormStay }));
+    FakeXhr.reply = (xhr) => xhr.respond(200, { data: MINE });
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormSave }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/my-listings"));
+    expect(screen.getByText(S.listingFormSaved)).toBeInTheDocument();
+  });
+
+  it("moves and removes photos", async () => {
+    mockApi({
+      ...MINE,
+      images: [
+        { id: 12, position: 0, url: "/rails/a", thumb_url: "/rails/ta" },
+        { id: 13, position: 1, url: "/rails/b", thumb_url: "/rails/tb" },
+      ],
+    });
+    open("/market/7/edit");
+    const second = await screen.findByRole("listitem", { name: S.listingFormPhotoLabel("٢") });
+    fireEvent.click(second.querySelector(`[aria-label="${S.listingFormMoveEarlier}"]`));
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormRemovePhoto("٢") }));
+    FakeXhr.reply = (xhr) => xhr.respond(200, { data: MINE });
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormSave }));
+    await waitFor(() => expect(FakeXhr.last).toBeDefined());
+    // Photo 13 moved first, then the second (12) was removed.
+    expect(FakeXhr.last.body.getAll("images[]")).toEqual(["13"]);
+  });
+
+  it("says when a picked file is not a picture", async () => {
+    mockApi();
+    open();
+    await screen.findByRole("radio", { name: "أجهزة" });
+    fireEvent.change(screen.getByTestId("listing-photos-gallery"), {
+      target: { files: [new File(["x"], "a.txt", { type: "text/plain" })] },
+    });
+    expect(await screen.findByText(S.errorImageUnreadable)).toBeInTheDocument();
+  });
+});

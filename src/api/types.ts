@@ -361,3 +361,42 @@ export interface ListingFilters {
   page?: number;
   perPage?: number;
 }
+
+/** A listing as its owner sees it (ListingSerializer): create, edit and My listings. */
+export interface MyListing {
+  id: number;
+  /** "" without one. */
+  title: string;
+  description: string | null;
+  price: number | null;
+  price_type: PriceType;
+  condition: ListingCondition | null;
+  location_note: string | null;
+  status: ListingStatus;
+  rejection_reason: string | null;
+  category: { id: number; name: string; icon: string | null };
+  cover_thumb_url: string | null;
+  images: ListingImage[];
+  approved_at: string | null;
+  expires_at: string | null;
+  /** Whole days left in the market for an active listing; null otherwise. */
+  days_left: number | null;
+  sold_at: string | null;
+  created_at: string;
+  updated_at: string | null;
+  can?: Partial<{ update: boolean; destroy: boolean }>;
+}
+
+/** The fields of create / edit (`listing[...]` multipart parts). `price` is null for a free item. */
+export interface ListingInput {
+  title: string;
+  categoryId: number;
+  condition: ListingCondition;
+  priceType: PriceType;
+  price: number | null;
+  description: string;
+  locationNote: string;
+}
+
+/** One `images[]` part, in order: the id of a photo the listing keeps, or a new picture. */
+export type ListingPhotoPart = number | Blob;

@@ -84,6 +84,44 @@ export function __resetGuestBackoffForTest() {
   guestRetryAt = 0;
 }
 
+/** The headers every call carries. */
+function headers(token: string | null | undefined): Record<string, string> {
+  const h: Record<string, string> = {
+    Accept: "application/json",
+    "Accept-Language": "ar",
+    "X-Installation-Id": installationId(),
+    // Counted by the server per platform and version (Observability::Requests).
+    "X-App-Platform": APP_PLATFORM,
+    "X-App-Version": APP_VERSION,
+  };
+  if (token) h.Authorization = `Bearer ${token}`;
+  return h;
+}
+
+/** The answer's body as JSON, or an ApiError carrying the server's message, code and details. */
+function parseAnswer<T>(status: number, text: string): T {
+  const ok = status >= 200 && status < 300;
+  // An empty body is fine (some writes answer with nothing). A body that is not JSON is not this API:
+  // a captive-portal or proxy page. Treat it as an error rather than handing `null` to a screen.
+  let json = null;
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      if (ok) throw new ApiError(S.genericError, { status });
+    }
+  }
+  if (!ok) {
+    // The server's { error: { code, message } } envelope already carries an Arabic sentence.
+    throw new ApiError(json?.error?.message || S.genericError, {
+      status,
+      code: json?.error?.code,
+      details: json?.error?.details,
+    });
+  }
+  return json as T;
+}
+
 async function raw<T>(
   path: string,
   { method = "GET", body, query, token }: RequestOptions & { token?: string | null } = {},
@@ -93,25 +131,17 @@ async function raw<T>(
     if (Array.isArray(v)) for (const item of v) url.searchParams.append(k, String(item));
     else if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
   }
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    "Accept-Language": "ar",
-    "X-Installation-Id": installationId(),
-    // Counted by the server per platform and version (Observability::Requests).
-    "X-App-Platform": APP_PLATFORM,
-    "X-App-Version": APP_VERSION,
-  };
+  const h = headers(token);
   // FormData (file uploads) sets its own multipart Content-Type, with the boundary.
   const multipart = typeof FormData !== "undefined" && body instanceof FormData;
-  if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined && !multipart) h["Content-Type"] = "application/json";
 
   let res: Response;
   let text: string;
   try {
     res = await fetch(url, {
       method,
-      headers,
+      headers: h,
       body: body === undefined ? undefined : multipart ? (body as FormData) : JSON.stringify(body),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -119,39 +149,21 @@ async function raw<T>(
   } catch (e) {
     throw new ApiError((e as Error)?.name === "TimeoutError" ? S.timeoutError : S.networkError);
   }
-  // An empty body is fine (some writes answer with nothing). A body that is not JSON is not this API:
-  // a captive-portal or proxy page. Treat it as an error rather than handing `null` to a screen.
-  let json = null;
-  if (text) {
-    try {
-      json = JSON.parse(text);
-    } catch {
-      if (res.ok) throw new ApiError(S.genericError, { status: res.status });
-    }
-  }
-  if (!res.ok) {
-    // The server's { error: { code, message } } envelope already carries an Arabic sentence.
-    throw new ApiError(json?.error?.message || S.genericError, {
-      status: res.status,
-      code: json?.error?.code,
-      details: json?.error?.details,
-    });
-  }
-  return json as T;
+  return parseAnswer<T>(res.status, text);
 }
 
 const isAuthPath = (p: string) => p.startsWith("auth/");
 
 /**
- * Every API call goes through here: attaches the user token, or a guest token when signed out,
- * and turns any failure into an ApiError whose message can be shown as-is.
+ * Runs `send` with the user token, or a guest token when signed out, and applies the 401 rules:
+ * a 401 on the user token signs out; an expired guest token is replaced and, when `retryGuest`,
+ * the call is sent once more.
  */
-export async function api<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
-  if (isAuthPath(path)) return raw<T>(path, opts);
+async function withToken<T>(send: (token: string | null) => Promise<T>, { retryGuest = true } = {}): Promise<T> {
   const { token: userToken } = session.get();
   const token = userToken || (await guestToken());
   try {
-    return await raw<T>(path, { ...opts, token });
+    return await send(token);
   } catch (e) {
     if (!(e instanceof ApiError) || e.status !== 401) throw e;
     if (userToken) {
@@ -160,8 +172,60 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
       if (session.get().token === userToken) session.clear();
       throw new ApiError(S.sessionExpired, { status: 401 });
     }
-    // The guest token expired: get a fresh one and try once more.
+    // The guest token expired: forget it, and get a fresh one to try once more.
     session.setGuestToken(null);
-    return raw<T>(path, { ...opts, token: await guestToken() });
+    if (!retryGuest) throw e;
+    return send(await guestToken());
   }
+}
+
+/**
+ * Every API call goes through here: attaches the user token, or a guest token when signed out,
+ * and turns any failure into an ApiError whose message can be shown as-is.
+ */
+export async function api<T = unknown>(path: string, opts: RequestOptions = {}): Promise<T> {
+  if (isAuthPath(path)) return raw<T>(path, opts);
+  return withToken((token) => raw<T>(path, { ...opts, token }));
+}
+
+/** Photos can take a while on a village connection: an upload gets longer than a plain request. */
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
+export interface UploadOptions {
+  method?: "POST" | "PUT" | "PATCH";
+  form: FormData;
+  /** 0..1 as the request body goes out. */
+  onProgress?: (fraction: number) => void;
+}
+
+/**
+ * A multipart request with upload progress (fetch has none), on XMLHttpRequest. Same headers, token
+ * and errors as api(). Never retried automatically: the user sends it again.
+ */
+export function upload<T = unknown>(path: string, { method = "POST", form, onProgress }: UploadOptions): Promise<T> {
+  return withToken(
+    (token) =>
+      new Promise<T>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open(method, new URL(path, API_BASE).toString());
+        for (const [k, v] of Object.entries(headers(token))) xhr.setRequestHeader(k, v);
+        xhr.timeout = UPLOAD_TIMEOUT_MS;
+        if (xhr.upload && onProgress) {
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable && e.total > 0) onProgress(Math.min(1, e.loaded / e.total));
+          };
+        }
+        xhr.onload = () => {
+          try {
+            resolve(parseAnswer<T>(xhr.status, xhr.status === 204 ? "" : xhr.responseText));
+          } catch (e) {
+            reject(e);
+          }
+        };
+        xhr.onerror = () => reject(new ApiError(S.networkError));
+        xhr.ontimeout = () => reject(new ApiError(S.timeoutError));
+        xhr.send(form);
+      }),
+    { retryGuest: false },
+  );
 }

@@ -7,12 +7,22 @@ import { S } from "../lib/strings";
  * The ⋮ menu on a record the user may manage (Android `OwnerItemMenu`): «تعديل» and a red «حذف» that
  * asks first. Each item shows only when its callback is set; nothing renders when neither is.
  * `busy` shows a spinner in place of ⋮ (the record is being deleted). `overPhoto` draws the button
- * like the other round buttons over a photo header. `label` is the button's accessible name.
+ * like the other round buttons over a photo header. `label` is the button's accessible name;
+ * `deleteLabel` renames the delete item (default «حذف»).
  *
  *   <OwnerItemMenu label={S.myFirmMore} deleteTitle={S.deleteFirmTitle} deleteBody={S.deleteFirmBody(name)}
  *     onEdit={() => nav(`/firms/${id}/edit`)} onDelete={() => remove(id)} busy={deleting} />
  */
-export default function OwnerItemMenu({ label = S.more, deleteTitle, deleteBody, onEdit, onDelete, busy, overPhoto }) {
+export default function OwnerItemMenu({
+  label = S.more,
+  deleteLabel = S.delete,
+  deleteTitle,
+  deleteBody,
+  onEdit,
+  onDelete,
+  busy,
+  overPhoto,
+}) {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const root = useRef(null);
@@ -102,7 +112,7 @@ export default function OwnerItemMenu({ label = S.more, deleteTitle, deleteBody,
               className="flex w-full items-center gap-3 px-4 h-12 text-start text-bad active:bg-surface2"
             >
               <Icon name="trash" size={20} />
-              {S.delete}
+              {deleteLabel}
             </button>
           )}
         </div>

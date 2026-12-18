@@ -126,7 +126,6 @@ export default function Listing() {
               label={S.listingsMore}
               deleteTitle={S.listingsDeleteTitle}
               deleteBody={S.listingsDeleteBody(title)}
-              // TODO(feat/marketplace-sell): the /market/:id/edit form.
               onEdit={can.edit ? () => nav(`/market/${listing.id}/edit`) : null}
               onDelete={can.destroy ? remove : null}
               busy={deleting}

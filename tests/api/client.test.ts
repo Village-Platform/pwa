@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { __resetGuestBackoffForTest, api, ApiError, installationId } from "@/api/client";
+import { __resetGuestBackoffForTest, api, ApiError, installationId, upload } from "@/api/client";
 import { S } from "@/lib/strings";
 import { session } from "@/lib/session";
 import { APP_VERSION } from "@/lib/version";
-import { json, sent, testUser } from "../helpers";
+import { FakeXhr, json, sent, testUser } from "../helpers";
 
 describe("api client", () => {
   beforeEach(() => {
@@ -149,5 +149,65 @@ describe("api client robustness", () => {
     expect(first.search).toContain("f%5Bcategory_id_in%5D%5B%5D=3&f%5Bcategory_id_in%5D%5B%5D=1");
     expect(first.searchParams.get("q")).toBe("x");
     expect(second.searchParams.has("f[category_id_in][]")).toBe(false);
+  });
+});
+
+describe("upload", () => {
+  beforeEach(() => {
+    session.clear();
+    vi.restoreAllMocks();
+    FakeXhr.install();
+  });
+
+  it("sends the form with the client's headers and reports progress", async () => {
+    session.signIn({ token: "user-1", user: testUser() });
+    const form = new FormData();
+    form.append("listing[title]", "تلاجة");
+    const seen: number[] = [];
+    const done = upload("listings", { form, onProgress: (p) => seen.push(p) });
+    await vi.waitFor(() => expect(FakeXhr.last).toBeDefined());
+    const xhr = FakeXhr.last!;
+    expect(xhr.method).toBe("POST");
+    expect(xhr.url).toMatch(/\/api\/v1\/listings$/);
+    expect(xhr.body).toBe(form);
+    expect(xhr.headers.Authorization).toBe("Bearer user-1");
+    expect(xhr.headers["Accept-Language"]).toBe("ar");
+    expect(xhr.headers["X-Installation-Id"]).toBe(installationId());
+    expect(xhr.headers["X-App-Version"]).toBe(APP_VERSION);
+    expect(xhr.headers["Content-Type"]).toBeUndefined();
+    xhr.progress(50, 200);
+    xhr.progress(200, 200);
+    xhr.respond(201, { data: { id: 7 } });
+    await expect(done).resolves.toEqual({ data: { id: 7 } });
+    expect(seen).toEqual([0.25, 1]);
+  });
+
+  it("maps a limit answer to an ApiError with its code", async () => {
+    session.signIn({ token: "user-1", user: testUser() });
+    FakeXhr.reply = (xhr) =>
+      xhr.respond(403, { error: { code: "listing_limit_reached", message: "وصلت للحد الأقصى ٥ إعلانات." } });
+    const err = await upload("listings", { form: new FormData() }).catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ status: 403, code: "listing_limit_reached", message: "وصلت للحد الأقصى ٥ إعلانات." });
+  });
+
+  it("says what went wrong without a network or an answer", async () => {
+    session.signIn({ token: "user-1", user: testUser() });
+    FakeXhr.reply = (xhr) => xhr.fail();
+    await expect(upload("listings", { form: new FormData() })).rejects.toMatchObject({ message: S.networkError });
+    FakeXhr.reply = (xhr) => xhr.timeOut();
+    await expect(upload("listings", { form: new FormData() })).rejects.toMatchObject({ message: S.timeoutError });
+  });
+
+  it("signs out on a 401 and never sends the upload twice", async () => {
+    session.signIn({ token: "user-1", user: testUser() });
+    FakeXhr.reply = (xhr) => xhr.respond(401, { error: { code: "unauthorized", message: "x" } });
+    await expect(upload("me/listings/3", { method: "PUT", form: new FormData() })).rejects.toMatchObject({
+      status: 401,
+      message: S.sessionExpired,
+    });
+    expect(session.get().token).toBeNull();
+    expect(FakeXhr.all).toHaveLength(1);
+    expect(FakeXhr.last!.method).toBe("PUT");
   });
 });

@@ -14,16 +14,17 @@ import { useModal } from "../lib/useModal";
 
 /**
  * `subtitle` makes the bar 4rem tall instead of 3.5rem (sticky bars below it must use that height).
- * @param {{ title: string, subtitle?: string, back?: boolean, action?: import("react").ReactNode }} props
+ * `onBack` replaces the back button's default (history back, else Home): a form asks first.
+ * @param {{ title: string, subtitle?: string, back?: boolean, action?: import("react").ReactNode, onBack?: () => void }} props
  */
-export function ScreenTitle({ title, subtitle, back = true, action }) {
+export function ScreenTitle({ title, subtitle, back = true, action, onBack }) {
   const nav = useNavigate();
   return (
     <header className="sticky top-0 z-20 bg-page/95 backdrop-blur-sm pt-safe">
       <div className={`flex items-center gap-2 px-2 ${subtitle ? "h-16" : "h-14"}`}>
         {back && (
           <button
-            onClick={() => (history.length > 1 ? nav(-1) : nav("/"))}
+            onClick={onBack ?? (() => (history.length > 1 ? nav(-1) : nav("/")))}
             className="p-2 rounded-full active:bg-surface2"
             aria-label={S.back}
           >
