@@ -21,7 +21,9 @@ import {
   ScreenTitle,
   SkeletonRows,
   SurfaceCard,
+  VerifiedBadge,
 } from "../../components/ui.jsx";
+import UserAvatar from "../../components/UserAvatar.jsx";
 import { asset } from "../../lib/asset";
 
 /**
@@ -166,6 +168,14 @@ export default function Firm() {
           </>
         )}
 
+        {/* Staff-owned firms have no owner card (owner null). */}
+        {firm.owner && (
+          <>
+            <hr className="border-line" />
+            <OwnerCard owner={firm.owner} onClick={() => nav(`/users/${firm.owner.id}`)} />
+          </>
+        )}
+
         {can.review && firm.status === "pending" && (
           <>
             <hr className="border-line" />
@@ -217,6 +227,28 @@ function ManageControls({ firm, onChanged }) {
 }
 
 /** Round button drawn over the header photo, dark enough to read on any part of the image. */
+/** «صاحب المنشأة»: the owner's avatar, name and badge; opens their public profile. */
+function OwnerCard({ owner, onClick }) {
+  return (
+    <div className="space-y-2">
+      <h2 className="font-bold">{S.ownerSection}</h2>
+      <button type="button" onClick={onClick} className="w-full text-start">
+        <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
+          <UserAvatar user={owner} size={46} />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <p className="font-bold truncate">{owner.name}</p>
+              <VerifiedBadge verified={owner.verified} />
+            </div>
+            <p className="text-sm text-brand">{S.viewProfile}</p>
+          </div>
+          <Icon name="chevron" className="text-muted" />
+        </SurfaceCard>
+      </button>
+    </div>
+  );
+}
+
 function Overlay({ onClick, label, icon }) {
   return (
     <button

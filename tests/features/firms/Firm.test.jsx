@@ -112,3 +112,31 @@ describe("firm page owner menu", () => {
     expect(screen.queryByRole("button", { name: S.manageFirm })).not.toBeInTheDocument();
   });
 });
+
+describe("owner card", () => {
+  const renderFirm = (firm) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: firm }));
+    render(
+      <MemoryRouter initialEntries={["/firms/9"]}>
+        <Routes>
+          <Route path="/firms/:id" element={<Firm />} />
+          <Route path="/users/:id" element={<p>profile page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  };
+  const ACTIVE = { ...REJECTED, status: "active", rejection_reason: null, can: undefined, owner_id: 7 };
+
+  it("opens the owner's profile", async () => {
+    renderFirm({ ...ACTIVE, owner: { id: 7, name: "سعيد", verified: false, avatar_url: null } });
+    fireEvent.click(await screen.findByText(S.viewProfile));
+    expect(await screen.findByText("profile page")).toBeInTheDocument();
+    expect(screen.queryByText(S.ownerSection)).toBeNull();
+  });
+
+  it("is hidden when the firm has no owner", async () => {
+    renderFirm({ ...ACTIVE, owner: null });
+    await screen.findByRole("heading", { name: ACTIVE.name });
+    expect(screen.queryByText(S.ownerSection)).toBeNull();
+  });
+});

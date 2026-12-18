@@ -12,6 +12,7 @@ import { routes as favorites } from "./features/favorites/routes.jsx";
 import { routes as market } from "./features/market/routes.jsx";
 import { routes as food } from "./features/food/routes.jsx";
 import FoodGate from "./features/food/FoodGate.jsx";
+import { routes as users } from "./features/users/routes.jsx";
 
 /**
  * Every screen, composed from the features. Each feature owns its screens and its `routes.jsx`
@@ -43,6 +44,7 @@ export const routes = [
   ...favorites,
   ...market,
   ...food,
+  ...users,
 ];
 
 const GUARDS = {

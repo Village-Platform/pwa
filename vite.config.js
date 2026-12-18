@@ -67,7 +67,7 @@ export default defineConfig({
               request.method === "GET" &&
               // Market lists (`listings` and `listings?…`) but never a listing's page (`listings/12`): it
               // carries the seller's phone for the signed-in user.
-              /\/api\/v1\/(categories|firms|articles|listing_categories|listings(?!\/))/.test(url.pathname) &&
+              /\/api\/v1\/(categories|firms|articles|listing_categories|listings(?!\/)|users)/.test(url.pathname) &&
               !url.pathname.endsWith("/icon") &&
               // Owner- and reviewer-specific lists must never be served from a shared cache.
               !url.searchParams.has("mine") &&
