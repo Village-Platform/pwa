@@ -657,6 +657,7 @@ export const S = {
   foodConfirmOrder: "أكّد الطلب",
   foodPinChange: "غيّر المكان",
   foodNotConfigured: "توصيل الأكل مش متاح دلوقتي.",
+  foodRestaurantGone: "المطعم ده مش موجود دلوقتي. ارجع للقائمة.",
   // Food cart and checkout
   foodCart: "السلة",
   foodCartEmpty: "السلة فاضية. اختار مطعم وضيف اللي نفسك فيه.",

@@ -100,12 +100,24 @@ describe("reads", () => {
     expect(offline).toBe(false);
   });
 
+  it("picks one restaurant out of the list", async () => {
+    fetchSpy.mockResolvedValue(json(200, { restaurants: [raw("a", false), raw("b", true)] }));
+    const { data } = await restaurant("b");
+    expect(sent(fetchSpy).url.pathname).toBe("/aghour/restaurants");
+    expect(data.slug).toBe("b");
+  });
+
+  it("answers not_found for a restaurant no longer listed", async () => {
+    fetchSpy.mockResolvedValue(json(200, { restaurants: [raw("a", true)] }));
+    await expect(restaurant("gone")).rejects.toMatchObject({ message: S.foodRestaurantGone, code: "not_found" });
+  });
+
   it("fills the defaults of a sparse menu", async () => {
     fetchSpy.mockResolvedValue(
       json(200, { categories: [{ id: 1, name: "بيتزا", items: [{ id: 5, name: "مارجريتا", price_cents: 5500 }] }] }),
     );
     const { data } = await menu("pizza");
-    expect(sent(fetchSpy).url.pathname).toBe("/public/restaurants/pizza/menu");
+    expect(sent(fetchSpy).url.pathname).toBe("/aghour/restaurants/pizza/menu");
     expect(data.categories[0].items[0]).toEqual({
       id: 5,
       name: "مارجريتا",

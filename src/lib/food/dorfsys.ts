@@ -260,12 +260,20 @@ export const restaurants = (fresh = false): Promise<Loaded<FoodRestaurant[]>> =>
     ),
   );
 
-export const restaurant = (slug: string, fresh = false): Promise<Loaded<FoodRestaurant>> =>
-  read<Raw>(`public/restaurants/${encodeURIComponent(slug)}`, fresh).then((l) => map(l, toRestaurant));
+/**
+ * One restaurant, picked out of `restaurants`: DorfSys has no route for one (the old
+ * `public/restaurants/{slug}` is gone). A slug no longer listed is `not_found`.
+ */
+export async function restaurant(slug: string, fresh = false): Promise<Loaded<FoodRestaurant>> {
+  const all = await restaurants(fresh);
+  const found = all.data.find((r) => r.slug === slug);
+  if (!found) throw new DorfsysError(S.foodRestaurantGone, { status: 404, code: CODE_NOT_FOUND });
+  return { data: found, offline: all.offline };
+}
 
 /** The menu as DorfSys lists it: unavailable items, sizes and extras are already left out. */
 export const menu = (slug: string, fresh = false): Promise<Loaded<FoodMenu>> =>
-  read<Raw>(`public/restaurants/${encodeURIComponent(slug)}/menu`, fresh).then((l) => map(l, toMenu));
+  read<Raw>(`aghour/restaurants/${encodeURIComponent(slug)}/menu`, fresh).then((l) => map(l, toMenu));
 
 // ---- Ordering ----
 
@@ -470,15 +478,15 @@ async function call(url: string, init: { method?: string; token?: string } = {})
 }
 
 /**
- * A GET that needs the DorfSys token. A 401 `unauthorized` (a stale or rotated token) gets a fresh
+ * A call that needs the DorfSys token. A 401 `unauthorized` (a stale or rotated token) gets a fresh
  * token and one more try, as placeOrder does. The backend's refusal of a token throws its ApiError.
  */
-async function authed(path: string): Promise<Raw> {
+async function authed(path: string, method = "GET"): Promise<Raw> {
   const url = dorfsysUrl(path);
   for (let attempt = 0; ; attempt++) {
     const token = await dorfsysToken();
     try {
-      return await call(url, { token });
+      return await call(url, { method, token });
     } catch (e) {
       if (attempt === 0 && e instanceof DorfsysError && e.code === UNAUTHORIZED) {
         invalidateDorfsysToken();
@@ -507,10 +515,8 @@ export async function tracking(token: string): Promise<FoodTracking> {
 }
 
 /**
- * Cancels an order that is still `pending`; 409 `not_cancellable` once the restaurant moved it on.
- * Public route: the tracking token is the credential, so no DorfSys token goes up.
+ * Cancels one of the user's orders while it is still `pending`; 409 `not_cancellable` once the
+ * restaurant moved it on. Takes the DorfSys token, like the other order routes.
  */
-export async function cancelOrder(token: string): Promise<FoodOrder> {
-  const url = dorfsysUrl(`public/orders/${encodeURIComponent(token)}/cancel`);
-  return toOrder(await call(url, { method: "POST" }));
-}
+export const cancelOrder = async (token: string): Promise<FoodOrder> =>
+  toOrder(await authed(`aghour/orders/${encodeURIComponent(token)}/cancel`, "POST"));

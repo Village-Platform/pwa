@@ -133,7 +133,7 @@ describe("Order screen", () => {
   it("cancels after confirming", async () => {
     serve({
       "aghour/orders/trk": [() => json(200, order())],
-      "public/orders/trk/cancel": [
+      "aghour/orders/trk/cancel": [
         () => json(200, order({ status: "cancelled", cancel_reason: "customer_cancelled" })),
       ],
     });
@@ -143,7 +143,7 @@ describe("Order screen", () => {
     expect(within(dialog).getByText(S.foodOrderCancelBody)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: S.foodOrderCancelYes }));
     expect(await screen.findByText(S.foodCancelReason.customer_cancelled)).toBeInTheDocument();
-    expect(calls).toContain("POST public/orders/trk/cancel");
+    expect(calls).toContain("POST aghour/orders/trk/cancel");
   });
 
   it("keeps the order when the dialog says no", async () => {
@@ -158,7 +158,7 @@ describe("Order screen", () => {
   it("says the restaurant got there first, and shows where the order is", async () => {
     serve({
       "aghour/orders/trk": [() => json(200, order()), () => json(200, order({ status: "received" }))],
-      "public/orders/trk/cancel": [() => json(409, { error: { code: "not_cancellable", message: "x" } })],
+      "aghour/orders/trk/cancel": [() => json(409, { error: { code: "not_cancellable", message: "x" } })],
     });
     openAt("/food/orders/trk");
     fireEvent.click(await screen.findByRole("button", { name: S.foodOrderCancel }));

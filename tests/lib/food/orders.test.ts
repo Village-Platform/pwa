@@ -161,16 +161,24 @@ describe("one order", () => {
 });
 
 describe("cancelOrder", () => {
-  it("posts to the public route with no token and no body", async () => {
+  it("posts to the aghour route with the DorfSys token and no body", async () => {
     serve(json(200, { ...rawOrder, status: "cancelled", cancel_reason: "customer_cancelled" }));
     const o = await cancelOrder("trk");
     expect(o.status).toBe("cancelled");
     const { url, init } = lastDorfsys();
-    expect(url.href).toBe(`${BASE}/public/orders/trk/cancel`);
+    expect(url.href).toBe(`${BASE}/aghour/orders/trk/cancel`);
     expect(init.method).toBe("POST");
     expect(init.body).toBeUndefined();
-    expect(init.headers).toEqual({ Accept: "application/json", "Accept-Language": "ar" });
-    expect(fetchSpy.mock.calls.some(([u]) => String(u).includes("/dorfsys/token"))).toBe(false);
+    expect(init.headers).toEqual({ Accept: "application/json", "Accept-Language": "ar", Authorization: "Bearer t1" });
+  });
+
+  it("gets a fresh token once after a 401 unauthorized", async () => {
+    serve(
+      json(401, { error: { code: "unauthorized", message: "x" } }),
+      json(200, { ...rawOrder, status: "cancelled" }),
+    );
+    expect((await cancelOrder("trk")).status).toBe("cancelled");
+    expect(lastDorfsys().init.headers).toMatchObject({ Authorization: "Bearer t2" });
   });
 
   it("passes not_cancellable on", async () => {

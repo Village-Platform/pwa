@@ -30,11 +30,13 @@ const sized = item({
   ],
 });
 
-/** Answers the restaurant and menu routes. Our backend (the app config refresh) is offline. */
+/** Answers the restaurant list and menu routes. Our backend (the app config refresh) is offline. */
 function serve(r, categories) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     if (!String(url).startsWith("https://api.dorfsys.test/")) throw new TypeError("offline");
-    return String(url).endsWith("/menu") ? json(200, { restaurant_slug: r.slug, categories }) : json(200, r);
+    return String(url).endsWith("/menu")
+      ? json(200, { restaurant_slug: r.slug, categories })
+      : json(200, { restaurants: r ? [r] : [] });
   });
 }
 const twoCategories = [
@@ -113,12 +115,12 @@ describe("Menu", () => {
       .mockImplementation(async (url) =>
         String(url).endsWith("/menu")
           ? json(404, { error: { code: "not_found", message: "مش لاقيين ده" } })
-          : json(200, restaurant()),
+          : json(200, { restaurants: [restaurant()] }),
       );
     openAt("/food/restaurants/pizza");
     expect(await screen.findByText("مش لاقيين ده")).toBeInTheDocument();
     spy.mockImplementation(async (url) =>
-      String(url).endsWith("/menu") ? json(200, { categories: twoCategories }) : json(200, restaurant()),
+      String(url).endsWith("/menu") ? json(200, { categories: twoCategories }) : json(200, { restaurants: [restaurant()] }),
     );
     fireEvent.click(screen.getByRole("button", { name: S.retry }));
     expect(await screen.findByText("كنافة")).toBeInTheDocument();

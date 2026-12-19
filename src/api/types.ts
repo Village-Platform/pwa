@@ -488,7 +488,7 @@ export type ListingPhotoPart = number | Blob;
 // DorfSys is another company's server: no { data } envelope, each route answers its own object.
 // Money is in piasters (cents). lib/food/dorfsys.ts fills the defaults Android's DTOs have.
 
-/** GET aghour/restaurants (each item) and GET public/restaurants/{slug}. */
+/** GET aghour/restaurants (each item). */
 export interface FoodRestaurant {
   slug: string;
   name: string;
@@ -501,7 +501,7 @@ export interface FoodRestaurant {
   service_fee_cents: number;
 }
 
-/** GET public/restaurants/{slug}/menu: only what can be ordered right now is listed. */
+/** GET aghour/restaurants/{slug}/menu: only what can be ordered right now is listed. */
 export interface FoodMenu {
   restaurant_slug: string;
   categories: FoodCategory[];
@@ -605,7 +605,7 @@ export interface FoodOrderLine {
 }
 
 /**
- * GET aghour/orders/{token} (the user's own orders only) and the answer of POST public/orders/{token}/cancel.
+ * GET aghour/orders/{token} (the user's own orders only) and the answer of POST aghour/orders/{token}/cancel.
  * `steps`: when the order reached each status, null when it has not. The delivery address and pin come
  * only from the aghour route.
  */
