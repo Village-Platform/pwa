@@ -4,7 +4,7 @@ import { Api } from "../../api/endpoints";
 import { assetUrl } from "../../api/client";
 import { track } from "../../lib/analytics";
 import { usePaged } from "../../lib/hooks";
-import { listingPrice, listingPriceSpoken, listingTitle } from "../../lib/market";
+import { isRealEstate, listingTitle, priceOf, priceSpokenOf } from "../../lib/market";
 import { S } from "../../lib/strings";
 import { recordPositive } from "../../lib/supportPrompt";
 import Icon from "../../components/Icon.jsx";
@@ -39,6 +39,7 @@ export default function MyListings() {
   const [changed, setChanged] = useState(() => new Map());
   const [busyId, setBusyId] = useState(null);
   const [confirmSold, setConfirmSold] = useState(null);
+  const [confirmRented, setConfirmRented] = useState(null);
 
   const select = (f) => {
     if (f === filter) return;
@@ -111,6 +112,8 @@ export default function MyListings() {
               onOpen={() => nav(`/market/${l.id}`)}
               onEdit={() => nav(`/market/${l.id}/edit`)}
               onSold={() => setConfirmSold(l.id)}
+              onRented={() => setConfirmRented(l.id)}
+              onAvailable={() => act(l.id, () => Api.markListingAvailable(l.id), S.myListingsDoneAvailable)}
               onRenew={() => act(l.id, () => Api.renewListing(l.id), S.myListingsDoneRenewed)}
               onDelete={() => act(l.id, () => Api.deleteListing(l.id), S.myListingsDoneDeleted)}
             />
@@ -131,6 +134,19 @@ export default function MyListings() {
           }}
         />
       )}
+      {confirmRented != null && (
+        <Dialog
+          title={S.myListingsRentedTitle}
+          body={S.myListingsRentedBody}
+          confirm={S.myListingsRentedConfirm}
+          onCancel={() => setConfirmRented(null)}
+          onConfirm={() => {
+            const id = confirmRented;
+            setConfirmRented(null);
+            act(id, () => Api.markListingRented(id), S.myListingsDoneRented);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -140,16 +156,22 @@ export default function MyListings() {
  * something; and the actions its status allows. The card opens the listing; ⋮ and the buttons sit
  * beside that button, never inside it.
  */
-function MyListingCard({ listing, busy, onOpen, onEdit, onSold, onRenew, onDelete }) {
+function MyListingCard({ listing, busy, onOpen, onEdit, onSold, onRented, onAvailable, onRenew, onDelete }) {
   const title = listingTitle(listing.title, listing.description || listing.category?.name);
   const note = statusNote(listing);
   const tone = STATUS_CLASSES[listing.status] ?? STATUS_CLASSES.expired;
+  // A rent listing closes as rented (the server refuses «اتباع» for it) and can come back.
+  const forRent = isRealEstate(listing) && listing.deal_type === "rent";
   const primary =
     listing.status === "active"
-      ? { label: S.myListingsMarkSold, onClick: onSold }
-      : listing.status === "expired"
-        ? { label: S.myListingsRenew, onClick: onRenew }
-        : null;
+      ? forRent
+        ? { label: S.myListingsMarkRented, onClick: onRented }
+        : { label: S.myListingsMarkSold, onClick: onSold }
+      : listing.status === "rented"
+        ? { label: S.myListingsAvailableAgain, onClick: onAvailable }
+        : listing.status === "expired"
+          ? { label: S.myListingsRenew, onClick: onRenew }
+          : null;
   const editable = canEditListing(listing) && listing.can?.update !== false;
   const cover = assetUrl(listing.cover_thumb_url);
 
@@ -159,7 +181,7 @@ function MyListingCard({ listing, busy, onOpen, onEdit, onSold, onRenew, onDelet
         <button type="button" onClick={onOpen} className="flex-1 min-w-0 flex gap-3 text-start">
           <span
             className={`relative w-[76px] h-[76px] shrink-0 rounded-xl bg-surface2 grid place-items-center overflow-hidden ${
-              listing.status === "sold" ? "opacity-50" : ""
+              listing.status === "sold" || listing.status === "rented" ? "opacity-50" : ""
             }`}
           >
             <Icon name="image" size={28} className="text-muted" />
@@ -167,12 +189,12 @@ function MyListingCard({ listing, busy, onOpen, onEdit, onSold, onRenew, onDelet
           </span>
           <span className="flex-1 min-w-0 space-y-1">
             <span className="block font-bold text-[15px] leading-[21px] line-clamp-2">{title}</span>
-            <span className="sr-only">{listingPriceSpoken(listing.price, listing.price_type)}</span>
+            <span className="sr-only">{priceSpokenOf(listing)}</span>
             <span
               aria-hidden="true"
               className="block font-extrabold text-[15px] leading-[21px] text-brand line-clamp-2"
             >
-              {listingPrice(listing.price, listing.price_type)}
+              {priceOf(listing)}
             </span>
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={`rounded-full border px-2.5 py-px text-xs font-bold ${tone}`}>

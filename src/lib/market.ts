@@ -1,5 +1,5 @@
 import { S } from "./strings";
-import type { PriceType } from "../api/types";
+import type { DealType, PriceType, RealEstateFields } from "../api/types";
 import { arabicNumber } from "./format";
 
 // Marketplace wording and numbers (Android ui/components/Common.kt: listingPrice, listingCountLabel,
@@ -23,6 +23,36 @@ export function listingPriceSpoken(price: number | null, type: PriceType | strin
   if (type === "negotiable") return price != null ? S.priceSpokenNegotiable(price) : S.priceType.negotiable;
   return price != null ? S.priceSpoken(price) : "";
 }
+
+type Priced = Pick<RealEstateFields, "deal_type" | "price_text"> & {
+  price: number | null;
+  price_type: PriceType | string;
+};
+
+/** A real estate listing (it has a deal). Its `price` is per unit, so show `price_text` instead. */
+export const isRealEstate = (l: Pick<RealEstateFields, "deal_type"> | null | undefined) => !!l?.deal_type;
+
+/**
+ * The price to show for any listing: real estate's ready text («٣٠٠٬٠٠٠ ج للقيراط · إجمالي ٣٫٦
+ * مليون», which says the unit and the whole price), else listingPrice().
+ */
+export function priceOf(l: Priced, options: { withNote?: boolean } = {}) {
+  if (isRealEstate(l) && l.price_text) return l.price_text;
+  return listingPrice(l.price, l.price_type, options);
+}
+
+/** What a screen reader says: real estate's text as is (it has no short signs to expand). */
+export function priceSpokenOf(l: Priced) {
+  if (isRealEstate(l) && l.price_text) return l.price_text.replace(/(^|\s)ج(?=\s|$)/g, "$1جنيه");
+  return listingPriceSpoken(l.price, l.price_type);
+}
+
+/** «للبيع» / «للإيجار». */
+export const dealLabel = (deal: DealType | string | null | undefined) =>
+  deal === "sale" ? S.realEstate.forSale : deal === "rent" ? S.realEstate.forRent : "";
+
+/** The key of عقارات وأراضي in GET /listing_categories. */
+export const REAL_ESTATE_KEY = "real_estate";
 
 const TITLE_MAX = 60;
 
@@ -68,3 +98,15 @@ export const MY_LISTINGS_PATH = "/my-listings";
  */
 export const listingNotificationTarget = (kind: string | null | undefined, id: number | string | null | undefined) =>
   kind === "listing_approved" && id ? `/market/${id}` : MY_LISTINGS_PATH;
+
+// مطلوب and نبهني (features/market/WantedHub.jsx, SavedSearchResults.jsx).
+/** The hub: wanted requests (everyone's, or mine with ?mine=1) and the alerts tab (?tab=alerts). */
+export const WANTED_PATH = "/market/wanted";
+export const MY_WANTED_PATH = `${WANTED_PATH}?mine=1`;
+export const ALERTS_PATH = `${WANTED_PATH}?tab=alerts`;
+export const NEW_WANTED_PATH = `${WANTED_PATH}/new`;
+/** One alert's results. */
+export const savedSearchPath = (id: number | string) => `/market/alerts/${id}`;
+
+/** Where a saved-search push leads: the alert's results when it names one, else the alerts tab. */
+export const savedSearchTarget = (id: number | string | null | undefined) => (id ? savedSearchPath(id) : ALERTS_PATH);

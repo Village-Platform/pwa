@@ -6,7 +6,7 @@ import { fieldErrors } from "../../lib/errors";
 import { useLoad } from "../../lib/hooks";
 import { encodeImage, LISTING_PHOTO_PX, loadImage } from "../../lib/images";
 import { arabicNumber } from "../../lib/format";
-import { MY_LISTINGS_PATH } from "../../lib/market";
+import { MY_LISTINGS_PATH, REAL_ESTATE_KEY } from "../../lib/market";
 import { S } from "../../lib/strings";
 import { recordPositive } from "../../lib/supportPrompt";
 import Icon from "../../components/Icon.jsx";
@@ -29,6 +29,7 @@ import {
   TextArea,
 } from "../../components/ui.jsx";
 import ListingPhotosEditor from "./ListingPhotosEditor.jsx";
+import RealEstateFields from "./RealEstateFields.jsx";
 import {
   changesReviewedFields,
   cleanPriceInput,
@@ -50,9 +51,41 @@ import { canEditListing } from "./myListings";
 
 const CONDITIONS = ["new", "like_new", "used"];
 const PRICE_TYPES = ["fixed", "negotiable", "free"];
+// Real estate cannot be free.
+const REAL_ESTATE_PRICE_TYPES = ["fixed", "negotiable"];
 const LIMIT_CODES = ["listing_limit_reached", "listing_daily_limit"];
 /** Server fields shown under their own field (`category_id` is shown as `category`). */
-const FIELDS = ["title", "category", "condition", "price", "price_type", "description", "location_note", "images"];
+const FIELDS = [
+  "title",
+  "category",
+  "condition",
+  "price",
+  "price_type",
+  "description",
+  "location_note",
+  "images",
+  "deal_type",
+  "rent_period",
+  "advertiser_type",
+  "price_unit",
+  "location_area",
+];
+const shownUnderField = (f) => FIELDS.includes(f) || f.startsWith("attributes.");
+// A category's form changes only with the server's data: ask once per session.
+const forms = new Map();
+const categoryForm = (id) => {
+  if (!forms.has(id))
+    forms.set(
+      id,
+      Api.categoryForm(id)
+        .then((r) => r.data)
+        .catch((e) => {
+          forms.delete(id);
+          throw e;
+        }),
+    );
+  return forms.get(id);
+};
 
 // A new listing's text fields survive a reload of the tab (Android keeps the whole draft in its
 // SavedStateHandle). The photos are not kept: their Blobs would need IndexedDB, for little gain.
@@ -65,7 +98,14 @@ function savedDraft() {
     const text = Object.fromEntries(
       Object.entries(draftText(EMPTY_DRAFT)).map(([k, empty]) => {
         const v = saved[k];
-        const ok = k === "categoryId" ? v === null || Number.isInteger(v) : typeof v === typeof empty;
+        const ok =
+          k === "categoryId"
+            ? v === null || Number.isInteger(v)
+            : empty === null
+              ? v === null || typeof v === "string"
+              : k === "attributes"
+                ? !!v && typeof v === "object" && !Array.isArray(v)
+                : typeof v === typeof empty;
         return [k, ok ? v : empty];
       }),
     );
@@ -138,6 +178,28 @@ export default function ListingForm() {
 
   const dirty = !sent && hasChanges(draft, original);
 
+  // عقارات وأراضي: the section is picked first, then one of its sub-types, whose form is loaded.
+  const realEstateRoot = categories.find((c) => c.key === REAL_ESTATE_KEY) ?? null;
+  const subTypes = realEstateRoot?.sub_types ?? [];
+  const subType = subTypes.find((t) => t.id === draft.categoryId) ?? null;
+  const pickedParent = !!realEstateRoot && draft.categoryId === realEstateRoot.id;
+  const inRealEstate = pickedParent || !!subType;
+  const formLoad = useLoad(() => (subType ? categoryForm(subType.id) : Promise.resolve(null)), [subType?.id]);
+  const reForm = subType && formLoad.data?.category?.id === subType.id ? formLoad.data : null;
+  const maxPhotos = (inRealEstate ? (subType ?? realEstateRoot)?.max_images : null) ?? MAX_LISTING_PHOTOS;
+  // Real estate waits for its sub-type's form before it can be sent.
+  const completeness = { parent: pickedParent || (!!subType && !reForm), form: reForm, maxPhotos };
+  const pickCategory = (c) =>
+    edit((d) => {
+      const toRealEstate = c.key === REAL_ESTATE_KEY || c.parent_id === realEstateRoot?.id;
+      // Picking the section again keeps the sub-type already chosen.
+      if (c.id === realEstateRoot?.id && subTypes.some((t) => t.id === d.categoryId)) return {};
+      return {
+        categoryId: c.id,
+        ...(toRealEstate && d.priceType === "free" ? { priceType: "fixed" } : {}),
+      };
+    });
+
   // Keep a new listing's text while it is being written.
   useEffect(() => {
     if (listingId || sent) return;
@@ -168,7 +230,7 @@ export default function ListingForm() {
 
   // Each picture is turned upright, scaled to 1280px and re-encoded (which also drops its location).
   const pick = async (files) => {
-    const room = MAX_LISTING_PHOTOS - draft.photos.length;
+    const room = maxPhotos - draft.photos.length;
     if (room <= 0) return;
     setPhotoBusy(true);
     const added = [];
@@ -191,18 +253,18 @@ export default function ListingForm() {
       }
     }
     setPhotoBusy(false);
-    if (added.length) edit((d) => ({ photos: [...d.photos, ...added].slice(0, MAX_LISTING_PHOTOS) }));
+    if (added.length) edit((d) => ({ photos: [...d.photos, ...added].slice(0, maxPhotos) }));
     if (unreadable) setPhotoError(S.errorImageUnreadable);
   };
 
   const submit = async () => {
-    if (submitting || !isComplete(draft)) return;
+    if (submitting || !isComplete(draft, completeness)) return;
     setSubmitting(true);
     setProgress(0);
     setError(null);
     setErrors({});
     try {
-      const input = toInput(draft);
+      const input = toInput(draft, reForm);
       if (listingId == null) {
         const res = await Api.createListing(input, photoParts(draft.photos), setProgress);
         track("listing_created", {
@@ -230,7 +292,7 @@ export default function ListingForm() {
         const found = fieldErrors(e, { category_id: "category" });
         setErrors(found);
         // Messages that show under their field need no banner; anything else does.
-        setError(Object.keys(found).some((f) => FIELDS.includes(f)) ? null : e);
+        setError(Object.keys(found).some(shownUnderField) ? null : e);
       }
     } finally {
       setSubmitting(false);
@@ -283,7 +345,7 @@ export default function ListingForm() {
     );
   }
 
-  const complete = isComplete(draft);
+  const complete = isComplete(draft, completeness);
   const free = draft.priceType === "free";
   const priceError = errors.price || errors.price_type;
   const onSave = () =>
@@ -304,7 +366,9 @@ export default function ListingForm() {
           <section className="space-y-2" aria-label={S.listingFormPhotos}>
             <p className="flex items-baseline gap-1.5">
               <FieldLabel>{S.listingFormPhotos}</FieldLabel>
-              <span className="text-[13px] text-muted">{S.listingFormPhotosHint}</span>
+              <span className="text-[13px] text-muted">
+                {inRealEstate ? S.realEstate.photosHint(arabicNumber(maxPhotos)) : S.listingFormPhotosHint}
+              </span>
             </p>
             <ListingPhotosEditor
               photos={draft.photos}
@@ -315,6 +379,7 @@ export default function ListingForm() {
                 edit((d) => ({ photos: d.photos.filter((_, j) => j !== i) }));
               }}
               onMove={(from, to) => edit((d) => ({ photos: movePhoto(d.photos, from, to) }))}
+              max={maxPhotos}
             />
             <FieldError text={photoError || errors.images} />
           </section>
@@ -332,14 +397,14 @@ export default function ListingForm() {
             <FieldLabel>{S.listingFormCategory}</FieldLabel>
             <div role="radiogroup" aria-label={S.listingFormCategory} className="flex flex-wrap gap-2">
               {categories.map((c) => {
-                const on = draft.categoryId === c.id;
+                const on = draft.categoryId === c.id || (c.id === realEstateRoot?.id && inRealEstate);
                 return (
                   <button
                     type="button"
                     key={c.id}
                     role="radio"
                     aria-checked={on}
-                    onClick={() => edit({ categoryId: c.id })}
+                    onClick={() => pickCategory(c)}
                     className={`min-h-10 px-3.5 rounded-full border text-sm ${
                       on ? "bg-primary border-primary text-onPrimary font-extrabold" : "bg-surface border-line text-ink"
                     }`}
@@ -349,23 +414,69 @@ export default function ListingForm() {
                 );
               })}
             </div>
+            {inRealEstate && subTypes.length > 0 && (
+              <div className="pt-1 space-y-2">
+                <FieldLabel>{S.realEstate.subType}</FieldLabel>
+                <div role="radiogroup" aria-label={S.realEstate.subType} className="flex flex-wrap gap-2">
+                  {subTypes.map((t) => {
+                    const on = draft.categoryId === t.id;
+                    return (
+                      <button
+                        type="button"
+                        key={t.id}
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => pickCategory(t)}
+                        className={`min-h-10 px-3.5 rounded-full border text-sm ${
+                          on
+                            ? "bg-primary border-primary text-onPrimary font-extrabold"
+                            : "bg-surface border-line text-ink"
+                        }`}
+                      >
+                        {t.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <FieldError text={errors.category} />
           </section>
 
-          <section className="space-y-2">
-            <FieldLabel>{S.listingFormCondition}</FieldLabel>
-            <Segmented
-              options={CONDITIONS.map((c) => ({ value: c, label: S.condition[c] }))}
-              selected={draft.condition}
-              onSelect={(condition) => edit({ condition })}
-            />
-            <FieldError text={errors.condition} />
-          </section>
+          {subType &&
+            !reForm &&
+            (formLoad.error ? (
+              <ErrorBanner error={formLoad.error} onRetry={formLoad.reload} />
+            ) : (
+              <SkeletonRows count={2} />
+            ))}
+          {reForm && <RealEstateFields form={reForm} draft={draft} edit={edit} errors={errors} />}
+
+          {!inRealEstate && (
+            <section className="space-y-2">
+              <FieldLabel>{S.listingFormCondition}</FieldLabel>
+              <Segmented
+                options={CONDITIONS.map((c) => ({ value: c, label: S.condition[c] }))}
+                selected={draft.condition}
+                onSelect={(condition) => edit({ condition })}
+              />
+              <FieldError text={errors.condition} />
+            </section>
+          )}
 
           <section className="space-y-2">
-            <FieldLabel>{S.listingFormPrice}</FieldLabel>
+            <FieldLabel>
+              {inRealEstate && draft.priceUnit && reForm
+                ? `${S.realEstate.pricePerUnit} (${
+                    (reForm.price_units[draft.dealType] ?? []).find((u) => u.value === draft.priceUnit)?.label ?? ""
+                  })`
+                : S.listingFormPrice}
+            </FieldLabel>
             <Segmented
-              options={PRICE_TYPES.map((t) => ({ value: t, label: S.priceType[t] }))}
+              options={(inRealEstate ? REAL_ESTATE_PRICE_TYPES : PRICE_TYPES).map((t) => ({
+                value: t,
+                label: S.priceType[t],
+              }))}
               selected={draft.priceType}
               onSelect={(priceType) => edit({ priceType })}
             />

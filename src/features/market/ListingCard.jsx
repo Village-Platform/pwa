@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { assetUrl } from "../../api/client";
 import { relativeTime } from "../../lib/format";
-import { listingPrice, listingPriceSpoken, listingTitle } from "../../lib/market";
+import { dealLabel, isRealEstate, listingTitle, priceOf, priceSpokenOf } from "../../lib/market";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 
@@ -47,12 +47,16 @@ function Cover({ url }) {
 /**
  * A listing in the market grid and the saved listings (Android ListingCard): cover, condition pill,
  * a two-line title (the category name when it has none), the price and how long ago it went up.
- * `hideCondition` leaves the pill out (Home's «جديد في السوق» row, as Android).
+ * `hideCondition` leaves the pill out (Home's «جديد في السوق» row, as Android). Real estate shows its
+ * deal instead of a condition, the server's price text (per unit and in total) and its facts.
  */
 export default function ListingCard({ listing, onClick, hideCondition = false }) {
   const title = listingTitle(listing.title, listing.category?.name);
+  const realEstate = isRealEstate(listing);
   // The list price leaves the negotiable note out (the page shows it).
-  const price = listingPrice(listing.price, listing.price_type, { withNote: false });
+  const price = priceOf(listing, { withNote: false });
+  const pill = realEstate ? dealLabel(listing.deal_type) : !hideCondition && S.condition[listing.condition];
+  const facts = realEstate ? (listing.facts ?? []).slice(0, 3).join(" · ") : "";
   return (
     <button
       type="button"
@@ -61,20 +65,26 @@ export default function ListingCard({ listing, onClick, hideCondition = false })
     >
       <div className="relative w-full">
         <Cover url={listing.cover_thumb_url} />
-        {!hideCondition && listing.condition && S.condition[listing.condition] && (
+        {pill && (
           <span className="absolute top-2 inset-s-2 rounded-full bg-page/85 px-2 py-0.5 text-[11px] font-bold text-ink">
-            {S.condition[listing.condition]}
+            {pill}
+          </span>
+        )}
+        {realEstate && listing.is_inspected && (
+          <span className="absolute top-2 inset-e-2 rounded-full bg-ok px-2 py-0.5 text-[11px] font-bold text-white">
+            {S.realEstate.inspected}
           </span>
         )}
       </div>
       <div className="flex flex-col gap-1 p-2.5 w-full">
         <p className="font-bold text-sm leading-snug line-clamp-2 min-h-[2lh]">{title}</p>
         {price && (
-          <p className="font-extrabold text-brand">
-            <span className="sr-only">{listingPriceSpoken(listing.price, listing.price_type)}</span>
+          <p className={`font-extrabold text-brand ${realEstate ? "text-[13px] leading-snug line-clamp-2" : ""}`}>
+            <span className="sr-only">{priceSpokenOf(listing)}</span>
             <span aria-hidden="true">{price}</span>
           </p>
         )}
+        {facts && <p className="text-xs text-ink line-clamp-1">{facts}</p>}
         <p className="text-xs text-muted">{relativeTime(listing.created_at)}</p>
       </div>
     </button>

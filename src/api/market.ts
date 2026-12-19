@@ -1,6 +1,7 @@
 import { api, upload } from "./client";
 import { imageFileName } from "../lib/images";
 import type {
+  CategoryForm,
   Envelope,
   ListingCategory,
   ListingDetails,
@@ -33,11 +34,27 @@ export function listingFormData(input: ListingInput, photos: ListingPhotoPart[] 
   const form = new FormData();
   form.append("listing[title]", input.title.trim());
   form.append("listing[category_id]", String(input.categoryId));
-  form.append("listing[condition]", input.condition);
+  const re = input.realEstate;
+  // Real estate has no condition; its own fields are refused anywhere else.
+  if (!re) form.append("listing[condition]", input.condition);
   form.append("listing[price_type]", input.priceType);
   form.append("listing[price]", input.priceType === "free" || input.price == null ? "" : String(input.price));
   form.append("listing[description]", input.description.trim());
   form.append("listing[location_note]", input.locationNote.trim());
+  if (re) {
+    form.append("listing[deal_type]", re.dealType);
+    form.append("listing[rent_period]", re.rentPeriod ?? "");
+    form.append("listing[advertiser_type]", re.advertiserType);
+    form.append("listing[price_unit]", re.priceUnit);
+    form.append("listing[location_area]", re.locationArea.trim());
+    // Merged over the stored values on edit: an empty one removes it.
+    for (const [key, value] of Object.entries(re.attributes)) {
+      const name = `listing[attributes][${key}]`;
+      if (Array.isArray(value) && value.length) value.forEach((v) => form.append(`${name}[]`, v));
+      else if (Array.isArray(value) || value == null) form.append(name, "");
+      else form.append(name, typeof value === "string" ? value.trim() : String(value));
+    }
+  }
   photos?.forEach((photo, i) => {
     if (typeof photo === "number") form.append("images[]", String(photo));
     else form.append("images[]", photo, imageFileName(photo, `photo-${i}`));
@@ -66,24 +83,30 @@ export const market = {
     priceType,
     minPrice,
     maxPrice,
-    sort = "newest",
+    sort,
+    dealType,
+    extra,
     page = 1,
     perPage = 20,
   }: ListingFilters = {}) =>
     api<Page<Listing>>("listings", {
       query: {
-        q: q?.trim() || undefined,
-        category_id: categoryId,
-        condition,
-        price_type: priceType,
-        min_price: minPrice,
-        max_price: maxPrice,
-        sort,
+        ...extra,
+        q: q?.trim() || extra?.q || undefined,
+        category_id: categoryId ?? extra?.category_id,
+        condition: condition ?? extra?.condition,
+        price_type: priceType ?? extra?.price_type,
+        min_price: minPrice ?? extra?.min_price,
+        max_price: maxPrice ?? extra?.max_price,
+        sort: sort ?? extra?.sort ?? "newest",
+        deal_type: dealType ?? extra?.deal_type,
         page,
         per_page: perPage,
       },
     }),
   listing: (id: number | string) => api<Envelope<ListingDetails>>(`listings/${id}`),
+  /** The listing form of a category: its fields, deals and price units (empty outside real estate). */
+  categoryForm: (id: number) => api<Envelope<CategoryForm>>(`listing_categories/${id}/attributes`),
   /** 201 without a body; 409 already_reported, 403 on your own listing. */
   reportListing: (id: number, reason: ReportReason, note?: string | null) =>
     api<null>(`listings/${id}/report`, { method: "POST", body: { reason, note: note?.trim() || undefined } }),
@@ -92,7 +115,7 @@ export const market = {
     api<Page<MyListing>>("me/listings", {
       query: { status: statuses.join(",") || undefined, page, per_page: 20 },
     }),
-  /** A new listing with 1–5 new photos; it waits for review (201, status pending). */
+  /** A new listing with 1–5 new photos (10 for real estate); it waits for review (201, status pending). */
   createListing: (input: ListingInput, photos: Blob[], onProgress?: (fraction: number) => void) =>
     upload<Envelope<MyListing>>("listings", { form: listingFormData(input, photos), onProgress }),
   /** The owner's edit. `photos` is the full new list in order, or null to leave the photos alone. */
@@ -109,6 +132,10 @@ export const market = {
     }),
   /** An active listing closes as sold (final). 422 listing_not_active otherwise. */
   markListingSold: (id: number) => api<Envelope<MyListing>>(`me/listings/${id}/sold`, { method: "POST" }),
+  /** An active rent listing closes as rented (اتأجر). 422 listing_not_for_rent for a sale. */
+  markListingRented: (id: number) => api<Envelope<MyListing>>(`me/listings/${id}/rented`, { method: "POST" }),
+  /** A rented listing back in the market (متاحة تاني), without review. 403 listing_limit_reached. */
+  markListingAvailable: (id: number) => api<Envelope<MyListing>>(`me/listings/${id}/available`, { method: "POST" }),
   /** An expired listing back in the market for 30 days. 422 listing_not_expired, 403 listing_limit_reached. */
   renewListing: (id: number) => api<Envelope<MyListing>>(`me/listings/${id}/renew`, { method: "POST" }),
   /** The owner deletes their listing (MyListingsController#destroy). */

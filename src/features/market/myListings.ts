@@ -13,12 +13,14 @@ export const FILTER_STATUSES: Record<MyListingsFilter, ListingStatus[]> = {
   active: ["active"],
   pending: ["pending"],
   expired: ["expired", "rejected"],
-  sold: ["sold"],
+  // Closed deals: sold, and real estate that was rented (it can come back with «متاحة تاني»).
+  sold: ["sold", "rented"],
 };
 
 export const FILTERS: MyListingsFilter[] = ["all", "active", "pending", "expired", "sold"];
 
-export const filterLabel = (f: MyListingsFilter) => (f === "all" ? S.all : S.listingStatus[f]);
+export const filterLabel = (f: MyListingsFilter) =>
+  f === "all" ? S.all : f === "sold" ? S.myListingsFilterClosed : S.listingStatus[f];
 
 /** The listing still belongs under the chip (after it was sold or renewed here). */
 export const filterShows = (f: MyListingsFilter, l: Pick<MyListing, "status">) =>
@@ -54,6 +56,8 @@ export function metaLine(l: MyListing, now = new Date()) {
       return S.myListingsMetaExpired(relativeDays(l.expires_at, now));
     case "sold":
       return S.myListingsMetaSold(relativeDays(l.sold_at, now));
+    case "rented":
+      return S.myListingsMetaRented(relativeDays(l.rented_at, now));
     default:
       return relativeDays(l.updated_at || l.created_at, now);
   }
@@ -80,7 +84,12 @@ export const STATUS_CLASSES: Record<ListingStatus, string> = {
   rejected: "text-bad bg-bad/10 border-bad/35",
   sold: "text-brand bg-brand/10 border-brand/35",
   expired: "text-muted bg-muted/10 border-muted/35",
+  rented: "text-brand bg-brand/10 border-brand/35",
 };
 
-/** The owner may edit in these states (a sold one is final; a pending one waits for review). */
-export const canEditListing = (l: Pick<MyListing, "status">) => ["active", "expired", "rejected"].includes(l.status);
+/**
+ * The owner may edit in these states (a sold one is final; a pending one waits for review). A rented
+ * one stays rented unless the edit is one the server reviews again.
+ */
+export const canEditListing = (l: Pick<MyListing, "status">) =>
+  ["active", "expired", "rejected", "rented"].includes(l.status);

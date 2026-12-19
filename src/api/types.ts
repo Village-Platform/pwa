@@ -377,7 +377,7 @@ export interface FavoriteToggle {
 }
 
 // Marketplace (docs/marketplace-api.md; MarketListingSerializer, MarketListingDetailsSerializer).
-export type ListingStatus = "pending" | "active" | "rejected" | "sold" | "expired";
+export type ListingStatus = "pending" | "active" | "rejected" | "sold" | "expired" | "rented";
 export type PriceType = "fixed" | "negotiable" | "free";
 export type ListingCondition = "new" | "like_new" | "used";
 export type ReportReason = "fraud" | "prohibited" | "wrong_info" | "duplicate" | "other";
@@ -388,6 +388,69 @@ export interface ListingCategory {
   /** phones, appliances, furniture, vehicles, livestock, agriculture, clothes, other */
   icon: string | null;
   position: number;
+  /** "real_estate" for عقارات وأراضي, its sub-types' keys (flat, farm_land…); null elsewhere. */
+  key?: string | null;
+  parent_id?: number | null;
+  /** Photos a listing here takes (10 for real estate, 5 elsewhere). */
+  max_images?: number;
+  /** A listing sits in one of these, never in the parent (docs/real-estate-api.md). */
+  sub_types?: ListingCategory[];
+}
+
+// Real estate (docs/real-estate-api.md). The fields are null outside the section.
+export type DealType = "sale" | "rent";
+export type RentPeriod = "monthly" | "yearly" | "season";
+export type AdvertiserType = "owner" | "broker";
+export type PriceUnit = "total" | "per_m2" | "per_qirat" | "per_feddan_year" | "per_month";
+export type AttributeValue = string | number | boolean | string[];
+
+export interface RealEstateFields {
+  sub_type?: string | null;
+  deal_type?: DealType | null;
+  rent_period?: RentPeriod | null;
+  advertiser_type?: AdvertiserType | null;
+  price_unit?: PriceUnit | null;
+  location_area?: string | null;
+  is_inspected?: boolean;
+  /** The whole price in pounds (per unit × area); the price itself elsewhere. */
+  total_price?: number | null;
+  /** Ready to show, in Arabic: «٣٠٠٬٠٠٠ ج للقيراط · إجمالي ٣٫٦ مليون». */
+  price_text?: string | null;
+  area_display?: string[];
+  /** 3 to 5 chips for the card. */
+  facts?: string[];
+}
+
+export interface Option<T = string> {
+  value: T;
+  label: string;
+}
+
+/** One field of a category's listing form (GET /listing_categories/:id/attributes). */
+export interface AttributeDefinition {
+  key: string;
+  type: "number" | "enum" | "multi_enum" | "text" | "bool";
+  label: string;
+  unit: string | null;
+  required: boolean;
+  sort_order: number;
+  options: Option[] | null;
+  min: number | null;
+  max: number | null;
+  integer: boolean | null;
+  /** Only for this deal (deposit: rent). */
+  deal_type: DealType | null;
+}
+
+export interface CategoryForm {
+  category: ListingCategory;
+  attributes: AttributeDefinition[];
+  real_estate: boolean;
+  deal_types: Option<DealType>[];
+  rent_periods: Option<RentPeriod>[];
+  advertiser_types: Option<AdvertiserType>[];
+  price_units: Partial<Record<DealType, Option<PriceUnit>[]>>;
+  listing_days: number;
 }
 
 /** Photo paths are relative to the API host: pass them through assetUrl(). */
@@ -399,7 +462,7 @@ export interface ListingImage {
 }
 
 /** A listing in the market's lists (browse, favorites). Never carries the seller's phone. */
-export interface Listing {
+export interface Listing extends RealEstateFields {
   id: number;
   /** "" without one: show listingTitle() instead. */
   title: string;
@@ -408,7 +471,7 @@ export interface Listing {
   price_type: PriceType;
   condition: ListingCondition | null;
   cover_thumb_url: string | null;
-  category: { id: number; name: string; icon: string | null };
+  category: { id: number; name: string; icon: string | null; key?: string | null; parent_id?: number | null };
   location_note: string | null;
   created_at: string;
   is_favorite: boolean;
@@ -432,6 +495,10 @@ export interface ListingDetails extends Listing {
   } | null;
   /** Signed-in users only; null for guests. */
   contact: { phone: string; whatsapp_link: string } | null;
+  /** Real estate: the raw values, and the rows to show in the form's order. */
+  attributes?: Record<string, AttributeValue>;
+  attribute_rows?: { key: string; label: string; value: AttributeValue; text: string }[];
+  rented_at?: string | null;
 }
 
 export interface ListingFilters {
@@ -442,12 +509,95 @@ export interface ListingFilters {
   minPrice?: number;
   maxPrice?: number;
   sort?: "newest" | "price_asc" | "price_desc";
+  /** Real estate: sale or rent. */
+  dealType?: DealType;
+  /**
+   * Any other GET /listings filters, sent as they are: a saved search's (`rooms`, `furnishing`…), which
+   * may come from the Android app's filter sheet. A named field above wins over the same key here.
+   */
+  extra?: Record<string, string | number>;
   page?: number;
   perPage?: number;
 }
 
+/** A category as wanted requests and saved searches carry it. */
+export interface CategoryRef {
+  id: number;
+  name: string;
+  icon: string | null;
+  key?: string | null;
+  parent_id?: number | null;
+}
+
+// مطلوب (docs/real-estate-api.md, "wanted requests").
+export type WantedDeal = "buy" | "rent";
+export type WantedStatus = "pending" | "active" | "rejected" | "closed" | "expired";
+export type AreaUnit = "m2" | "qirat";
+
+/** A wanted request (WantedRequestSerializer). Never carries the requester's phone. */
+export interface WantedRequest {
+  id: number;
+  title: string;
+  details: string | null;
+  deal_type: WantedDeal;
+  category: CategoryRef;
+  sub_type: string | null;
+  budget_max: number | null;
+  area_min_m2: number | null;
+  area_max_m2: number | null;
+  attributes: Record<string, AttributeValue>;
+  /** Ready to show, in Arabic: «من ٩٠ لـ ١٤٠ م²», «أوضتين»… */
+  facts: string[];
+  status: WantedStatus;
+  rejection_reason: string | null;
+  created_at: string;
+  approved_at: string | null;
+  expires_at: string | null;
+  closed_at: string | null;
+  mine: boolean;
+  can?: Partial<{ close: boolean; contact: boolean; review: boolean }>;
+}
+
+/** POST /wanted_requests. Empty optional fields are left out. */
+export interface WantedInput {
+  categoryId: number;
+  dealType: WantedDeal;
+  title: string;
+  details: string;
+  budgetMax: number | null;
+  areaMin: number | null;
+  areaMax: number | null;
+  areaUnit: AreaUnit;
+  attributes: Record<string, string>;
+}
+
+/** GET /wanted_requests/:id/contact: `whatsapp_link` already carries the message. */
+export interface WantedContact {
+  phone: string;
+  whatsapp_link: string;
+  message: string;
+  first_name: string | null;
+}
+
+// نبهني (docs/real-estate-api.md, "saved searches").
+export interface SavedSearch {
+  id: number;
+  label: string;
+  /** «٢–٣ أوض · لحد ٢٬٥٠٠ ج»; may be empty. */
+  summary: string;
+  category: CategoryRef;
+  /** The GET /listings filters, values as strings. */
+  filters: Record<string, string>;
+  is_enabled: boolean;
+  /** Matching listings approved since it was last opened. */
+  new_matches_count: number;
+  last_opened_at: string | null;
+  last_notified_at: string | null;
+  created_at: string;
+}
+
 /** A listing as its owner sees it (ListingSerializer): create, edit and My listings. */
-export interface MyListing {
+export interface MyListing extends RealEstateFields {
   id: number;
   /** "" without one. */
   title: string;
@@ -466,6 +616,8 @@ export interface MyListing {
   /** Whole days left in the market for an active listing; null otherwise. */
   days_left: number | null;
   sold_at: string | null;
+  rented_at?: string | null;
+  attributes?: Record<string, AttributeValue>;
   created_at: string;
   updated_at: string | null;
   can?: Partial<{ update: boolean; destroy: boolean }>;
@@ -480,6 +632,15 @@ export interface ListingInput {
   price: number | null;
   description: string;
   locationNote: string;
+  /** Real estate only (a sub-type was picked); the condition is not sent then. */
+  realEstate?: {
+    dealType: DealType;
+    rentPeriod: RentPeriod | null;
+    advertiserType: AdvertiserType;
+    priceUnit: PriceUnit;
+    locationArea: string;
+    attributes: Record<string, AttributeValue | null>;
+  } | null;
 }
 
 /** One `images[]` part, in order: the id of a photo the listing keeps, or a new picture. */

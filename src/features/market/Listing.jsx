@@ -6,11 +6,13 @@ import { track } from "../../lib/analytics";
 import { arabicNumber, relativeTime } from "../../lib/format";
 import { useLoad, useShare } from "../../lib/hooks";
 import {
+  dealLabel,
   formatMonthYear,
+  isRealEstate,
   listingCountLabel,
-  listingPrice,
-  listingPriceSpoken,
   listingTitle,
+  priceOf,
+  priceSpokenOf,
   MY_LISTINGS_PATH,
   whatsappMessageUrl,
 } from "../../lib/market";
@@ -37,7 +39,7 @@ import {
 import ReportSheet from "./ReportSheet.jsx";
 
 // The owner may edit a listing in these states (Android ListingDetailScreen).
-const EDITABLE = ["active", "expired", "rejected"];
+const EDITABLE = ["active", "expired", "rejected", "rented"];
 
 /**
  * What the viewer may do. The server sends `can` (ListingPolicy); without it (older servers) `mine`
@@ -89,8 +91,11 @@ export default function Listing() {
 
   const title = listingTitle(listing.title, listing.description || listing.category?.name);
   const can = access(listing, user);
-  const price = listingPrice(listing.price, listing.price_type, { withNote: false }) || S.priceType.negotiable;
-  const meta = [relativeTime(listing.created_at), listing.location_note?.trim()].filter(Boolean).join(" · ");
+  const realEstate = isRealEstate(listing);
+  const price = priceOf(listing, { withNote: false }) || S.priceType.negotiable;
+  const meta = [relativeTime(listing.created_at), listing.location_area?.trim(), listing.location_note?.trim()]
+    .filter(Boolean)
+    .join(" · ");
   const contactEvent = (channel) =>
     track("listing_contact", { listing_id: listing.id, category_id: listing.category?.id, channel });
 
@@ -117,9 +122,7 @@ export default function Listing() {
           <>
             {!can.mine && <FavoriteButton kind="listing" id={listing.id} server={listing.is_favorite} overPhoto />}
             <Overlay
-              onClick={() =>
-                share({ title, text: [title, listingPrice(listing.price, listing.price_type)].join("\n") })
-              }
+              onClick={() => share({ title, text: [title, priceOf(listing)].join("\n") })}
               label={S.share}
               icon="share"
             />
@@ -141,7 +144,9 @@ export default function Listing() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="brand">{listing.category?.name}</Badge>
-            {listing.condition && S.condition[listing.condition] && (
+            {realEstate && <Badge tone="gray">{dealLabel(listing.deal_type)}</Badge>}
+            {realEstate && listing.is_inspected && <Badge tone="green">{S.realEstate.inspected}</Badge>}
+            {!realEstate && listing.condition && S.condition[listing.condition] && (
               <Badge tone="gray">{S.condition[listing.condition]}</Badge>
             )}
             {can.mine && listing.status !== "active" && S.listingStatus[listing.status] && (
@@ -151,11 +156,14 @@ export default function Listing() {
           <h1 className="text-[22px] leading-snug font-extrabold">{title}</h1>
           <p className="flex items-end gap-2.5">
             {/* Read out as «٤٥٠٠ جنيه، قابل للتفاوض», not the short sign. */}
-            <span className="sr-only">{listingPriceSpoken(listing.price, listing.price_type)}</span>
-            <span aria-hidden="true" className="text-[26px] leading-8 font-extrabold text-brand">
+            <span className="sr-only">{priceSpokenOf(listing)}</span>
+            <span
+              aria-hidden="true"
+              className={`${realEstate ? "text-xl leading-7" : "text-[26px] leading-8"} font-extrabold text-brand`}
+            >
               {price}
             </span>
-            {listing.price_type === "negotiable" && listing.price != null && (
+            {!realEstate && listing.price_type === "negotiable" && listing.price != null && (
               <span aria-hidden="true" className="text-[13px] text-muted pb-1">
                 {S.priceType.negotiable}
               </span>
@@ -163,6 +171,8 @@ export default function Listing() {
           </p>
           {meta && <p className="text-[13px] text-muted">{meta}</p>}
         </div>
+
+        {realEstate && <RealEstateDetails listing={listing} />}
 
         {listing.description?.trim() && (
           <section className="space-y-1.5">
@@ -261,6 +271,41 @@ function PhotoHeader({ images, onBack, actions }) {
         <ImageViewer urls={images.map((img) => img.url)} start={viewing} onClose={() => setViewing(null)} />
       )}
     </div>
+  );
+}
+
+/**
+ * The property's facts (Android ListingDetailScreen's real estate card): the area in every unit, then
+ * the server's rows in the form's order (labels and values already in Arabic), and who advertises it.
+ */
+function RealEstateDetails({ listing }) {
+  const rows = (listing.attribute_rows ?? []).filter((r) => r.text);
+  const areaRow = rows.find((r) => r.key.startsWith("area"));
+  const advertiser = { owner: S.realEstate.owner, broker: S.realEstate.broker }[listing.advertiser_type];
+  const items = [
+    ...(areaRow
+      ? []
+      : listing.area_display?.length
+        ? [{ label: S.realEstate.area, text: listing.area_display.join(" · ") }]
+        : []),
+    ...rows.map((r) => ({ label: r.label, text: r.text })),
+    ...(advertiser ? [{ label: S.realEstate.advertiser, text: advertiser }] : []),
+  ];
+  if (!items.length) return null;
+  return (
+    <section className="space-y-1.5">
+      <h2 className="font-bold">{S.realEstate.details}</h2>
+      <SurfaceCard className="rounded-2xl p-0 overflow-hidden">
+        <dl className="divide-y divide-line">
+          {items.map((it) => (
+            <div key={it.label} className="flex gap-3 px-3.5 py-2.5 text-sm">
+              <dt className="w-28 shrink-0 text-muted">{it.label}</dt>
+              <dd className="flex-1 min-w-0 font-bold">{it.text}</dd>
+            </div>
+          ))}
+        </dl>
+      </SurfaceCard>
+    </section>
   );
 }
 
