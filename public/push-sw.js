@@ -4,7 +4,8 @@
 // use the app's modules.
 //
 // Payload (docs/architecture/integrations.md): a `notification` block (title, body) and string `data`
-// with `screen` (none, article, firm, category, my_listing, food_order; any other screen opens the inbox),
+// with `screen` (none, article, firm, category, my_listing, my_wanted_request, saved_search, food_order; any
+// other screen opens the inbox),
 // `id` (for food_order, the order's tracking token) and, on newer servers, `kind`.
 
 const scope = new URL(self.registration.scope); // e.g. https://village-platform.github.io/pwa/
@@ -24,6 +25,11 @@ function pathFor(data) {
     case "my_listing":
       // An approved listing opens its page; anything else about your listings opens My listings.
       return data.kind === "listing_approved" && id ? `market/${id}` : "my-listings";
+    case "my_wanted_request":
+      return "market/wanted?mine=1";
+    case "saved_search":
+      // New listings match an alert: its results (which also clear its «جديد» count).
+      return id ? `market/alerts/${id}` : "market/wanted?tab=alerts";
     case "food_order":
       return id ? `food/orders/${encodeURIComponent(id)}` : "notifications";
     default:

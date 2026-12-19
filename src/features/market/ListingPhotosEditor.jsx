@@ -12,11 +12,11 @@ import { MAX_LISTING_PHOTOS } from "./listingDraft";
  * long-press drag. The add tile offers the photo library or the camera (`capture`).
  * `onPick(files)` gets the chosen files; the form resizes them.
  */
-export default function ListingPhotosEditor({ photos, onPick, onRemove, onMove, busy }) {
+export default function ListingPhotosEditor({ photos, onPick, onRemove, onMove, busy, max = MAX_LISTING_PHOTOS }) {
   const [choosing, setChoosing] = useState(false);
   const gallery = useRef(null);
   const camera = useRef(null);
-  const full = photos.length >= MAX_LISTING_PHOTOS;
+  const full = photos.length >= max;
   const last = photos.length - 1;
 
   const picked = (e) => {
@@ -48,7 +48,7 @@ export default function ListingPhotosEditor({ photos, onPick, onRemove, onMove, 
                 <Icon name="addPhoto" size={26} />
               )}
               <span className="text-xs font-bold">
-                {S.listingFormPhotoCount(arabicNumber(photos.length), arabicNumber(MAX_LISTING_PHOTOS))}
+                {S.listingFormPhotoCount(arabicNumber(photos.length), arabicNumber(max))}
               </span>
             </button>
           </li>

@@ -185,6 +185,19 @@ describe("notificationAction", () => {
     expect(notificationAction(n(undefined, "listing_expiring"))).toBe("/my-listings");
     expect(notificationIcon("listing_approved")).toBe("shoppingBag");
   });
+
+  it("routes real estate notifications like Android (wanted requests, saved searches)", () => {
+    expect(notificationAction(n({ screen: "my_wanted_request", id: "198" }, "wanted_request_approved"))).toBe(
+      "/market/wanted?mine=1",
+    );
+    expect(notificationAction(n({ screen: "saved_search", id: "90" }, "saved_search_match"))).toBe("/market/alerts/90");
+    expect(notificationAction(n({ screen: "saved_search" }, "saved_search_matches"))).toBe("/market/wanted?tab=alerts");
+    // Before the server sends a screen: the kind decides (wanted_request_* must not fall into "listing").
+    expect(notificationAction(n(undefined, "wanted_request_rejected"))).toBe("/market/wanted?mine=1");
+    expect(notificationAction(n(undefined, "saved_search_match"))).toBe("/market/wanted?tab=alerts");
+    expect(notificationIcon("wanted_request_approved")).toBe("campaign");
+    expect(notificationIcon("saved_search_match")).toBe("bell");
+  });
 });
 
 describe("displayTitle", () => {

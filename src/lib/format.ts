@@ -1,6 +1,6 @@
 import { S } from "./strings";
 import type { AppNotification } from "../api/types";
-import { listingNotificationTarget, MY_LISTINGS_PATH } from "./market";
+import { listingNotificationTarget, MY_LISTINGS_PATH, MY_WANTED_PATH, savedSearchTarget } from "./market";
 
 /**
  * A firm's status for its owner. The server marks a rejection as `suspended` plus a `rejection_reason`
@@ -168,6 +168,8 @@ export const kindLabel = (k: string) => (k === "deaths" ? S.kind.deaths : S.kind
 
 /** Icon name for a notification row, from the server's kind (Common.kt notificationIcon). */
 export function notificationIcon(kind = "") {
+  if (kind.includes("wanted_request")) return "campaign";
+  if (kind.includes("saved_search")) return "bell";
   if (kind.includes("listing")) return "shoppingBag";
   if (kind.includes("food")) return "delivery";
   if (kind.includes("firm")) return "storefront";
@@ -195,6 +197,9 @@ export function notificationAction(
       category: id ? `/explore?category=${id}` : null,
       // The kind travels with inbox rows (and with pushes once the server adds it to their data).
       my_listing: listingNotificationTarget(n.kind, id),
+      // Real estate: a wanted request was reviewed (your requests); new listings match an alert (its results).
+      my_wanted_request: MY_WANTED_PATH,
+      saved_search: savedSearchTarget(id),
       // A food order's status changed: its live screen (`id` is the tracking token). Ordering known off
       // (Android: Notifications) → the inbox.
       food_order: id && foodOrderingOn !== false ? `/food/orders/${encodeURIComponent(id)}` : "/notifications",
@@ -203,7 +208,9 @@ export function notificationAction(
     to = Object.hasOwn(targets, screen) ? targets[screen] : "/notifications";
   } else if (n.kind) {
     const k = n.kind;
-    if (k.includes("listing")) to = MY_LISTINGS_PATH;
+    if (k.includes("wanted_request")) to = MY_WANTED_PATH;
+    else if (k.includes("saved_search")) to = savedSearchTarget(null);
+    else if (k.includes("listing")) to = MY_LISTINGS_PATH;
     else if (k.includes("firm")) to = "/my-firms";
     else if (k.includes("article") || k.includes("news")) to = "/news";
   }

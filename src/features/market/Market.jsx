@@ -4,19 +4,23 @@ import { Api } from "../../api/endpoints";
 import { track } from "../../lib/analytics";
 import { useDebounced, useLoad, useOnline, usePaged } from "../../lib/hooks";
 import { arabicNumber } from "../../lib/format";
-import { MY_LISTINGS_PATH } from "../../lib/market";
+import { MY_LISTINGS_PATH, REAL_ESTATE_KEY, WANTED_PATH } from "../../lib/market";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import PagedList from "../../components/PagedList.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { FilterChipsRow, SearchPill } from "../../components/ui.jsx";
+import { toast } from "../../components/Toast.jsx";
 import ListingCard, { gridSkeleton, LISTING_GRID } from "./ListingCard.jsx";
+import { marketSearch } from "./wanted";
 
 /**
  * «سوق أجهور» (Android MarketScreen): search, category chips and a 2-column grid of active listings,
- * newest first. The search and the category live in the URL (?q=, ?category=) so Back from a listing
- * returns to the same results.
+ * newest first. The search, the category and the deal live in the URL (?q=, ?category=, ?deal=) so
+ * Back from a listing returns to the same results. عقارات وأراضي comes first; picking it opens a row
+ * of its sub-types (شقة، بيت، أرض…) and one of sale / rent, «نبهني» (save this search as an alert) and
+ * the way into مطلوب and the user's alerts.
  */
 export default function Market() {
   const nav = useNavigate();
@@ -45,12 +49,66 @@ export default function Market() {
     track("market_opened");
   }, []);
 
+  const dealParam = params.get("deal");
   const cats = useLoad(() => Api.listingCategories());
-  const list = usePaged((page) => Api.listings({ q: query, categoryId, page }), [query, categoryId]);
-  const chips = [{ value: null, label: S.all }, ...(cats.data || []).map((c) => ({ value: c.id, label: c.name }))];
+  const roots = [...(cats.data || [])].sort(
+    (a, b) => Number(b.key === REAL_ESTATE_KEY) - Number(a.key === REAL_ESTATE_KEY),
+  );
+  const realEstate = roots.find((c) => c.key === REAL_ESTATE_KEY) ?? null;
+  const subTypes = realEstate?.sub_types ?? [];
+  const inRealEstate = !!realEstate && (categoryId === realEstate.id || subTypes.some((t) => t.id === categoryId));
+  const dealType = inRealEstate && (dealParam === "sale" || dealParam === "rent") ? dealParam : undefined;
+  const list = usePaged(
+    (page) => Api.listings({ q: query, categoryId, dealType, page }),
+    [query, categoryId, dealType],
+  );
+  const chips = [{ value: null, label: S.all }, ...roots.map((c) => ({ value: c.id, label: c.name }))];
+  const typeChips = [
+    { value: realEstate?.id ?? null, label: S.realEstate.allTypes },
+    ...subTypes.map((t) => ({ value: t.id, label: t.name })),
+  ];
+  const dealChips = [
+    { value: null, label: S.realEstate.allDeals },
+    { value: "sale", label: S.realEstate.saleShort },
+    { value: "rent", label: S.realEstate.rentShort },
+  ];
+  const setParam = (key, value) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (value) next.set(key, String(value));
+        else next.delete(key);
+        // The deal belongs to the real estate section only.
+        if (key === "category" && !(realEstate && (value === realEstate.id || subTypes.some((t) => t.id === value))))
+          next.delete("deal");
+        return next;
+      },
+      { replace: true },
+    );
 
   // A guest goes to Login first, then comes back here.
   const signedIn = (to) => (user ? nav(to) : nav("/login", { state: { from: "/market" } }));
+
+  // «نبهني»: the type, the deal and the search words as an alert (Android MarketViewModel.saveSearch).
+  const [savingSearch, setSavingSearch] = useState(false);
+  const saveSearch = async () => {
+    if (!user) {
+      toast(S.realEstate.loginToNotify);
+      nav("/login", { state: { from: `/market?${params}` } });
+      return;
+    }
+    if (savingSearch || !inRealEstate) return;
+    setSavingSearch(true);
+    try {
+      const { categoryId: id, filters } = marketSearch({ categoryId, dealType, q: query });
+      const { data } = await Api.saveSearch(id, filters);
+      toast(S.realEstate.searchSaved(data.label));
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      setSavingSearch(false);
+    }
+  };
 
   return (
     <div className="pb-6">
@@ -77,19 +135,38 @@ export default function Market() {
       </header>
       <FilterChipsRow
         items={chips}
-        selected={categoryId}
-        onSelect={(v) =>
-          setParams(
-            (p) => {
-              const next = new URLSearchParams(p);
-              if (v) next.set("category", String(v));
-              else next.delete("category");
-              return next;
-            },
-            { replace: true },
-          )
-        }
+        selected={inRealEstate ? realEstate.id : categoryId}
+        onSelect={(v) => setParam("category", v)}
       />
+      {inRealEstate && (
+        <div aria-label={realEstate.name} role="group">
+          {subTypes.length > 0 && (
+            <FilterChipsRow items={typeChips} selected={categoryId} onSelect={(v) => setParam("category", v)} />
+          )}
+          <FilterChipsRow items={dealChips} selected={dealType ?? null} onSelect={(v) => setParam("deal", v)} />
+          <div className="flex gap-2 px-4 pb-3">
+            <button
+              type="button"
+              onClick={() => nav(WANTED_PATH)}
+              className="flex-1 min-w-0 min-h-12 flex items-center gap-2.5 rounded-[14px] border border-gold/35 bg-highlight px-3 text-start text-sm font-bold text-goldInk"
+            >
+              <Icon name="campaign" size={20} className="shrink-0" />
+              <span className="flex-1 min-w-0">{S.realEstate.wantedBanner}</span>
+              <Icon name="chevron" size={18} className="shrink-0" />
+            </button>
+            <button
+              type="button"
+              onClick={saveSearch}
+              disabled={savingSearch}
+              aria-busy={savingSearch || undefined}
+              className="shrink-0 min-h-12 flex items-center gap-1.5 rounded-[14px] border border-line bg-surface px-3.5 text-sm font-extrabold text-brand active:bg-surface2 disabled:opacity-60"
+            >
+              <Icon name="bell" size={20} />
+              {S.realEstate.notifyMe}
+            </button>
+          </div>
+        </div>
+      )}
       {!online && list.items.length > 0 && (
         <div role="status" className="mx-4 mb-2 flex items-center gap-2 rounded-xl bg-surface2 p-3 text-sm text-muted">
           <Icon name="cloudOff" size={20} />
@@ -108,7 +185,11 @@ export default function Market() {
           className={LISTING_GRID}
           skeletons={[6, 2]}
           skeleton={gridSkeleton}
-          empty={<p className="text-center text-muted py-12 px-6 whitespace-pre-line">{S.marketEmpty}</p>}
+          empty={
+            <p className="text-center text-muted py-12 px-6 whitespace-pre-line">
+              {inRealEstate ? S.realEstate.empty : S.marketEmpty}
+            </p>
+          }
           renderItem={(l) => <ListingCard key={l.id} listing={l} onClick={() => nav(`/market/${l.id}`)} />}
         />
       </PullToRefresh>
