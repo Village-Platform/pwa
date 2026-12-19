@@ -20,7 +20,7 @@ import { marketSearch } from "./wanted";
  * newest first. The search, the category and the deal live in the URL (?q=, ?category=, ?deal=) so
  * Back from a listing returns to the same results. عقارات وأراضي comes first; picking it opens a row
  * of its sub-types (شقة، بيت، أرض…) and one of sale / rent, «نبهني» (save this search as an alert) and
- * the way into مطلوب and the user's alerts.
+ * the way into طلبات الشراء والإيجار and the user's alerts.
  */
 export default function Market() {
   const nav = useNavigate();

@@ -13,7 +13,7 @@ export const routes = [
   { path: "/market/new", element: <ListingForm />, guards: ["user"] },
   { path: "/market/:id/edit", element: <ListingForm />, guards: ["user"] },
   { path: "/my-listings", element: <MyListings />, guards: ["user"] },
-  // Real estate: مطلوب (browsing is open to guests) and the user's alerts (نبهني).
+  // Real estate: طلبات الشراء والإيجار (browsing is open to guests) and the user's alerts (نبهني).
   { path: "/market/wanted", element: <WantedHub /> },
   { path: "/market/wanted/new", element: <WantedForm />, guards: ["user"] },
   { path: "/market/alerts/:id", element: <SavedSearchResults />, guards: ["user"] },

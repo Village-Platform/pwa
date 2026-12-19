@@ -20,7 +20,7 @@ export function wantedBody(input: WantedInput) {
   };
 }
 
-// مطلوب and نبهني (docs/real-estate-api.md). Browsing wanted requests works for guests; everything
+// طلبات الشراء والإيجار and نبهني (docs/real-estate-api.md). Browsing wanted requests works for guests; everything
 // else needs a signed-in user.
 export const realEstate = {
   /** Everyone's active requests, newest first. `categoryId`: a sub-type or the whole section. */

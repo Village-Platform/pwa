@@ -529,7 +529,7 @@ export interface CategoryRef {
   parent_id?: number | null;
 }
 
-// مطلوب (docs/real-estate-api.md, "wanted requests").
+// طلبات الشراء والإيجار (docs/real-estate-api.md, "wanted requests").
 export type WantedDeal = "buy" | "rent";
 export type WantedStatus = "pending" | "active" | "rejected" | "closed" | "expired";
 export type AreaUnit = "m2" | "qirat";
