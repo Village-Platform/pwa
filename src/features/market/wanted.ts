@@ -3,7 +3,7 @@ import { S } from "../../lib/strings";
 import type { AreaUnit, DealType, WantedDeal, WantedInput, WantedStatus } from "../../api/types";
 import { parseNumber } from "./listingDraft";
 
-// مطلوب and نبهني: wording and the form's rules (the paths are in lib/market.ts) (Android WantedHubScreen, WantedFormScreen).
+// طلبات الشراء والإيجار and نبهني: wording and the form's rules (the paths are in lib/market.ts) (Android WantedHubScreen, WantedFormScreen).
 
 /** «إعلان جديد يناسبك ←», «إعلانين جداد…», «٣ إعلانات جديدة…»; empty for none. */
 export function newMatchesText(count: number) {

@@ -99,7 +99,7 @@ export const MY_LISTINGS_PATH = "/my-listings";
 export const listingNotificationTarget = (kind: string | null | undefined, id: number | string | null | undefined) =>
   kind === "listing_approved" && id ? `/market/${id}` : MY_LISTINGS_PATH;
 
-// مطلوب and نبهني (features/market/WantedHub.jsx, SavedSearchResults.jsx).
+// طلبات الشراء والإيجار and نبهني (features/market/WantedHub.jsx, SavedSearchResults.jsx).
 /** The hub: wanted requests (everyone's, or mine with ?mine=1) and the alerts tab (?tab=alerts). */
 export const WANTED_PATH = "/market/wanted";
 export const MY_WANTED_PATH = `${WANTED_PATH}?mine=1`;

@@ -22,7 +22,7 @@ import {
 import { newMatchesText, WANTED_STATUS_CLASSES } from "./wanted";
 
 /**
- * «مطلوب وتنبيهاتي» (Android WantedHubScreen): what residents are looking for, with «عندي اللي بيدوّر
+ * «طلبات الشراء والإيجار» (Android WantedHubScreen): what residents are looking for, with «عندي اللي بيدوّر
  * عليه» and «اكتب طلبك»; «طلباتي» in the header shows the user's own requests to close them. The second
  * tab holds the user's alerts (نبهني), each with a switch. The tab and the scope live in the URL
  * (?tab=alerts, ?mine=1), so notifications can open either and Back returns to the same place.
@@ -239,7 +239,7 @@ function ContactSheet({ contact, onClose }) {
   );
 }
 
-/** One request: the «مطلوب» tag, buy / rent, when, title and facts; then «عندي…», or (mine) its status. */
+/** One request: the «طلب» tag, buy / rent, when, title and facts; then «عندي…», or (mine) its status. */
 function WantedCard({ request, busy, onContact, onClose }) {
   const status = request.status;
   return (
