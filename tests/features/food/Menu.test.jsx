@@ -120,7 +120,9 @@ describe("Menu", () => {
     openAt("/food/restaurants/pizza");
     expect(await screen.findByText("مش لاقيين ده")).toBeInTheDocument();
     spy.mockImplementation(async (url) =>
-      String(url).endsWith("/menu") ? json(200, { categories: twoCategories }) : json(200, { restaurants: [restaurant()] }),
+      String(url).endsWith("/menu")
+        ? json(200, { categories: twoCategories })
+        : json(200, { restaurants: [restaurant()] }),
     );
     fireEvent.click(screen.getByRole("button", { name: S.retry }));
     expect(await screen.findByText("كنافة")).toBeInTheDocument();
