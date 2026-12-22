@@ -56,6 +56,33 @@ describe("useBackToClose", () => {
     expect(history.state).toEqual({ page: 1 });
   });
 
+  it("goes back only once when close() is called twice before popstate", async () => {
+    const onDismiss = vi.fn();
+    const { result } = renderHook(() => useBackToClose("viewer", onDismiss));
+    await tick();
+    const back = vi.spyOn(history, "back");
+    act(() => {
+      result.current();
+      result.current();
+    });
+    await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(history.state).toEqual({ page: 1 });
+  });
+
+  it("goes back only once when unmounted between close() and popstate", async () => {
+    const { result, unmount } = renderHook(() => useBackToClose("viewer", vi.fn()));
+    await tick();
+    const back = vi.spyOn(history, "back");
+    act(() => result.current());
+    unmount();
+    await tick();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(history.state).toEqual({ page: 1 });
+  });
+
   it("drops its entry when unmounted without closing", async () => {
     const onDismiss = vi.fn();
     const { unmount } = renderHook(() => useBackToClose("viewer", onDismiss));

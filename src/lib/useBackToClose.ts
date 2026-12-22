@@ -11,13 +11,18 @@ export function useBackToClose(flag: string, onDismiss: () => void): () => void 
   useEffect(() => {
     latest.current = onDismiss;
   });
+  // Set while our back() is on its way: it is asynchronous, so the entry still looks like ours and a
+  // second back() would leave the page.
+  const closing = useRef(false);
 
   useEffect(() => {
+    closing.current = false;
     // Pushed a tick later: StrictMode's mount-unmount-mount then pushes once. A back() from the first
     // cleanup would land after the second push and close the overlay it just opened.
     const push = setTimeout(() => history.pushState({ ...history.state, [flag]: true }, ""));
     // Back lands on an entry without the mark.
     const onPop = () => {
+      closing.current = false;
       if (!history.state?.[flag]) latest.current();
     };
     addEventListener("popstate", onPop);
@@ -25,12 +30,15 @@ export function useBackToClose(flag: string, onDismiss: () => void): () => void 
       clearTimeout(push);
       removeEventListener("popstate", onPop);
       // Closed some other way (the parent unmounting): drop the entry we added.
-      if (history.state?.[flag]) history.back();
+      if (history.state?.[flag] && !closing.current) history.back();
     };
   }, [flag]);
 
   return useCallback(() => {
-    if (history.state?.[flag]) history.back();
-    else latest.current();
+    if (closing.current) return;
+    if (history.state?.[flag]) {
+      closing.current = true;
+      history.back();
+    } else latest.current();
   }, [flag]);
 }
