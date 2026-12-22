@@ -288,6 +288,19 @@ describe("firm page layout (Android FirmDetailScreen)", () => {
   });
 });
 
+describe("firm photo shape", () => {
+  it("shows the whole photo and drops the mark once it has loaded", async () => {
+    openFirm({ ...PLACED, attachments: [{ id: 1, url: "/rails/a.jpg" }] });
+    const slide = await screen.findByRole("button", { name: S.viewPhoto });
+    const img = slide.querySelector('img[src$="/rails/a.jpg"]');
+    expect(img).toHaveClass("object-contain");
+    expect(img).not.toHaveClass("object-cover");
+    expect(slide.querySelector('img[src*="mark_"]')).not.toBeNull();
+    fireEvent.load(img);
+    expect(slide.querySelector('img[src*="mark_"]')).toBeNull();
+  });
+});
+
 describe("firm opening hours (Android FirmDetailScreen)", () => {
   it("shows the server's status line and the week from the hours", async () => {
     openFirm({

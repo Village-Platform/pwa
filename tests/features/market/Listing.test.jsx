@@ -78,6 +78,14 @@ describe("Listing", () => {
     expect(screen.getByRole("button", { name: S.listingPhoto("١", "٢") })).toBeInTheDocument();
   });
 
+  it("shows each gallery photo whole", async () => {
+    mockApi();
+    open();
+    const slide = await screen.findByRole("button", { name: S.listingPhoto("١", "٢") });
+    expect(slide.querySelector("img")).toHaveClass("object-contain");
+    expect(slide.querySelector("img")).not.toHaveClass("object-cover");
+  });
+
   it("opens and closes the photo viewer", async () => {
     mockApi();
     open();

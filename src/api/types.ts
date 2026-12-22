@@ -228,6 +228,9 @@ export interface Attachment {
   id: number;
   url: string;
   content_type?: string | null;
+  /** Pixels as displayed; both null (or absent) when unknown. */
+  width?: number | null;
+  height?: number | null;
 }
 
 /** The app writes `news` or `deaths`; older posts can still be `article` / `announcement`. */
@@ -459,6 +462,9 @@ export interface ListingImage {
   position: number;
   url: string;
   thumb_url: string;
+  /** Size of the image at `url`. */
+  width?: number | null;
+  height?: number | null;
 }
 
 /** A listing in the market's lists (browse, favorites). Never carries the seller's phone. */
