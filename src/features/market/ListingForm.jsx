@@ -256,10 +256,10 @@ export default function ListingForm() {
 
   const replaceEdited = (photo, blob) => {
     // Not inside the state update: that must stay pure, and this makes an object URL.
-    const photos = replacePhoto(draft.photos, photo.key, blob);
-    photos.forEach((p) => p.kind === "new" && previews.current.add(p.preview));
+    const preview = URL.createObjectURL(blob);
+    previews.current.add(preview);
     release([photo]);
-    edit({ photos });
+    edit((d) => ({ photos: replacePhoto(d.photos, photo.key, blob, preview) }));
   };
 
   const submit = async () => {

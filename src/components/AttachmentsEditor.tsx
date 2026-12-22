@@ -87,10 +87,10 @@ export default function AttachmentsEditor({ draft, onChange, onUnreadable, disab
 
   const replaceEdited = (image: AddedImage, blob: Blob) => {
     // Not inside the state update: that must stay pure, and this makes an object URL.
-    const next = replaceAdded(draft, image.key, blob);
-    next.added.forEach((a) => previews.current.add(a.preview));
+    const preview = URL.createObjectURL(blob);
+    previews.current.add(preview);
     release(image.preview);
-    onChange(() => next);
+    onChange((d) => replaceAdded(d, image.key, blob, preview));
   };
 
   return (

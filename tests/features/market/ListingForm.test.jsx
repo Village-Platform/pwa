@@ -16,20 +16,31 @@ vi.mock("@/lib/images", async (importOriginal) => ({
 }));
 
 // The editor itself is tested on its own; here it only shows what it was given and answers.
-vi.mock("@/components/ImageEditorDialog", () => ({
-  EDITOR_SHAPES: ["free", "square"],
-  ImageEditorDialog: ({ file, shapes, maxPx, maxBytes, onConfirm, onCancel }) => (
-    <div role="dialog" aria-label="editor">
-      <p>{[file.name, shapes.join("+"), maxPx, maxBytes].join(" ")}</p>
-      <button type="button" onClick={() => onConfirm(new Blob(["edited"], { type: "image/webp" }))}>
-        confirm edit
-      </button>
-      <button type="button" onClick={onCancel}>
-        cancel edit
-      </button>
-    </div>
-  ),
-}));
+vi.mock("@/components/ImageEditorDialog", async () => {
+  const { useState } = await import("react");
+  const edited = () => new Blob(["edited"], { type: "image/webp" });
+  return {
+    EDITOR_SHAPES: ["free", "square"],
+    ImageEditorDialog: function Editor({ file, shapes, maxPx, maxBytes, onConfirm, onCancel }) {
+      // The callback from the render that opened the editor: it knows nothing of what came later.
+      const [asOpened] = useState(() => onConfirm);
+      return (
+        <div role="dialog" aria-label="editor">
+          <p>{[file.name, shapes.join("+"), maxPx, maxBytes].join(" ")}</p>
+          <button type="button" onClick={() => onConfirm(edited())}>
+            confirm edit
+          </button>
+          <button type="button" onClick={() => asOpened(edited())}>
+            confirm as opened
+          </button>
+          <button type="button" onClick={onCancel}>
+            cancel edit
+          </button>
+        </div>
+      );
+    },
+  };
+});
 
 const CATEGORIES = [
   { id: 1, name: "موبايلات", icon: "phones", position: 1 },
@@ -305,6 +316,21 @@ describe("ListingForm", () => {
     expect([edited.size, untouched.size]).toEqual(["edited".length, "webp".length]);
     // Too late to edit: these photos are on their way.
     expect(edit).toBeDisabled();
+  });
+
+  it("keeps a photo picked while the editor was open", async () => {
+    mockApi();
+    open("/market/7/edit");
+    await screen.findByText(S.listingFormCover);
+    const pick = () => fireEvent.change(screen.getByTestId("listing-photos-gallery"), { target: { files: [photo()] } });
+    pick();
+    const edit = await screen.findByRole("button", { name: S.listingFormEditPhoto("٢") });
+    fireEvent.click(edit);
+    pick();
+    await screen.findByRole("button", { name: S.listingFormEditPhoto("٣") });
+    fireEvent.click(screen.getByRole("button", { name: "confirm as opened" }));
+    expect(screen.getByRole("button", { name: S.listingFormEditPhoto("٣") })).toBeInTheDocument();
+    expect(edit.querySelector("img")).toHaveAttribute("src", "blob:3");
   });
 
   it("says when a picked file is not a picture", async () => {

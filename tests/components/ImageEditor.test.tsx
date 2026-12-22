@@ -144,7 +144,7 @@ describe("ImageEditor", () => {
     ["the phone's back button", () => act(() => history.back())],
   ])("cancels with %s, saving nothing and leaving no history entry", async (_name, cancel) => {
     const { onCancel, onConfirm } = await open();
-    expect(history.state).toEqual({ page: 1, imageEditor: true });
+    expect(history.state).toEqual({ page: 1, imageEditor: expect.any(String) });
     cancel();
     await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
     expect(history.state).toEqual({ page: 1 });

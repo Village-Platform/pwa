@@ -319,9 +319,9 @@ export const joinSahm = (feddan: number, qirat: number, sahm: number) =>
 export const photoParts = (photos: FormPhoto[]): ListingPhotoPart[] =>
   photos.map((p) => (p.kind === "existing" ? p.id : p.blob));
 
-/** Puts an edited picture in place of the new photo with `key`, with a new preview. The caller revokes the old one. */
-export const replacePhoto = (photos: FormPhoto[], key: string, blob: Blob): FormPhoto[] =>
-  photos.map((p) => (p.kind === "new" && p.key === key ? { ...p, blob, preview: URL.createObjectURL(blob) } : p));
+/** Puts an edited picture and its preview in place of the new photo with `key`. The caller revokes the old preview. */
+export const replacePhoto = (photos: FormPhoto[], key: string, blob: Blob, preview: string): FormPhoto[] =>
+  photos.map((p) => (p.kind === "new" && p.key === key ? { ...p, blob, preview } : p));
 
 /** Moves the photo at `from` to `to` (no change when either is out of range). */
 export function movePhoto(photos: FormPhoto[], from: number, to: number) {

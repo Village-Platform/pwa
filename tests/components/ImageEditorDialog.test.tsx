@@ -59,7 +59,7 @@ describe("ImageEditorDialog", () => {
       const { onCancel } = open();
       await tick();
       expect(screen.getByRole("status")).toHaveTextContent(S.loading);
-      expect(history.state).toEqual({ page: 1, imageEditor: true });
+      expect(history.state).toEqual({ page: 1, imageEditor: expect.any(String) });
       leave();
       await waitFor(() => expect(onCancel).toHaveBeenCalledTimes(1));
       expect(history.state).toEqual({ page: 1 });

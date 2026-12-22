@@ -99,3 +99,11 @@ export function lockAxis(dx: number, dy: number): "x" | "y" | null {
   if (Math.hypot(dx, dy) < AXIS_LOCK_PX) return null;
   return Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
 }
+
+/**
+ * A sideways drag that pages keeps to the side it started toward (`side`: 1 right, -1 left): pulled back
+ * past where it began, it stops there instead of turning to the other side.
+ */
+export function pageDrag(dx: number, side: number): number {
+  return dx * side > 0 ? dx : 0;
+}

@@ -43,10 +43,10 @@ export const removeAdded = (d: AttachmentsDraft, key: string): AttachmentsDraft 
   ...d,
   added: d.added.filter((a) => a.key !== key),
 });
-/** Puts an edited picture in place of the one with `key`, with a new preview. The caller revokes the old one. */
-export const replaceAdded = (d: AttachmentsDraft, key: string, blob: Blob): AttachmentsDraft => ({
+/** Puts an edited picture and its preview in place of the one with `key`. The caller revokes the old preview. */
+export const replaceAdded = (d: AttachmentsDraft, key: string, blob: Blob, preview: string): AttachmentsDraft => ({
   ...d,
-  added: d.added.map((a) => (a.key === key ? { ...a, blob, preview: URL.createObjectURL(blob) } : a)),
+  added: d.added.map((a) => (a.key === key ? { ...a, blob, preview } : a)),
 });
 
 /** Where applyAttachments stopped: `draft` holds what is left to do, `error` the failure. */

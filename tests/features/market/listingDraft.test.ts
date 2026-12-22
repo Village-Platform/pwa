@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   changesReviewedFields,
   cleanPriceInput,
@@ -147,10 +147,9 @@ describe("listing draft", () => {
   });
 
   it("replaces an edited photo in its place, which is not a change of the photo list", () => {
-    URL.createObjectURL = vi.fn(() => "blob:edited");
     const photos = [kept(1), picked("a"), picked("b")];
     const edited = new Blob(["edited"], { type: "image/webp" });
-    const next = replacePhoto(photos, "a", edited);
+    const next = replacePhoto(photos, "a", edited, "blob:edited");
     expect(next).toHaveLength(3);
     expect(next[0]).toBe(photos[0]);
     expect(next[1]).toMatchObject({ kind: "new", key: "a", preview: "blob:edited" });
@@ -158,6 +157,5 @@ describe("listing draft", () => {
     expect(photoParts(next)[1]).toBe(edited);
     expect(photos[1]).toMatchObject({ preview: "blob:a" });
     expect(photosChanged(next, photos)).toBe(false);
-    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
   });
 });

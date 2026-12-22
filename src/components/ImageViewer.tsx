@@ -20,6 +20,7 @@ import {
   fittedSize,
   isZoomed,
   lockAxis,
+  pageDrag,
   shouldDismiss,
   zoomAround,
   type Point,
@@ -63,6 +64,8 @@ type Drag = {
   origin: Point;
   startPan: Point;
   secondTap: boolean;
+  /** Set when the axis locks: the way a page drag started (1 right, -1 left). */
+  side: number;
   trail: Sample[];
 };
 type Pinch = { kind: "pinch"; centre: Point; distance: number };
@@ -161,7 +164,8 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
   }, []);
 
   useEffect(() => {
-    const el = stage.current;
+    // The whole dialog, so that the close button is covered too.
+    const el = dialog.current;
     if (!el) return;
     // A trackpad pinch arrives as ctrl + wheel. React's own wheel listener is passive, so it could not
     // stop the browser from zooming the page.
@@ -186,7 +190,7 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
       el.removeEventListener("wheel", onWheel);
       removeEventListener("resize", onResize);
     };
-  }, [measure, show]);
+  }, [dialog, measure, show]);
 
   /** The page one step to that side (1 = the finger moves right). Right to left: the next is on the left. */
   const neighbour = (direction: number): number | null => {
@@ -222,6 +226,7 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
     const tap = lastTap.current;
     lastTap.current = null;
     if (pointers.current.size === 2) {
+      clearTimeout(tapTimer.current);
       gesture.current = pinchOf(pointers.current);
       show({ ...AT_REST, active: "pinch" });
       return;
@@ -234,6 +239,7 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
       origin: at,
       startPan: live.current.pan,
       secondTap,
+      side: 0,
       trail: [{ time: e.timeStamp, at }],
     };
   };
@@ -261,6 +267,8 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
     if (g.kind === "undecided") {
       const axis = lockAxis(dx, dy);
       if (!axis) return;
+      clearTimeout(tapTimer.current);
+      g.side = Math.sign(dx);
       if (!isZoomed(zoom)) g.kind = axis === "x" ? "page" : "dismiss";
       else {
         const pages = axis === "x" && neighbour(dx) != null && atHorizontalEdge(pan, dx, zoom, container, fitted);
@@ -268,8 +276,11 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
       }
     }
     // With no photo on that side the row gives a little, then springs back.
-    if (g.kind === "page") show({ active: "page", dragX: neighbour(dx) == null ? dx / 3 : dx });
-    else if (g.kind === "dismiss") show({ active: "dismiss", dragY: dy, backdrop: dismissAlpha(dy, container.height) });
+    if (g.kind === "page") {
+      const along = pageDrag(dx, g.side);
+      show({ active: "page", dragX: neighbour(g.side) == null ? along / 3 : along });
+    } else if (g.kind === "dismiss")
+      show({ active: "dismiss", dragY: dy, backdrop: dismissAlpha(dy, container.height) });
     else if (g.kind === "pan") {
       const wanted = { x: g.startPan.x + dx, y: g.startPan.y + dy };
       show({ active: "pan", pan: clampPan(wanted, zoom, container, fitted) });
@@ -285,6 +296,7 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
       origin: at,
       startPan: pan,
       secondTap: false,
+      side: 0,
       trail: [{ time, at }],
     };
     show(AT_REST);
@@ -306,8 +318,8 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
     const velocity = releaseVelocity(g.trail, e.timeStamp, at);
     const { width, height } = measure().container;
     if (g.kind === "page") {
-      const dx = at.x - g.origin.x;
-      const target = neighbour(dx);
+      const dx = pageDrag(at.x - g.origin.x, g.side);
+      const target = neighbour(g.side);
       const flung = Math.abs(velocity.x) > PAGE_VELOCITY && Math.sign(velocity.x) === Math.sign(dx);
       if (target != null && (flung || Math.abs(dx) > PAGE_DISTANCE * width)) {
         goTo(target);
@@ -355,7 +367,9 @@ export default function ImageViewer({ urls, start = 0, onClose }: Props) {
       aria-label={S.viewPhoto}
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className="fixed inset-0 z-50 text-white outline-hidden select-none"
+      // Events cross the portal to the React ancestors: a PullToRefresh there must not take these.
+      onTouchStart={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-50 touch-none text-white outline-hidden select-none"
     >
       <div
         className="absolute inset-0 bg-black"

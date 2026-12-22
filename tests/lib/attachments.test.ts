@@ -89,10 +89,20 @@ describe("attachments draft", () => {
     expect(r.draft.added.map((a) => a.key)).toEqual(["y", "z"]);
   });
 
+  it("tells what was uploaded by its key, not by what is in it", async () => {
+    // The same file picked three times: nothing but the key differs.
+    const same = img("same");
+    const picks = ["x", "y", "z"].map((key) => ({ ...same, key }));
+    const add = vi.fn().mockResolvedValueOnce({ attachments: [] }).mockRejectedValueOnce(new Error("too big"));
+    const draft = addImages(emptyDraft(), picks);
+    const r = await applyAttachments(draft, vi.fn(), add, (rec: { attachments: [] }) => rec.attachments);
+    expect(r.draft.added.map((a) => a.key)).toEqual(["y", "z"]);
+  });
+
   it("replaces an edited image in its place, with a new preview", () => {
     const draft = addImages(emptyDraft(existing), [img("x"), img("y"), img("z")]);
     const edited = new Blob(["edited"]);
-    const next = replaceAdded(draft, "y", edited);
+    const next = replaceAdded(draft, "y", edited, "blob:edited");
     expect(next.added.map((a) => a.key)).toEqual(["x", "y", "z"]);
     expect(next.added[1].blob).toBe(edited);
     expect(next.added[1].preview).toBe("blob:edited");
@@ -107,8 +117,7 @@ describe("attachments draft", () => {
 
   it("changes nothing for an image that is gone", () => {
     const draft = addImages(emptyDraft(), [img("x")]);
-    expect(replaceAdded(draft, "gone", new Blob(["edited"])).added).toEqual(draft.added);
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(replaceAdded(draft, "gone", new Blob(["edited"]), "blob:edited").added).toEqual(draft.added);
   });
 
   it("uploads the edited image when saving again after a failure", async () => {
@@ -129,7 +138,7 @@ describe("attachments draft", () => {
       sent.push(image.blob);
       return { attachments: [{ id: 3 + sent.length, url: "/d" }] };
     });
-    const left = replaceAdded(first.draft, "y", edited);
+    const left = replaceAdded(first.draft, "y", edited, "blob:edited");
     const second = await applyAttachments(left, vi.fn(), add, attachmentsOf);
     expect(sent).toHaveLength(2);
     expect(sent[0]).toBe(edited);

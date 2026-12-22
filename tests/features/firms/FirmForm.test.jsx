@@ -14,20 +14,31 @@ vi.mock("@/lib/images", async (importOriginal) => ({
 }));
 
 // The editor itself is tested on its own; here it only shows what it was given and answers.
-vi.mock("@/components/ImageEditorDialog", () => ({
-  EDITOR_SHAPES: ["free", "square"],
-  ImageEditorDialog: ({ file, shapes, maxPx, maxBytes, onConfirm, onCancel }) => (
-    <div role="dialog" aria-label="editor">
-      <p>{[file.name, shapes.join("+"), maxPx, maxBytes].join(" ")}</p>
-      <button type="button" onClick={() => onConfirm(new Blob(["edited"], { type: "image/webp" }))}>
-        confirm edit
-      </button>
-      <button type="button" onClick={onCancel}>
-        cancel edit
-      </button>
-    </div>
-  ),
-}));
+vi.mock("@/components/ImageEditorDialog", async () => {
+  const { useState } = await import("react");
+  const edited = () => new Blob(["edited"], { type: "image/webp" });
+  return {
+    EDITOR_SHAPES: ["free", "square"],
+    ImageEditorDialog: function Editor({ file, shapes, maxPx, maxBytes, onConfirm, onCancel }) {
+      // The callback from the render that opened the editor: it knows nothing of what came later.
+      const [asOpened] = useState(() => onConfirm);
+      return (
+        <div role="dialog" aria-label="editor">
+          <p>{[file.name, shapes.join("+"), maxPx, maxBytes].join(" ")}</p>
+          <button type="button" onClick={() => onConfirm(edited())}>
+            confirm edit
+          </button>
+          <button type="button" onClick={() => asOpened(edited())}>
+            confirm as opened
+          </button>
+          <button type="button" onClick={onCancel}>
+            cancel edit
+          </button>
+        </div>
+      );
+    },
+  };
+});
 
 const json = (status, body) => new Response(JSON.stringify(body), { status });
 const CATEGORIES = { data: [{ id: 7, name: "صيدليات", icon_url: "/categories/7/icon" }], meta: {} };
@@ -222,6 +233,20 @@ describe("FirmForm images", () => {
     expect(uploadedSizes()).toEqual(["webp".length, "edited".length]);
     // Leaving the form frees the previews still in use, the edited one included.
     expect(URL.revokeObjectURL.mock.calls.flat().sort()).toEqual(["blob:1", "blob:2", "blob:3"]);
+  });
+
+  it("keeps a photo picked while the editor was open", async () => {
+    mockSave();
+    open();
+    await screen.findByText(S.attachmentsLabel(0, 5));
+    pick("a.jpg");
+    await screen.findByText(S.attachmentsLabel(1, 5));
+    fireEvent.click(editButtons()[0]);
+    pick("b.jpg");
+    await screen.findByText(S.attachmentsLabel(2, 5));
+    fireEvent.click(screen.getByRole("button", { name: "confirm as opened" }));
+    expect(screen.getByText(S.attachmentsLabel(2, 5))).toBeInTheDocument();
+    expect(editButtons().map((b) => b.querySelector("img").getAttribute("src"))).toEqual(["blob:3", "blob:2"]);
   });
 
   it("keeps the image as it was when the editor is cancelled", async () => {

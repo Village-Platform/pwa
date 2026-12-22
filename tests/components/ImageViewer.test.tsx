@@ -9,6 +9,8 @@ const tick = (ms = 20) => act(() => new Promise<void>((resolve) => setTimeout(re
 const dialog = () => screen.getByRole("dialog", { name: S.viewPhoto });
 const closeButton = () => screen.getByRole("button", { name: S.close });
 const photo = (i = 0) => dialog().querySelectorAll("img")[i];
+/** The row that slides sideways between photos. */
+const track = () => dialog().querySelector<HTMLElement>("[dir=rtl]")!;
 const counter = (i: number, n: number) => screen.queryByText(S.imageCounter(i, n));
 
 type PointerType = "pointerDown" | "pointerMove" | "pointerUp" | "pointerCancel";
@@ -73,7 +75,7 @@ describe("ImageViewer", () => {
     ["a swipe up", () => drag(0, -200)],
   ])("closes once with %s and leaves no history entry", async (_name, close) => {
     const { onClose } = await open();
-    expect(history.state).toEqual({ page: 1, imageViewer: true });
+    expect(history.state).toEqual({ page: 1, imageViewer: expect.any(String) });
     close();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     await tick(250);
@@ -232,6 +234,91 @@ describe("ImageViewer", () => {
     expect(closeButton()).toBeInTheDocument();
     tap(200, 400);
     await waitFor(() => expect(bar).not.toHaveClass("opacity-0"));
+  });
+
+  describe("on an entry an earlier viewer left behind, as after a reload", () => {
+    it.each([
+      ["the close button", () => fireEvent.click(closeButton())],
+      ["a swipe down", () => drag(0, 200)],
+      ["the phone's back button", () => act(() => history.back())],
+    ])("still closes once with %s", async (_name, close) => {
+      history.replaceState({ page: 1, imageViewer: true }, "");
+      const { onClose } = await open();
+      close();
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      await tick(250);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("keeps a reversed page drag on the side it started toward", async () => {
+    await open(["/a", "/b", "/c"], 1);
+    pointer("pointerDown", 200, 400);
+    pointer("pointerMove", 300, 400);
+    pointer("pointerMove", 0, 400);
+    expect(track().style.transform).toBe("translateX(calc(100% + 0px))");
+    pointer("pointerUp", 0, 400, { after: 10 });
+    expect(counter(2, 3)).toBeInTheDocument();
+  });
+
+  it("moves the row of photos with a sideways drag", async () => {
+    await open(["/a", "/b"]);
+    pointer("pointerDown", 200, 400);
+    pointer("pointerMove", 300, 400);
+    expect(track().style.transform).toBe("translateX(calc(0% + 100px))");
+    pointer("pointerUp", 200, 400, { after: 300 });
+    expect(track().style.transform).toBe("translateX(calc(0% + 0px))");
+  });
+
+  it("puts the photo and the backdrop back when a pinch cancels a swipe down", async () => {
+    await open();
+    const lifted = photo().closest<HTMLElement>("[dir=rtl]")!.parentElement!;
+    const backdrop = dialog().firstElementChild as HTMLElement;
+    pointer("pointerDown", 150, 400);
+    pointer("pointerMove", 150, 600);
+    expect(lifted.style.transform).toBe("translateY(200px)");
+    expect(Number(backdrop.style.opacity)).toBeLessThan(1);
+    pointer("pointerDown", 250, 600, { id: 2 });
+    expect(lifted.style.transform).toBe("translateY(0px)");
+    expect(backdrop.style.opacity).toBe("1");
+  });
+
+  it("goes on panning with the finger left over from a pinch", async () => {
+    await open();
+    pointer("pointerDown", 150, 400);
+    pointer("pointerDown", 250, 400, { id: 2 });
+    pointer("pointerMove", 350, 400, { id: 2 });
+    pointer("pointerUp", 350, 400, { id: 2 });
+    // Twice the size, and 50px along with the point between the fingers.
+    expect(photo().style.transform).toBe("translate(50px) scale(2)");
+    pointer("pointerMove", 200, 400);
+    expect(photo().style.transform).toBe("translate(100px) scale(2)");
+  });
+
+  it.each([
+    ["a drag", () => pointer("pointerMove", 100, 300, { id: 1 })],
+    ["a pinch", () => pointer("pointerDown", 300, 300, { id: 2 })],
+  ])("drops a tap that was waiting when %s starts", async (_name, start) => {
+    await open();
+    tap(200, 400);
+    pointer("pointerDown", 100, 100, { after: 50 });
+    start();
+    await tick(350);
+    expect(closeButton().parentElement).not.toHaveClass("opacity-0");
+  });
+
+  it("keeps every touch and trackpad pinch inside the viewer, the close button included", async () => {
+    const onTouchStart = vi.fn();
+    render(
+      <div onTouchStart={onTouchStart}>
+        <ImageViewer urls={["/a"]} onClose={vi.fn()} />
+      </div>,
+    );
+    await tick();
+    expect(dialog()).toHaveClass("touch-none");
+    fireEvent.touchStart(closeButton());
+    expect(onTouchStart).not.toHaveBeenCalled();
+    expect(fireEvent.wheel(closeButton(), { deltaY: -50, ctrlKey: true })).toBe(false);
   });
 
   it("stops the page behind from scrolling while it is open", async () => {

@@ -23,7 +23,7 @@ describe("useBackToClose", () => {
     renderHook(() => useBackToClose("viewer", vi.fn()), { wrapper: StrictMode });
     await tick();
     expect(push).toHaveBeenCalledTimes(1);
-    expect(history.state).toEqual({ page: 1, viewer: true });
+    expect(history.state).toEqual({ page: 1, viewer: expect.any(String) });
   });
 
   it("calls onDismiss once when the browser goes back", async () => {
@@ -103,6 +103,39 @@ describe("useBackToClose", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
     expect(back).not.toHaveBeenCalled();
+  });
+
+  // history.state outlives a reload, and Forward can land on an entry an earlier overlay left.
+  describe.each([
+    ["the old plain mark", true],
+    ["an earlier opening's token", "1-1"],
+  ])("on an entry that already carries %s", (_name, stale) => {
+    beforeEach(() => {
+      history.replaceState({ page: 1, viewer: stale }, "");
+    });
+
+    it.each(["close()", "Back"])("dismisses exactly once with %s", async (way) => {
+      const onDismiss = vi.fn();
+      const { result, unmount } = renderHook(() => useBackToClose("viewer", onDismiss));
+      await tick();
+      expect(history.state.viewer).not.toBe(stale);
+      act(() => (way === "Back" ? history.back() : result.current()));
+      await waitFor(() => expect(onDismiss).toHaveBeenCalled());
+      const back = vi.spyOn(history, "back");
+      unmount();
+      await tick();
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      expect(back).not.toHaveBeenCalled();
+      expect(history.state).toEqual({ page: 1, viewer: stale });
+    });
+
+    it("leaves the entry alone when unmounted before its own is pushed", async () => {
+      const back = vi.spyOn(history, "back");
+      const { unmount } = renderHook(() => useBackToClose("viewer", vi.fn()));
+      unmount();
+      await tick();
+      expect(back).not.toHaveBeenCalled();
+    });
   });
 
   it("stays open when Back only removes an entry above its own", async () => {

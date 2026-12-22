@@ -8,6 +8,7 @@ import {
   doubleTap,
   fittedSize,
   lockAxis,
+  pageDrag,
   shouldDismiss,
   zoomAround,
   type Point,
@@ -178,5 +179,15 @@ describe("lockAxis", () => {
     expect(lockAxis(12, 3)).toBe("x");
     expect(lockAxis(-12, 3)).toBe("x");
     expect(lockAxis(3, -12)).toBe("y");
+  });
+});
+
+describe("pageDrag", () => {
+  it("follows the finger only to the side the drag started toward", () => {
+    expect(pageDrag(80, 1)).toBe(80);
+    expect(pageDrag(-80, 1)).toBe(0);
+    expect(pageDrag(-80, -1)).toBe(-80);
+    expect(pageDrag(80, -1)).toBe(0);
+    expect(pageDrag(0, -1)).toBe(0);
   });
 });
