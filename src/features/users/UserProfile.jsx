@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
@@ -64,7 +64,7 @@ function ProfileBody({ profile, onBack }) {
   const firmsCount = profile.firms_count ?? 0;
   const postsCount = profile.articles_count ?? 0;
   const listingsCount = profile.listings_count ?? 0;
-  // Only what the person has gets a tab; the first one starts selected.
+  // Only what the person has gets a stat and a tab; the first tab starts selected.
   const tabs = [
     { key: "firms", count: firmsCount, icon: "storefront", label: S.statFirms },
     { key: "posts", count: postsCount, icon: "article", label: S.statPosts },
@@ -102,21 +102,22 @@ function ProfileBody({ profile, onBack }) {
           />
         </div>
         <div className="flex items-center gap-1.5 mt-2 min-w-0">
-          <h1 className="text-2xl font-extrabold truncate">{profile.name}</h1>
+          <h1 dir="auto" className="text-2xl font-extrabold truncate">
+            {profile.name}
+          </h1>
           <VerifiedBadge verified={profile.verified} />
         </div>
         {profile.joined_at && <p className="text-sm text-muted">{S.joinedOn(formatDate(profile.joined_at))}</p>}
-        <SurfaceCard className="mt-3 flex items-center py-3">
-          <Stat count={arabicNumber(firmsCount)} label={S.statFirms} />
-          <div className="w-px h-8 bg-line" />
-          <Stat count={arabicNumber(postsCount)} label={S.statPosts} />
-          {listingsCount > 0 && (
-            <>
-              <div className="w-px h-8 bg-line" />
-              <Stat count={arabicNumber(listingsCount)} label={S.statListings} />
-            </>
-          )}
-        </SurfaceCard>
+        {tabs.length > 0 && (
+          <SurfaceCard className="mt-3 flex items-center py-3" data-testid="profile-stats">
+            {tabs.map((t, i) => (
+              <Fragment key={t.key}>
+                {i > 0 && <div className="w-px h-8 bg-line" />}
+                <Stat count={arabicNumber(t.count)} label={t.label} />
+              </Fragment>
+            ))}
+          </SurfaceCard>
+        )}
       </div>
 
       {tabs.length === 0 ? (

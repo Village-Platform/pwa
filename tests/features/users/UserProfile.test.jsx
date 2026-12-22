@@ -84,7 +84,23 @@ describe("UserProfile", () => {
     expect(screen.getByRole("img", { name: S.verified })).toBeInTheDocument();
     expect(screen.getByText(S.joinedOn("2024/03/05"))).toBeInTheDocument();
     expect(screen.getByText("١")).toBeInTheDocument();
-    expect(screen.getByText("٠")).toBeInTheDocument();
+  });
+
+  it("shows a stat only for what the person has", async () => {
+    serve({ profile: withCounts({ firms_count: 0, articles_count: 3, listings_count: 0 }) });
+    open();
+    expect(await screen.findByText("٣")).toBeInTheDocument();
+    expect(screen.queryByText("٠")).toBeNull();
+    // Only the posts tab and its stat; the other labels are nowhere.
+    expect(screen.queryByText(S.statFirms)).toBeNull();
+    expect(screen.queryByText(S.statListings)).toBeNull();
+    expect(screen.getAllByText(S.statPosts)).toHaveLength(2);
+  });
+
+  it("lets the name read in its own direction", async () => {
+    serve();
+    open();
+    expect(await screen.findByRole("heading", { name: "سعيد" })).toHaveAttribute("dir", "auto");
   });
 
   it("asks for the user's firms and drops another owner's", async () => {
@@ -143,6 +159,8 @@ describe("UserProfile", () => {
     open();
     expect(await screen.findByText(S.profileNothingPublic)).toHaveClass("text-muted");
     expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByTestId("profile-stats")).toBeNull();
+    expect(screen.queryByText("٠")).toBeNull();
   });
 
   it("shows counts in Arabic digits", async () => {
