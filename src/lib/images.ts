@@ -40,15 +40,11 @@ export async function loadImage(file: Blob, maxPx?: number): Promise<ImageBitmap
   try {
     const full = await createImageBitmap(file, upright);
     if (!maxPx || Math.max(full.width, full.height) <= maxPx) return full;
-    // The resize options need the source's size to keep its ratio, hence the second decode.
-    const { width, height } = fitSize(full.width, full.height, maxPx);
+    // Which side is the long one is only known after a first decode. With only the width given, the
+    // browser keeps the ratio itself.
+    const { width } = fitSize(full.width, full.height, maxPx);
     full.close();
-    return await createImageBitmap(file, {
-      ...upright,
-      resizeWidth: width,
-      resizeHeight: height,
-      resizeQuality: "high",
-    });
+    return await createImageBitmap(file, { ...upright, resizeWidth: width, resizeQuality: "high" });
   } catch {
     return null;
   }
@@ -204,7 +200,7 @@ function resizeSide(start: number, length: number, delta: number, far: boolean, 
 
 /**
  * `frame` with `corner` moved by `drag` (px from where `frame` had it); the opposite corner stays put.
- * The result stays inside `bounds`.
+ * `frame` must start inside `bounds`; the result then stays inside them.
  */
 export function resizeFrame(frame: Rect, corner: "nw" | "ne" | "sw" | "se", drag: Point, bounds: Rect): Rect {
   const east = corner === "ne" || corner === "se";

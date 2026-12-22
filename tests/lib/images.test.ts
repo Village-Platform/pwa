@@ -141,7 +141,7 @@ describe("encodeImage with maxBytes", () => {
 
   it("throws when it can't fit at 320px or more", async () => {
     const { attempts } = stubSizes(() => 200);
-    await expect(encodeImage(bitmap(4000, 3000), { maxPx: 1280, maxBytes: 100 })).rejects.toThrow();
+    await expect(encodeImage(bitmap(4000, 3000), { maxPx: 1280, maxBytes: 100 })).rejects.toThrow("image too large");
     const last = attempts.at(-1)!.width;
     expect(last).toBeGreaterThanOrEqual(320);
     expect(last * 0.85).toBeLessThan(320);
@@ -183,7 +183,6 @@ describe("loadImage", () => {
     expect(decode).toHaveBeenLastCalledWith(file, {
       imageOrientation: "from-image",
       resizeWidth: 3072,
-      resizeHeight: 4096,
       resizeQuality: "high",
     });
     expect(full.close).toHaveBeenCalled();
@@ -238,6 +237,17 @@ describe("crop geometry", () => {
       y: 125,
       width: 1000,
       height: 250,
+    });
+  });
+
+  it("crops off centre under a frame that isn't square", () => {
+    // Shown 1600 × 800 at zoom 2; the frame's centre is 200px left and 100px below the picture's.
+    const frame = { width: 800, height: 200 };
+    expect(cropRect({ ...view, frame, zoom: 2, offset: { x: 200, y: -100 } })).toEqual({
+      x: 125,
+      y: 250,
+      width: 500,
+      height: 125,
     });
   });
 
