@@ -681,6 +681,20 @@ export const S = {
   zoom: "تكبير",
   confirm: "تأكيد",
   errorImageUnreadable: "معرفناش نقرا الصورة. اختار صورة تانية.",
+  // Image editor (components/ImageEditor.tsx)
+  cropStage: "الصورة. حرّكها بالأسهم، وكبّرها وصغّرها بـ + و -، ولفّها بـ R",
+  cropShape: "شكل القص",
+  cropShapes: {
+    free: "حر",
+    original: "الأصلي",
+    square: "مربع",
+    portrait: "بالطول",
+    wide: "بالعرض",
+    story: "ستوري",
+    circle: "دايرة",
+  },
+  resetCrop: "من الأول",
+  errorImageSave: "معرفناش نحفظ الصورة. جرّب تاني أو اختار صورة تانية.",
   // social-profile (حسابي: cover, stats, tabs and shortcuts) and /settings
   settings: "الإعدادات",
   addNew: "ضيف جديد",

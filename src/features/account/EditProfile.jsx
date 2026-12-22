@@ -1,17 +1,19 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ApiError } from "../../api/client";
 import { Api } from "../../api/endpoints";
-import { imageFileName, loadImage } from "../../lib/images";
+import { AVATAR_PX, imageFileName } from "../../lib/images";
 import { phoneDigits, validPhone } from "../../lib/format";
 import { session, useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import { useForm } from "../../lib/useForm";
 import { toast } from "../../components/Toast.jsx";
+import { ImageEditorDialog } from "../../components/ImageEditorDialog";
 import ImageViewer from "../../components/ImageViewer";
 import UserAvatar from "../../components/UserAvatar.jsx";
 import { ErrorBanner, FormField, FormPage, GhostButton } from "../../components/ui.jsx";
-import AvatarCropDialog from "./AvatarCropDialog.jsx";
+
+/** The server refuses a bigger profile picture. */
+const AVATAR_MAX_BYTES = 2_000_000;
 
 /** Name, email, phone and the profile picture. Changing the phone also needs the current password (the server checks it). */
 export default function EditProfile() {
@@ -96,7 +98,7 @@ export default function EditProfile() {
 
 /**
  * The picture with «تغيير الصورة» / «شيل الصورة» (Android EditProfileScreen). A picked file goes through
- * the crop dialog, then up straight away: it is not part of «حفظ». The answer is the user, stored in
+ * the image editor, then up straight away: it is not part of «حفظ». The answer is the user, stored in
  * the session so every avatar in the app changes.
  */
 function AvatarEditor({ user, name }) {
@@ -119,19 +121,12 @@ function AvatarEditor({ user, name }) {
     }
   };
 
-  const onFile = async (e) => {
+  const onFile = (e) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // the same file can be picked again
     if (!file) return;
     setError(null);
-    const image = await loadImage(file);
-    if (image) setPicked(image);
-    else setError(new ApiError(S.errorImageUnreadable));
-  };
-
-  const closeCrop = () => {
-    picked?.close?.();
-    setPicked(null);
+    setPicked(file);
   };
 
   return (
@@ -176,13 +171,15 @@ function AvatarEditor({ user, name }) {
       <ErrorBanner error={error} />
 
       {picked && (
-        <AvatarCropDialog
-          image={picked}
-          onCancel={closeCrop}
+        <ImageEditorDialog
+          file={picked}
+          shapes={["circle"]}
+          maxPx={AVATAR_PX}
+          maxBytes={AVATAR_MAX_BYTES}
+          onCancel={() => setPicked(null)}
           onConfirm={(blob) => {
-            closeCrop();
-            if (blob) save(() => Api.uploadAvatar(blob, imageFileName(blob, "avatar")));
-            else setError(new ApiError(S.errorImageUnreadable));
+            setPicked(null);
+            save(() => Api.uploadAvatar(blob, imageFileName(blob, "avatar")));
           }}
         />
       )}
