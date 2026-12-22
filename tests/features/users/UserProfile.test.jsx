@@ -34,8 +34,8 @@ const listing = (id, title) => ({
 });
 /** A server that knows `listings_count`, as a response. */
 const withCounts = (counts) => json(200, { data: { ...PROFILE, ...counts } });
-const listingsCalls = (spy) =>
-  spy.mock.calls.map(([u]) => new URL(String(u))).filter((u) => u.pathname.endsWith("/listings"));
+const callsTo = (spy, path) => spy.mock.calls.map(([u]) => new URL(String(u))).filter((u) => u.pathname.endsWith(path));
+const listingsCalls = (spy) => callsTo(spy, "/listings");
 
 function Where() {
   return <p data-testid="where">{useLocation().pathname}</p>;
@@ -144,7 +144,7 @@ describe("UserProfile", () => {
   });
 
   it("starts on the first tab that has something", async () => {
-    serve({
+    const spy = serve({
       profile: withCounts({ firms_count: 0, articles_count: 0, listings_count: 2 }),
       listings: [listing(11, "غسالة")],
     });
@@ -152,15 +152,19 @@ describe("UserProfile", () => {
     expect(await screen.findByRole("tab", { name: S.statListings })).toHaveAttribute("aria-selected", "true");
     expect(screen.getAllByRole("tab")).toHaveLength(1);
     expect(await screen.findByRole("button", { name: /غسالة/ })).toBeInTheDocument();
+    expect(callsTo(spy, "/firms")).toHaveLength(0);
+    expect(callsTo(spy, "/articles")).toHaveLength(0);
   });
 
   it("shows a quiet line when the person has nothing to list", async () => {
-    serve({ profile: withCounts({ firms_count: 0, articles_count: 0, listings_count: 0 }) });
+    const spy = serve({ profile: withCounts({ firms_count: 0, articles_count: 0, listings_count: 0 }) });
     open();
     expect(await screen.findByText(S.profileNothingPublic)).toHaveClass("text-muted");
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.queryByTestId("profile-stats")).toBeNull();
     expect(screen.queryByText("٠")).toBeNull();
+    expect(callsTo(spy, "/firms")).toHaveLength(0);
+    expect(callsTo(spy, "/articles")).toHaveLength(0);
   });
 
   it("shows counts in Arabic digits", async () => {

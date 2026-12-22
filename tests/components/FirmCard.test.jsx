@@ -115,15 +115,19 @@ describe("FirmCard food delivery (#36)", () => {
     expect(screen.getByText(S.firmDelivers)).toHaveClass("text-brand");
   });
 
-  it("shows no label when food is off or the firm has no restaurant", () => {
-    const { unmount } = show(DELIVERS); // config unknown
+  it("shows no label when the food config is unknown or browsing is off", () => {
+    show(DELIVERS);
     expect(screen.queryByText(S.firmDelivers)).not.toBeInTheDocument();
     setFood({ browsing: false });
     expect(screen.queryByText(S.firmDelivers)).not.toBeInTheDocument();
-    unmount();
+  });
+
+  it.each([
+    ["a null slug", { ...FIRM, food_restaurant_slug: null }],
+    ["no slug key", FIRM],
+  ])("shows no label on a firm without a restaurant (%s)", (_, firm) => {
     setFood({ ordering: true });
-    show({ ...FIRM, food_restaurant_slug: null }).unmount();
-    show(FIRM);
+    show(firm);
     expect(screen.queryByText(S.firmDelivers)).not.toBeInTheDocument();
   });
 });

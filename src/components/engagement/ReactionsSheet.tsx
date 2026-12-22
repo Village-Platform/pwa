@@ -27,6 +27,17 @@ function tabsFor(counts: PageMeta["counts"]): Tab[] {
   return [{ kind: undefined, label: S.reactionsAll, count: kinds.reduce((n, t) => n + t.count, 0) }, ...kinds];
 }
 
+/** Placeholders the height of a person's row. */
+function PeopleSkeleton({ count, className }: { count: number; className: string }) {
+  return (
+    <div className={`space-y-1 ${className}`} aria-label={S.loading}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="h-14 rounded-xl bg-surface2 animate-pulse" />
+      ))}
+    </div>
+  );
+}
+
 /**
  * Who reacted to an article: a tab per reaction in use and the people, newest first. A bottom sheet on
  * a phone, a dialog on a wide screen; the phone's back button closes it. Picking a person closes it and
@@ -92,7 +103,8 @@ export default function ReactionsSheet({
 
   const inset = wide ? "" : "px-5";
   return (
-    <Modal sheet={!wide} labelledBy={titleId} onClose={close} className={wide ? "flex flex-col max-h-[80vh]" : ""}>
+    // One height whatever the tab holds, so the tabs stay under the finger; the list scrolls inside.
+    <Modal sheet={!wide} labelledBy={titleId} onClose={close} className={`h-[70vh] ${wide ? "flex flex-col" : ""}`}>
       <h3 id={titleId} className={`text-lg font-bold ${inset}`}>
         {S.reactionsTitle}
       </h3>
@@ -127,6 +139,7 @@ export default function ReactionsSheet({
           list={list}
           items={people}
           empty={S.reactionsEmpty}
+          skeleton={(count) => <PeopleSkeleton count={count} className={wide ? "" : "px-3"} />}
           className={wide ? "" : "px-3"}
           renderItem={({ user, reaction }: (typeof people)[number]) => (
             <button

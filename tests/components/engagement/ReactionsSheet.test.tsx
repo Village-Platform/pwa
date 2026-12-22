@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import ReactionsSheet from "@/components/engagement/ReactionsSheet";
 import { session } from "@/lib/session";
@@ -62,6 +62,9 @@ const pushed = () => waitFor(() => expect(history.state?.reactionsSheet).toBeTru
 const row = (name: string) => screen.queryByRole("button", { name: new RegExp(name) });
 const tab = (name: string) => screen.getByRole("tab", { name });
 
+/** jsdom does not move focus on Tab, so focus moves here only when the sheet's trap moves it. */
+const pressTab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey });
+
 const realMatchMedia = window.matchMedia;
 
 beforeEach(() => {
@@ -72,6 +75,8 @@ beforeEach(() => {
   vi.stubGlobal("IntersectionObserver", FakeObserver);
 });
 afterEach(() => {
+  // Unmount first: an effect still pending would otherwise run without the fake observer.
+  cleanup();
   vi.unstubAllGlobals();
   window.matchMedia = realMatchMedia;
 });
@@ -155,9 +160,6 @@ describe("ReactionsSheet", () => {
     expect(panel).toHaveAccessibleName(`${S.reactionsAll} ٣`);
   });
 
-  /** jsdom does not move focus on Tab, so focus moves here only when the sheet's trap moves it. */
-  const pressTab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey });
-
   it("keeps Shift+Tab inside from a selected tab that is not the first", async () => {
     serve();
     open();
@@ -187,6 +189,40 @@ describe("ReactionsSheet", () => {
     row("هدى")!.focus();
     pressTab();
     expect(tab(`${S.reactLike} ٢`)).toHaveFocus();
+  });
+
+  it("keeps one height whichever tab is shown, with the list scrolling inside", async () => {
+    serve();
+    open();
+    await screen.findByRole("button", { name: /منى/ });
+    expect(screen.getByRole("dialog")).toHaveClass("h-[70vh]", "flex", "flex-col");
+    expect(screen.getByRole("tabpanel")).toHaveClass("flex-1", "min-h-0", "overflow-y-auto");
+  });
+
+  it("shows person-sized placeholders while loading", () => {
+    serve();
+    open();
+    const rows = [...screen.getByLabelText(S.loading).children];
+    expect(rows.length).toBeGreaterThan(0);
+    for (const placeholder of rows) expect(placeholder).toHaveClass("h-14");
+  });
+
+  it("keeps Tab inside after retry removes the focused button", async () => {
+    let fail = true;
+    serve(() => (fail ? json(500, {}) : answer(ALL)));
+    open();
+    const retry = await screen.findByRole("button", { name: S.retry });
+    retry.focus();
+    fail = false;
+    fireEvent.click(retry);
+    await screen.findByRole("button", { name: /منى/ });
+    expect(document.body).toHaveFocus();
+    // Not cancelled would mean the browser moves on, to the page behind.
+    expect(pressTab()).toBe(false);
+    expect(tab(`${S.reactionsAll} ٣`)).toHaveFocus();
+    tab(`${S.reactionsAll} ٣`).blur();
+    expect(pressTab(true)).toBe(false);
+    expect(row("هدى")).toHaveFocus();
   });
 
   it("loads more people when the end comes into view", async () => {

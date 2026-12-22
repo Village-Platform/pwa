@@ -73,16 +73,22 @@ function ProfileBody({ profile, onBack }) {
   const [tab, setTab] = useState(tabs[0]?.key);
   const [viewing, setViewing] = useState(false);
   const uid = profile.id;
-  // The lists load together once the profile is in; each pages on its own.
+  // The lists load together once the profile is in; each pages on its own, and only with a count.
   const firms = usePaged(
-    (page) => Api.ownerFirms(uid, page).then((r) => onlyMine(r, page, (f) => f.owner_id === uid)),
+    (page) =>
+      firmsCount > 0
+        ? Api.ownerFirms(uid, page).then((r) => onlyMine(r, page, (f) => f.owner_id === uid))
+        : Promise.resolve({ data: [] }),
     [uid],
   );
   const posts = usePaged(
-    (page) => Api.authorArticles(uid, page).then((r) => onlyMine(r, page, (a) => a.author?.id === uid)),
+    (page) =>
+      postsCount > 0
+        ? Api.authorArticles(uid, page).then((r) => onlyMine(r, page, (a) => a.author?.id === uid))
+        : Promise.resolve({ data: [] }),
     [uid],
   );
-  // Asked for only with a count: a server without it ignores the owner filter and lists everyone's.
+  // The count matters most here: a server without it ignores the owner filter and lists everyone's.
   const listings = usePaged(
     (page) => (listingsCount > 0 ? Api.ownerListings(uid, page) : Promise.resolve({ data: [] })),
     [uid],
