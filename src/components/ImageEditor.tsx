@@ -24,7 +24,6 @@ import {
   type Rect,
 } from "../lib/images";
 import { S } from "../lib/strings";
-import { useBackToClose } from "../lib/useBackToClose";
 import { useModal } from "../lib/useModal";
 import type { Point, Size } from "../lib/viewerGeometry";
 import Icon from "./Icon.jsx";
@@ -34,7 +33,7 @@ import { GoldButton } from "./ui.jsx";
 const PREVIEW_PX = 2048;
 const MAX_ZOOM = 4;
 const KEY_ZOOM = 1.25;
-const KEY_PAN_PX = 16;
+const KEY_MOVE_PX = 16;
 /** Space between the frame and the stage's edges: leaves the corner handles whole. */
 const STAGE_MARGIN_PX = 24;
 /** Height of a line for a wheel that counts in lines. */
@@ -176,7 +175,8 @@ function refitted(edit: Edit, stage: Size): Edit {
 /**
  * Full-screen editor for a picked picture: choose a shape, drag to move, pinch or wheel to zoom, turn it a
  * quarter at a time. The free shape has a handle on each corner. Confirming calls `onConfirm` with a
- * re-encoded picture inside `maxPx` and `maxBytes`. On a keyboard: arrows, + / - and R on the picture.
+ * re-encoded picture inside `maxPx` and `maxBytes`. On a keyboard: arrows, + / - and R on the picture, and
+ * arrows on a focused corner. Open it through `ImageEditorDialog`, which also handles the back button.
  */
 export default function ImageEditor({ file, shapes, maxPx, maxBytes, onConfirm, onCancel }: ImageEditorProps) {
   const titleId = useId();
@@ -191,16 +191,11 @@ export default function ImageEditor({ file, shapes, maxPx, maxBytes, onConfirm, 
   const gesture = useRef<Gesture | null>(null);
   const firstShape = useRef(shapes[0]);
 
-  // The result waits here until our history entry is gone, so the parent is free to navigate.
-  const result = useRef<Blob | null>(null);
+  // Cancelled or closed: a save still running has nobody to answer to.
   const dropped = useRef(false);
-  const close = useBackToClose("imageEditor", () => {
-    if (result.current) onConfirm(result.current);
-    else onCancel();
-  });
   const cancel = () => {
     dropped.current = true;
-    close();
+    onCancel();
   };
   const dialog = useModal(cancel);
 
@@ -326,11 +321,15 @@ export default function ImageEditor({ file, shapes, maxPx, maxBytes, onConfirm, 
   const onKeyDown = (e: ReactKeyboardEvent) => {
     const now = live.current;
     if (!now || busy || e.ctrlKey || e.metaKey || e.altKey) return;
-    const pan = (x: number, y: number) => show(moved(now, { x: now.offset.x + x, y: now.offset.y + y }));
-    if (e.key === "ArrowLeft") pan(-KEY_PAN_PX, 0);
-    else if (e.key === "ArrowRight") pan(KEY_PAN_PX, 0);
-    else if (e.key === "ArrowUp") pan(0, -KEY_PAN_PX);
-    else if (e.key === "ArrowDown") pan(0, KEY_PAN_PX);
+    const corner = (e.target as HTMLElement).dataset.corner as Corner | undefined;
+    const move = (x: number, y: number) => {
+      if (corner) show(resized(now, corner, { x, y }, measure().size));
+      else show(moved(now, { x: now.offset.x + x, y: now.offset.y + y }));
+    };
+    if (e.key === "ArrowLeft") move(-KEY_MOVE_PX, 0);
+    else if (e.key === "ArrowRight") move(KEY_MOVE_PX, 0);
+    else if (e.key === "ArrowUp") move(0, -KEY_MOVE_PX);
+    else if (e.key === "ArrowDown") move(0, KEY_MOVE_PX);
     // "=" is + without Shift.
     else if (e.key === "+" || e.key === "=") show(zoomed(now, now.zoom * KEY_ZOOM));
     else if (e.key === "-") show(zoomed(now, now.zoom / KEY_ZOOM));
@@ -353,8 +352,7 @@ export default function ImageEditor({ file, shapes, maxPx, maxBytes, onConfirm, 
         crop: cropRect(viewOf(now)),
       });
       if (dropped.current) return;
-      result.current = blob;
-      close();
+      onConfirm(blob);
     } catch {
       if (dropped.current) return;
       setError(S.errorImageSave);
@@ -496,7 +494,14 @@ export default function ImageEditor({ file, shapes, maxPx, maxBytes, onConfirm, 
             <Icon name="restart" />
             {S.resetCrop}
           </button>
-          <GoldButton type="button" className="ms-auto w-28" disabled={off} onClick={confirm}>
+          {/* Not `disabled` while saving: that drops the focus, and Tab could then leave the dialog. */}
+          <GoldButton
+            type="button"
+            className="ms-auto w-28 aria-disabled:opacity-50"
+            disabled={!edit}
+            aria-disabled={busy}
+            onClick={confirm}
+          >
             {busy ? S.loading : S.confirm}
           </GoldButton>
         </div>
@@ -530,17 +535,19 @@ const BRACKET: Record<Corner, string> = {
   se: "border-b-4 border-r-4",
 };
 
-/** A corner of the free frame: a 44px touch target around a small bracket. */
+/** A corner of the free frame: a 44px target around a small bracket. The stage handles its drags and keys. */
 function Handle({ corner, frame }: { corner: Corner; frame: Rect }) {
   const east = corner === "ne" || corner === "se";
   const south = corner === "sw" || corner === "se";
   return (
-    <div
+    <button
+      type="button"
       data-corner={corner}
-      className={`absolute grid size-11 -translate-1/2 place-items-center ${east === south ? "cursor-nwse-resize" : "cursor-nesw-resize"}`}
+      aria-label={S.cropCorners[corner]}
+      className={`absolute grid size-11 outline-hidden focus-visible:ring-2 focus-visible:ring-white rounded-lg -translate-1/2 place-items-center ${east === south ? "cursor-nwse-resize" : "cursor-nesw-resize"}`}
       style={{ left: frame.x + (east ? frame.width : 0), top: frame.y + (south ? frame.height : 0) }}
     >
       <span className={`pointer-events-none size-5 border-white ${BRACKET[corner]}`} />
-    </div>
+    </button>
   );
 }

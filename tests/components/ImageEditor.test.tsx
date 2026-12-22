@@ -57,7 +57,7 @@ async function open(shapes: CropShape[] = EDITOR_SHAPES) {
       onCancel={onCancel}
     />,
   );
-  await screen.findByRole("dialog", { name: S.cropPhoto });
+  await screen.findByRole("application", { name: S.cropStage });
   await tick();
   return { onConfirm, onCancel, ...view };
 }
@@ -150,6 +150,21 @@ describe("ImageEditor", () => {
     expect(history.state).toEqual({ page: 1 });
     expect(encode).not.toHaveBeenCalled();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("keeps the focus on confirm while saving, and saves once", async () => {
+    encode.mockReturnValue(new Promise(() => {}));
+    await open();
+    const confirm = button(S.confirm);
+    confirm.focus();
+    fireEvent.click(confirm);
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    expect(encode).toHaveBeenCalledTimes(1);
+    // Last in the dialog: Tab goes round to the first button instead of leaving.
+    fireEvent.keyDown(confirm, { key: "Tab" });
+    expect(button(S.cancel)).toHaveFocus();
   });
 
   it("drops the picture when it is cancelled while saving", async () => {
@@ -275,6 +290,33 @@ describe("ImageEditor", () => {
       expect(shownPicture().width).toBeCloseTo(width);
       key("-");
       expect(shownPicture().width).toBeCloseTo(width / 1.25);
+    });
+
+    it("moves a focused corner with the arrows, 16px a press, and not the picture", async () => {
+      await open();
+      const before = shownPicture();
+      const handle = screen.getByRole("button", { name: S.cropCorners.se });
+      handle.focus();
+      expect(handle).toHaveFocus();
+      fireEvent.keyDown(handle, { key: "ArrowLeft" });
+      fireEvent.keyDown(handle, { key: "ArrowUp" });
+      expectRect(shownPicture(), before);
+      // 16px on screen are 48 picture pixels.
+      expectRect(await savedCrop(), { x: 0, y: 0, width: 1152, height: 752 });
+      // No further than the picture's edge.
+      for (let i = 0; i < 3; i++) {
+        fireEvent.keyDown(handle, { key: "ArrowRight" });
+        fireEvent.keyDown(handle, { key: "ArrowDown" });
+      }
+      expectRect(shownPicture(), before);
+      expectRect(await savedCrop(), { x: 0, y: 0, width: 1200, height: 800 });
+    });
+
+    it("has a button with its own name on each corner", async () => {
+      await open();
+      const names = Object.values(S.cropCorners);
+      expect(new Set(names).size).toBe(4);
+      for (const name of names) expect(button(name)).toBeInTheDocument();
     });
 
     it("stops at the picture's edge when a corner is dragged past it", async () => {

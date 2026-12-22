@@ -693,7 +693,14 @@ export const S = {
     story: "ستوري",
     circle: "دايرة",
   },
+  cropCorners: {
+    nw: "الركن الشمال اللي فوق",
+    ne: "الركن اليمين اللي فوق",
+    sw: "الركن الشمال اللي تحت",
+    se: "الركن اليمين اللي تحت",
+  },
   resetCrop: "من الأول",
+  errorEditorLoad: "معرفناش نفتح التعديل. اتأكد من النت وجرّب تاني.",
   errorImageSave: "معرفناش نحفظ الصورة. جرّب تاني أو اختار صورة تانية.",
   // social-profile (حسابي: cover, stats, tabs and shortcuts) and /settings
   settings: "الإعدادات",
