@@ -3,17 +3,23 @@
 // (Android: bannerTarget in ui/home/HomeBanners.kt, bannerDescription/autoplayBannerVideo in BannerVideo.kt).
 
 export type BannerTarget =
-  { kind: "web"; url: string } | { kind: "firm" | "article" | "listing" | "category"; id: number };
+  | { kind: "web"; url: string }
+  | { kind: "firm" | "article" | "listing" | "category"; id: number }
+  | { kind: "food"; slug: string | null };
 
 const SCREEN = /^(firm|article|listing|category):(\d+)$/;
+const FOOD = /^food(?::([a-z0-9]+(?:-[a-z0-9]+)*))?$/;
 
 /**
  * The server's formats (HomeBanner::DESTINATION): an http(s) link, or `firm:12`, `article:5`,
- * `listing:7`, `category:3`. Anything else, or nothing, leaves the banner untappable.
+ * `listing:7`, `category:3`, `food` (the restaurants) or `food:<slug>` (one restaurant's menu).
+ * Anything else, or nothing, leaves the banner untappable.
  */
 export function bannerTarget(destination: string | null | undefined): BannerTarget | null {
   const value = (destination ?? "").trim();
   if (value.startsWith("https://") || value.startsWith("http://")) return { kind: "web", url: value };
+  const food = FOOD.exec(value);
+  if (food) return { kind: "food", slug: food[1] ?? null };
   const match = SCREEN.exec(value);
   if (!match) return null;
   const id = Number(match[2]);
@@ -21,8 +27,11 @@ export function bannerTarget(destination: string | null | undefined): BannerTarg
   return { kind: match[1] as "firm" | "article" | "listing" | "category", id };
 }
 
-/** The in-app path for a screen target; null for a web link or a screen the web app doesn't have yet. */
-export function bannerPath(t: BannerTarget): string | null {
+/**
+ * The in-app path for a screen target; null for a web link, and for food while `foodOn` (the food tab
+ * flag) is false: the banner still shows but isn't tappable.
+ */
+export function bannerPath(t: BannerTarget, foodOn: boolean): string | null {
   switch (t.kind) {
     case "firm":
       return `/firms/${t.id}`;
@@ -32,6 +41,9 @@ export function bannerPath(t: BannerTarget): string | null {
       return `/explore?category=${t.id}`;
     case "listing":
       return `/market/${t.id}`;
+    case "food":
+      if (!foodOn) return null;
+      return t.slug ? `/food/restaurants/${t.slug}` : "/food";
     default:
       return null;
   }

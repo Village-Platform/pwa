@@ -82,7 +82,7 @@ export interface HomeBanner {
   image_url: string | null;
   /** MP4, optional and relative; missing on older API versions. */
   video_url?: string | null;
-  /** https://… link, or firm:12 / article:5 / listing:7 / category:3; null = not tappable. */
+  /** https://… link, or firm:12 / article:5 / listing:7 / category:3 / food / food:<slug>; null = not tappable. */
   destination: string | null;
   position?: number;
 }

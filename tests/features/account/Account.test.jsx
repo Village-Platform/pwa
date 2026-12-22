@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Account from "@/features/account/Account.jsx";
+import Settings from "@/features/account/Settings";
 import AddSheetHost from "@/components/AddSheet.jsx";
+import RequireUser from "@/components/RequireUser.jsx";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
+import { APP_VERSION } from "@/lib/version";
 import { json, testUser } from "../../helpers";
 
 const USER = testUser({ role: "firm_admin" });
@@ -41,23 +44,38 @@ function Where() {
   return <p>at {pathname + search}</p>;
 }
 
-const open = () =>
+function GoBack() {
+  const nav = useNavigate();
+  return <p data-testid="go-back" onClick={() => nav(-1)} />;
+}
+
+const openAt = (path) =>
   render(
-    <MemoryRouter initialEntries={["/account"]}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/account" element={<Account />} />
+        <Route
+          path="/settings"
+          element={
+            <RequireUser>
+              <Settings />
+            </RequireUser>
+          }
+        />
         <Route path="*" element={<Where />} />
       </Routes>
+      <GoBack />
       <AddSheetHost />
     </MemoryRouter>,
   );
+const open = () => openAt("/account");
 
 afterEach(() => act(() => __setAppConfigForTest(null)));
 
 const stat = (label) => screen.getByText(label, { selector: "span.text-xs" }).closest("button");
 const openSettings = () => {
   fireEvent.click(screen.getByRole("button", { name: S.settings }));
-  return screen.getByRole("dialog", { name: S.settings });
+  expect(screen.getByRole("heading", { name: S.settings })).toBeInTheDocument();
 };
 
 describe("Account profile", () => {
@@ -155,43 +173,21 @@ describe("Account profile", () => {
   });
 });
 
-describe("Settings sheet", () => {
+describe("Profile shortcuts", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     session.signIn({ token: "t", user: USER });
   });
 
-  it("opens My listings", async () => {
+  it.each([
+    [S.marketMyListings, "/my-listings"],
+    [S.favoritesTitle, "/favorites"],
+  ])("opens %s in one tap", async (label, path) => {
     mockServer();
     open();
     await screen.findByText(FIRM.name);
-    fireEvent.click(within(openSettings()).getByRole("button", { name: S.marketMyListings }));
-    expect(screen.getByText("at /my-listings")).toBeInTheDocument();
-  });
-
-  it("keeps every account row", async () => {
-    mockServer();
-    open();
-    await screen.findByText(FIRM.name);
-    const sheet = within(openSettings());
-    for (const label of [S.favoritesTitle, S.notifications, S.appearanceMenu, S.changePassword, S.aboutApp]) {
-      expect(sheet.getByRole("button", { name: label })).toBeInTheDocument();
-    }
-    expect(sheet.getByRole("link", { name: S.androidApp })).toBeInTheDocument();
-    expect(sheet.queryByRole("button", { name: S.reviewQueue })).not.toBeInTheDocument();
-    fireEvent.click(sheet.getByRole("button", { name: S.deleteAccount }));
-    expect(screen.getByText("at /delete-account")).toBeInTheDocument();
-  });
-
-  it("asks before logging out", async () => {
-    mockServer();
-    open();
-    await screen.findByText(FIRM.name);
-    fireEvent.click(within(openSettings()).getByRole("button", { name: S.logout }));
-    expect(screen.getByText(S.logoutConfirmTitle)).toBeInTheDocument();
-    expect(session.get().user).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: S.cancel }));
-    expect(screen.queryByText(S.logoutConfirmTitle)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(screen.getByText(`at ${path}`)).toBeInTheDocument();
   });
 
   it("lists «طلباتي» first while food ordering is on", async () => {
@@ -199,10 +195,9 @@ describe("Settings sheet", () => {
     mockServer();
     open();
     await screen.findByText(FIRM.name);
-    const sheet = openSettings();
-    // First row: the sheet has a drag handle and no close button (Android SettingsSheet).
-    expect(within(sheet).getAllByRole("button")[0]).toHaveAccessibleName(S.foodMyOrders);
-    fireEvent.click(within(sheet).getByRole("button", { name: S.foodMyOrders }));
+    const orders = screen.getByRole("button", { name: S.foodMyOrders });
+    expect(within(orders.parentElement).getAllByRole("button")[0]).toBe(orders);
+    fireEvent.click(orders);
     expect(screen.getByText("at /food/orders")).toBeInTheDocument();
   });
 
@@ -210,17 +205,96 @@ describe("Settings sheet", () => {
     mockServer();
     open();
     await screen.findByText(FIRM.name);
-    expect(within(openSettings()).queryByRole("button", { name: S.foodMyOrders })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: S.foodMyOrders })).not.toBeInTheDocument();
   });
 
-  it("shows the review queue to reviewers", async () => {
+  it("shows the review queue to reviewers only", async () => {
+    mockServer();
+    const { unmount } = open();
+    await screen.findByText(FIRM.name);
+    expect(screen.queryByRole("button", { name: S.reviewQueue })).not.toBeInTheDocument();
+    unmount();
+
+    vi.restoreAllMocks();
     const admin = testUser({ role: "admin" });
     session.signIn({ token: "t", user: admin });
     mockServer({ user: admin });
     open();
     await screen.findByText(FIRM.name);
-    fireEvent.click(within(openSettings()).getByRole("button", { name: S.reviewQueue }));
+    fireEvent.click(screen.getByRole("button", { name: S.reviewQueue }));
     expect(screen.getByText("at /review")).toBeInTheDocument();
+  });
+});
+
+describe("Settings page", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    session.signIn({ token: "t", user: USER });
+  });
+
+  it("opens from the gear, and Back returns to the profile", async () => {
+    mockServer();
+    open();
+    await screen.findByText(FIRM.name);
+    openSettings();
+    fireEvent.click(screen.getByTestId("go-back"));
+    expect(await screen.findByText(FIRM.name)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: S.settings })).not.toBeInTheDocument();
+  });
+
+  it("keeps every account row, in its group", () => {
+    openAt("/settings");
+    const group = (title) => within(screen.getByRole("heading", { name: title }).closest("section"));
+    expect(group(S.sectionAccount).getByRole("button", { name: S.changePassword })).toBeInTheDocument();
+    for (const label of [S.notifications, S.appearanceMenu, S.aboutApp]) {
+      expect(group(S.sectionApp).getByRole("button", { name: label })).toBeInTheDocument();
+    }
+    expect(group(S.sectionApp).getByRole("link", { name: S.androidApp })).toBeInTheDocument();
+    // The user's own content and the review queue are on the profile.
+    for (const label of [S.marketMyListings, S.favoritesTitle, S.reviewQueue]) {
+      expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+    }
+    // Sign out, then delete account, end the page.
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.at(-2)).toHaveAccessibleName(S.logout);
+    expect(buttons.at(-1)).toHaveAccessibleName(S.deleteAccount);
+  });
+
+  it.each([
+    [S.changePassword, "/change-password"],
+    [S.notifications, "/notifications"],
+    [S.deleteAccount, "/delete-account"],
+  ])("opens %s", (label, path) => {
+    openAt("/settings");
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(screen.getByText(`at ${path}`)).toBeInTheDocument();
+  });
+
+  it("opens the appearance and about dialogs", () => {
+    openAt("/settings");
+    fireEvent.click(screen.getByRole("button", { name: S.appearanceMenu }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.ok }));
+    fireEvent.click(screen.getByRole("button", { name: S.aboutApp }));
+    expect(within(screen.getByRole("dialog")).getByText(new RegExp(APP_VERSION))).toBeInTheDocument();
+  });
+
+  it("asks before logging out", () => {
+    openAt("/settings");
+    fireEvent.click(screen.getByRole("button", { name: S.logout }));
+    expect(screen.getByText(S.logoutConfirmTitle)).toBeInTheDocument();
+    expect(session.get().user).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: S.cancel }));
+    expect(screen.queryByText(S.logoutConfirmTitle)).not.toBeInTheDocument();
+    expect(session.get().user).toBeTruthy();
+  });
+
+  it("logs out to the guest's حسابي, not to Login", async () => {
+    mockServer();
+    openAt("/settings");
+    fireEvent.click(screen.getByRole("button", { name: S.logout }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: S.logout }));
+    expect(await screen.findByText(S.guestProfileTitle)).toBeInTheDocument();
+    expect(session.get().user).toBeNull();
   });
 });
 
@@ -290,7 +364,11 @@ describe("الدعم والتواصل", () => {
     __setAppConfigForTest(config(SUPPORT, null));
     open();
     await screen.findByText(FIRM.name);
-    expect(within(openSettings()).getByRole("button", { name: S.supportMenu })).toBeInTheDocument();
+    openSettings();
+    expect(screen.getByRole("heading", { name: S.sectionContact })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.supportMenu })).toBeInTheDocument();
+    act(() => __setAppConfigForTest(config(undefined, null)));
+    expect(screen.queryByRole("heading", { name: S.sectionContact })).not.toBeInTheDocument();
   });
 });
 

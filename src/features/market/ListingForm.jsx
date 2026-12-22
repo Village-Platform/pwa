@@ -50,9 +50,7 @@ import {
 import { canEditListing } from "./myListings";
 
 const CONDITIONS = ["new", "like_new", "used"];
-const PRICE_TYPES = ["fixed", "negotiable", "free"];
-// Real estate cannot be free.
-const REAL_ESTATE_PRICE_TYPES = ["fixed", "negotiable"];
+const PRICE_TYPES = ["fixed", "negotiable"];
 const LIMIT_CODES = ["listing_limit_reached", "listing_daily_limit"];
 /** Server fields shown under their own field (`category_id` is shown as `category`). */
 const FIELDS = [
@@ -109,6 +107,8 @@ function savedDraft() {
         return [k, ok ? v : empty];
       }),
     );
+    // A draft saved before «ببلاش» was removed asks for a price again.
+    if (text.priceType === "free") Object.assign(text, { priceType: "fixed", price: "" });
     return { ...EMPTY_DRAFT, ...text };
   } catch {
     return EMPTY_DRAFT;
@@ -191,13 +191,9 @@ export default function ListingForm() {
   const completeness = { parent: pickedParent || (!!subType && !reForm), form: reForm, maxPhotos };
   const pickCategory = (c) =>
     edit((d) => {
-      const toRealEstate = c.key === REAL_ESTATE_KEY || c.parent_id === realEstateRoot?.id;
       // Picking the section again keeps the sub-type already chosen.
       if (c.id === realEstateRoot?.id && subTypes.some((t) => t.id === d.categoryId)) return {};
-      return {
-        categoryId: c.id,
-        ...(toRealEstate && d.priceType === "free" ? { priceType: "fixed" } : {}),
-      };
+      return { categoryId: c.id };
     });
 
   // Keep a new listing's text while it is being written.
@@ -346,7 +342,6 @@ export default function ListingForm() {
   }
 
   const complete = isComplete(draft, completeness);
-  const free = draft.priceType === "free";
   const priceError = errors.price || errors.price_type;
   const onSave = () =>
     listing?.status === "active" && changesReviewedFields(draft, original) ? setConfirmReview(true) : submit();
@@ -473,31 +468,26 @@ export default function ListingForm() {
                 : S.listingFormPrice}
             </FieldLabel>
             <Segmented
-              options={(inRealEstate ? REAL_ESTATE_PRICE_TYPES : PRICE_TYPES).map((t) => ({
-                value: t,
-                label: S.priceType[t],
-              }))}
+              options={PRICE_TYPES.map((t) => ({ value: t, label: S.priceType[t] }))}
               selected={draft.priceType}
               onSelect={(priceType) => edit({ priceType })}
             />
-            {!free && (
-              <label
-                className={`flex items-center h-12 rounded-xl bg-surface2 px-4 border ${
-                  priceError ? "border-bad" : "border-line focus-within:border-primary"
-                }`}
-              >
-                <input
-                  value={draft.price}
-                  onChange={(e) => edit({ price: cleanPriceInput(e.target.value) })}
-                  inputMode="numeric"
-                  aria-label={S.listingFormPrice}
-                  aria-invalid={priceError ? true : undefined}
-                  placeholder={S.listingFormPricePlaceholder}
-                  className="flex-1 min-w-0 bg-transparent outline-hidden text-base placeholder:text-muted"
-                />
-                <span className="text-muted text-sm">{S.listingFormPound}</span>
-              </label>
-            )}
+            <label
+              className={`flex items-center h-12 rounded-xl bg-surface2 px-4 border ${
+                priceError ? "border-bad" : "border-line focus-within:border-primary"
+              }`}
+            >
+              <input
+                value={draft.price}
+                onChange={(e) => edit({ price: cleanPriceInput(e.target.value) })}
+                inputMode="numeric"
+                aria-label={S.listingFormPrice}
+                aria-invalid={priceError ? true : undefined}
+                placeholder={S.listingFormPricePlaceholder}
+                className="flex-1 min-w-0 bg-transparent outline-hidden text-base placeholder:text-muted"
+              />
+              <span className="text-muted text-sm">{S.listingFormPound}</span>
+            </label>
             <FieldError text={priceError} />
           </section>
 
