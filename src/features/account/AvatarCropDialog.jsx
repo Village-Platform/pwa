@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { AVATAR_PX, clampOffset, cropScale, cropSquare, drawImage, encodeImage, rotatedSize } from "../../lib/images";
+import { AVATAR_PX, clampOffset, cropRect, cropScale, drawImage, encodeImage, rotatedSize } from "../../lib/images";
 import { S } from "../../lib/strings";
 import { useModal } from "../../lib/useModal";
 import Icon from "../../components/Icon.jsx";
@@ -37,7 +37,7 @@ export default function AvatarCropDialog({ image, onConfirm, onCancel }) {
     if (preview.current) drawImage(preview.current, image, { maxPx: PREVIEW_PX, rotate });
   }, [image, rotate]);
 
-  const view = { ...rotatedSize(image, rotate), frame, zoom, offset };
+  const view = { ...rotatedSize(image, rotate), frame: { width: frame, height: frame }, zoom, offset };
   const shown = clampOffset(view);
   const scale = cropScale(view);
   const w = view.width * scale;
@@ -58,7 +58,7 @@ export default function AvatarCropDialog({ image, onConfirm, onCancel }) {
     setBusy(true);
     let blob = null;
     try {
-      blob = await encodeImage(image, { maxPx: AVATAR_PX, rotate, crop: cropSquare(view) });
+      blob = await encodeImage(image, { maxPx: AVATAR_PX, rotate, crop: cropRect(view) });
     } catch {}
     onConfirm(blob);
   };
