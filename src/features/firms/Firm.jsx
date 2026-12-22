@@ -3,6 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { useLoad, useShare } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
+import { useFoodFlags } from "../../lib/food/flags";
+import { menuPath } from "../food/Cart.jsx";
 import { firmStatusLabel, firmStatusTone, whatsappUrl } from "../../lib/format";
 import { directionsUrl, mapShareUrl, placeUrl } from "../../lib/mapLinks";
 import { S } from "../../lib/strings";
@@ -21,6 +23,7 @@ import {
   ErrorBanner,
   FirmVerifiedBadge,
   GhostButton,
+  GoldButton,
   PhotoOrMark,
   ScreenTitle,
   SkeletonRows,
@@ -55,6 +58,7 @@ export default function Firm() {
   const { id } = useParams();
   const nav = useNavigate();
   const { user } = useSession();
+  const food = useFoodFlags();
   const { data: loaded, error, loading, reload } = useLoad(() => Api.firm(id).then((r) => r.data), [id, user?.id]);
   const shareFirm = useShare();
   const [override, setOverride] = useState(null); // firm after approve / suspend
@@ -212,6 +216,19 @@ export default function Firm() {
               onClick={trackMap}
             />
           </div>
+
+          {/* A firm linked to a food delivery restaurant, while food is on (an unknown config shows nothing). */}
+          {firm.food_restaurant_slug && food.tab === true && (
+            <GoldButton
+              className="w-full"
+              onClick={() => {
+                track("food_opened", { entry: "firm", firm_id: firm.id });
+                nav(menuPath(firm.food_restaurant_slug));
+              }}
+            >
+              {food.ordering === true ? S.firmOrderFood : S.firmSeeMenu}
+            </GoldButton>
+          )}
 
           {/* Address and phone are left out when missing; the hours say so, since people ask. */}
           <SurfaceCard className="divide-y divide-line">

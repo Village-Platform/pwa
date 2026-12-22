@@ -763,6 +763,10 @@ export const S = {
   // Food delivery (DorfSys restaurants and menus)
   foodTitle: "توصيل أكل",
   foodSubtitle: "اطلب من مطاعم أجهور لحد باب البيت",
+  // On a firm that is also a restaurant: the page's button (by whether ordering is on) and the card's label
+  firmOrderFood: "اطلب أكل",
+  firmSeeMenu: "شوف المنيو",
+  firmDelivers: "توصيل",
   // Food on Home (Android food_home_*): the carousel's first slide and the strip under it
   foodHomeSubtitle: "اطلب من مطاعم البلد ويوصلك لحد البيت",
   foodHomeOrder: "اطلب",

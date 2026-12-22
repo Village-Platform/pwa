@@ -205,6 +205,8 @@ export interface Firm {
   hours_note?: string | null;
   /** Weekly opening periods, Saturday first; empty when the firm set none. */
   hours?: FirmHour[];
+  /** The linked food delivery restaurant; null without one, missing on older API versions. */
+  food_restaurant_slug?: string | null;
 }
 
 /** One opening period (or a closed day) of a firm. Days count 0 Saturday … 6 Friday; times "HH:MM". */
