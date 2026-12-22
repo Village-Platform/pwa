@@ -2,6 +2,10 @@
 // video may start by itself. Pure, so the rules are tested apart from the carousel
 // (Android: bannerTarget in ui/home/HomeBanners.kt, bannerDescription/autoplayBannerVideo in BannerVideo.kt).
 
+import { prefersReducedMotion } from "./motion";
+
+export { prefersReducedMotion };
+
 export type BannerTarget =
   | { kind: "web"; url: string }
   | { kind: "firm" | "article" | "listing" | "category"; id: number }
@@ -65,11 +69,6 @@ function currentConnection(): NetworkInfo | undefined {
   return typeof navigator === "undefined"
     ? undefined
     : (navigator as Navigator & { connection?: NetworkInfo }).connection;
-}
-
-/** The user asked the system for less motion. */
-export function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import Icon from "../Icon.jsx";
@@ -6,6 +6,7 @@ import { GoldButton } from "../ui.jsx";
 import { toast } from "../Toast.jsx";
 import { S } from "../../lib/strings";
 import { useModal } from "../../lib/useModal";
+import { useBackToClose } from "../../lib/useBackToClose";
 import { useCurrentLocation } from "../../lib/geolocation";
 import { AGHOUR_DEFAULT, formatCoordinate, type LatLng } from "../../lib/coordinates";
 import MapView, { type MapContext } from "./MapView";
@@ -46,7 +47,7 @@ export default function MapPickerDialog({
   const [center, setCenter] = useState<LatLng>(start.current);
   const mapRef = useRef<MapLibreMap | null>(null);
   const titleId = useId();
-  const dismiss = useBackToClose(onDismiss);
+  const dismiss = useBackToClose("mapPicker", onDismiss);
   const panel = useModal(dismiss);
 
   const here = useCurrentLocation(
@@ -179,36 +180,4 @@ export default function MapPickerDialog({
     </div>,
     document.body,
   );
-}
-
-/**
- * While the picker is open the page has one more history entry, so the phone's back button closes the
- * picker instead of leaving the page. Returns the function every other way of closing must call:
- * it drops that entry (which fires `onDismiss` through popstate) or, if it is gone, dismisses directly.
- */
-function useBackToClose(onDismiss: () => void) {
-  const latest = useRef(onDismiss);
-  useEffect(() => {
-    latest.current = onDismiss;
-  });
-
-  useEffect(() => {
-    // Pushed a tick later: StrictMode's mount-unmount-mount then pushes once. A back() from the first
-    // cleanup would land after the second push and close the picker it just opened.
-    const push = setTimeout(() => history.pushState({ ...history.state, mapPicker: true }, ""));
-    // Back lands on an entry without the mark.
-    const onPop = () => !history.state?.mapPicker && latest.current();
-    addEventListener("popstate", onPop);
-    return () => {
-      clearTimeout(push);
-      removeEventListener("popstate", onPop);
-      // Closed some other way (confirm, the parent unmounting): drop the entry we added.
-      if (history.state?.mapPicker) history.back();
-    };
-  }, []);
-
-  return useCallback(() => {
-    if (history.state?.mapPicker) history.back();
-    else latest.current();
-  }, []);
 }
