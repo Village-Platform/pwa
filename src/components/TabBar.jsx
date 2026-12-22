@@ -5,7 +5,7 @@ import { S } from "../lib/strings";
 
 /**
  * The tabs, in DOM order (RTL puts the first at the right): Home, Explore, +, Market, News. Always
- * these five (Android AppNavigation): food delivery has no tab, it opens from Home's carousel and
+ * these five (Android AppNavigation): food ordering has no tab, it opens from Home's carousel and
  * Explore's chips. ADD marks the slot of the + action.
  */
 const ADD = "add";
