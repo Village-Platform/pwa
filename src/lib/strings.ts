@@ -675,6 +675,8 @@ export const S = {
   noPublicPosts: "مفيش منشورات",
   statFirms: "منشآت",
   statPosts: "منشورات",
+  statListings: "إعلانات",
+  profileNothingPublic: "لسه مفيش حاجة منشورة هنا",
   // Profile picture
   changePhoto: "تغيير الصورة",
   removePhoto: "شيل الصورة",

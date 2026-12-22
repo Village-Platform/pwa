@@ -181,7 +181,7 @@ export default function Listing() {
           </section>
         )}
 
-        {listing.seller && <SellerCard seller={listing.seller} />}
+        {listing.seller && <SellerCard seller={listing.seller} onClick={() => nav(`/users/${listing.seller.id}`)} />}
 
         <p className="flex items-start gap-2.5 rounded-2xl bg-brand/10 p-3.5 text-sm leading-relaxed">
           <Icon name="shield" size={20} className="text-brand mt-0.5" />
@@ -315,23 +315,29 @@ function RealEstateDetails({ listing }) {
   );
 }
 
-/** «عضو من يناير ٢٠٢٦ · ٣ إعلانات» under the seller's first name. */
-function SellerCard({ seller }) {
+/** «عضو من يناير ٢٠٢٦ · ٣ إعلانات» under the seller's first name; opens their public profile. */
+function SellerCard({ seller, onClick }) {
   const since = formatMonthYear(seller.member_since);
   const details = [since && S.listingMemberSince(since), listingCountLabel(seller.active_listings_count ?? 0)]
     .filter(Boolean)
     .join(" · ");
   return (
-    <SurfaceCard className="flex items-center gap-3 p-3.5 rounded-2xl">
-      <LetterAvatar name={seller.first_name} size={48} />
-      <div className="min-w-0">
-        <div className="flex items-center gap-1 min-w-0">
-          <p className="font-bold truncate">{seller.first_name}</p>
-          <VerifiedBadge verified={seller.verified} />
+    <button type="button" onClick={onClick} className="w-full text-start">
+      <SurfaceCard className="flex items-center gap-3 p-3.5 rounded-2xl active:bg-surface2">
+        <LetterAvatar name={seller.first_name} size={48} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1 min-w-0">
+            <p dir="auto" className="font-bold truncate">
+              {seller.first_name}
+            </p>
+            <VerifiedBadge verified={seller.verified} />
+          </div>
+          <p className="text-[13px] text-muted">{details}</p>
+          <p className="text-sm text-brand">{S.viewProfile}</p>
         </div>
-        <p className="text-[13px] text-muted">{details}</p>
-      </div>
-    </SurfaceCard>
+        <Icon name="chevron" className="text-muted" />
+      </SurfaceCard>
+    </button>
   );
 }
 

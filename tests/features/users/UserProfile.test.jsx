@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import UserProfile from "@/features/users/UserProfile.jsx";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
@@ -20,6 +20,27 @@ const PROFILE = {
   firms_count: 1,
   articles_count: 0,
 };
+const listing = (id, title) => ({
+  id,
+  title,
+  price: 100,
+  price_type: "fixed",
+  condition: "used",
+  cover_thumb_url: null,
+  category: { id: 2, name: "أجهزة", icon: null },
+  location_note: null,
+  created_at: new Date().toISOString(),
+  is_favorite: false,
+});
+/** A server that knows `listings_count`, as a response. */
+const withCounts = (counts) => json(200, { data: { ...PROFILE, ...counts } });
+const listingsCalls = (spy) =>
+  spy.mock.calls.map(([u]) => new URL(String(u))).filter((u) => u.pathname.endsWith("/listings"));
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
 const firm = (id, owner_id, name) => ({
   id,
   name,
@@ -29,12 +50,13 @@ const firm = (id, owner_id, name) => ({
 });
 
 /** Answers by path: the profile, then the firms and articles lists. */
-function serve({ profile = json(200, { data: PROFILE }), firms = [], articles = [] } = {}) {
+function serve({ profile = json(200, { data: PROFILE }), firms = [], articles = [], listings = [] } = {}) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     const u = new URL(String(url));
     if (u.pathname.endsWith("/users/7")) return profile.clone();
     if (u.pathname.endsWith("/firms")) return json(200, { data: firms, meta: { total_pages: 1 } });
     if (u.pathname.endsWith("/articles")) return json(200, { data: articles, meta: { total_pages: 1 } });
+    if (u.pathname.endsWith("/listings")) return json(200, { data: listings, meta: { total_pages: 1 } });
     return json(404, {});
   });
 }
@@ -44,6 +66,7 @@ const open = () =>
     <MemoryRouter initialEntries={["/users/7"]}>
       <Routes>
         <Route path="/users/:id" element={<UserProfile />} />
+        <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -60,8 +83,8 @@ describe("UserProfile", () => {
     expect(await screen.findByRole("heading", { name: "سعيد" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: S.verified })).toBeInTheDocument();
     expect(screen.getByText(S.joinedOn("2024/03/05"))).toBeInTheDocument();
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText("0")).toBeInTheDocument();
+    expect(screen.getByText("١")).toBeInTheDocument();
+    expect(screen.getByText("٠")).toBeInTheDocument();
   });
 
   it("asks for the user's firms and drops another owner's", async () => {
@@ -74,12 +97,60 @@ describe("UserProfile", () => {
   });
 
   it("switches to posts and shows the empty text", async () => {
-    serve({ firms: [firm(1, 7, "مطعم سعيد")] });
+    serve({ profile: withCounts({ articles_count: 1 }), firms: [firm(1, 7, "مطعم سعيد")] });
     open();
     await screen.findByText("مطعم سعيد");
     fireEvent.click(screen.getByRole("tab", { name: S.statPosts }));
     expect(screen.getByRole("tab", { name: S.statPosts })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText(S.noPublicPosts)).toBeInTheDocument();
+  });
+
+  it("shows a listings tab with the person's listings", async () => {
+    const spy = serve({
+      profile: withCounts({ listings_count: 2 }),
+      listings: [listing(11, "غسالة"), listing(12, "تلاجة")],
+    });
+    open();
+    fireEvent.click(await screen.findByRole("tab", { name: S.statListings }));
+    expect(await screen.findByRole("button", { name: /تلاجة/ })).toBeInTheDocument();
+    expect(listingsCalls(spy)[0].searchParams.get("owner_id")).toBe("7");
+    fireEvent.click(screen.getByRole("button", { name: /غسالة/ }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/market/11");
+  });
+
+  it("hides the listings tab when listings_count is missing", async () => {
+    const spy = serve({ firms: [firm(1, 7, "مطعم سعيد")], listings: [listing(11, "غسالة")] });
+    open();
+    await screen.findByText("مطعم سعيد");
+    expect(screen.queryByRole("tab", { name: S.statListings })).toBeNull();
+    expect(screen.queryByText(S.statListings)).toBeNull();
+    expect(listingsCalls(spy)).toHaveLength(0);
+  });
+
+  it("starts on the first tab that has something", async () => {
+    serve({
+      profile: withCounts({ firms_count: 0, articles_count: 0, listings_count: 2 }),
+      listings: [listing(11, "غسالة")],
+    });
+    open();
+    expect(await screen.findByRole("tab", { name: S.statListings })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(await screen.findByRole("button", { name: /غسالة/ })).toBeInTheDocument();
+  });
+
+  it("shows a quiet line when the person has nothing to list", async () => {
+    serve({ profile: withCounts({ firms_count: 0, articles_count: 0, listings_count: 0 }) });
+    open();
+    expect(await screen.findByText(S.profileNothingPublic)).toHaveClass("text-muted");
+    expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
+  it("shows counts in Arabic digits", async () => {
+    serve({ profile: withCounts({ firms_count: 1200, articles_count: 3, listings_count: 25 }) });
+    open();
+    expect(await screen.findByText("١٬٢٠٠")).toBeInTheDocument();
+    expect(screen.getByText("٣")).toBeInTheDocument();
+    expect(screen.getByText("٢٥")).toBeInTheDocument();
   });
 
   it("opens the picture full screen", async () => {

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
 import { useLoad, usePaged } from "../../lib/hooks";
-import { formatDate, relativeTime } from "../../lib/format";
+import { arabicNumber, formatDate, relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
 import ImageViewer from "../../components/ImageViewer";
 import PagedList from "../../components/PagedList.jsx";
@@ -20,6 +20,7 @@ import {
   SurfaceCard,
   VerifiedBadge,
 } from "../../components/ui.jsx";
+import ListingCard, { gridSkeleton, LISTING_GRID } from "../market/ListingCard.jsx";
 
 const AVATAR = 96;
 
@@ -33,7 +34,7 @@ const onlyMine = (res, page, mine) => {
   return data.length ? { ...res, data } : { ...res, data, meta: { ...res.meta, total_pages: page } };
 };
 
-/** Someone's public profile (Android UserProfileScreen): their card, then their live firms and posts. */
+/** Someone's public profile (Android UserProfileScreen): their card, then their live firms, posts and listings. */
 export default function UserProfile() {
   const { id } = useParams();
   const nav = useNavigate();
@@ -60,16 +61,30 @@ export default function UserProfile() {
 
 function ProfileBody({ profile, onBack }) {
   const nav = useNavigate();
-  const [tab, setTab] = useState("firms");
+  const firmsCount = profile.firms_count ?? 0;
+  const postsCount = profile.articles_count ?? 0;
+  const listingsCount = profile.listings_count ?? 0;
+  // Only what the person has gets a tab; the first one starts selected.
+  const tabs = [
+    { key: "firms", count: firmsCount, icon: "storefront", label: S.statFirms },
+    { key: "posts", count: postsCount, icon: "article", label: S.statPosts },
+    { key: "listings", count: listingsCount, icon: "shoppingBag", label: S.statListings },
+  ].filter((t) => t.count > 0);
+  const [tab, setTab] = useState(tabs[0]?.key);
   const [viewing, setViewing] = useState(false);
   const uid = profile.id;
-  // Both lists load together once the profile is in; each pages on its own.
+  // The lists load together once the profile is in; each pages on its own.
   const firms = usePaged(
     (page) => Api.ownerFirms(uid, page).then((r) => onlyMine(r, page, (f) => f.owner_id === uid)),
     [uid],
   );
   const posts = usePaged(
     (page) => Api.authorArticles(uid, page).then((r) => onlyMine(r, page, (a) => a.author?.id === uid)),
+    [uid],
+  );
+  // Asked for only with a count: a server without it ignores the owner filter and lists everyone's.
+  const listings = usePaged(
+    (page) => (listingsCount > 0 ? Api.ownerListings(uid, page) : Promise.resolve({ data: [] })),
     [uid],
   );
 
@@ -92,42 +107,68 @@ function ProfileBody({ profile, onBack }) {
         </div>
         {profile.joined_at && <p className="text-sm text-muted">{S.joinedOn(formatDate(profile.joined_at))}</p>}
         <SurfaceCard className="mt-3 flex items-center py-3">
-          <Stat count={profile.firms_count ?? 0} label={S.statFirms} />
+          <Stat count={arabicNumber(firmsCount)} label={S.statFirms} />
           <div className="w-px h-8 bg-line" />
-          <Stat count={profile.articles_count ?? 0} label={S.statPosts} />
+          <Stat count={arabicNumber(postsCount)} label={S.statPosts} />
+          {listingsCount > 0 && (
+            <>
+              <div className="w-px h-8 bg-line" />
+              <Stat count={arabicNumber(listingsCount)} label={S.statListings} />
+            </>
+          )}
         </SurfaceCard>
       </div>
 
-      <div role="tablist" className="flex mx-4 mt-3 border-b border-line">
-        <Tab on={tab === "firms"} icon="storefront" label={S.statFirms} onSelect={() => setTab("firms")} />
-        <Tab on={tab === "posts"} icon="article" label={S.statPosts} onSelect={() => setTab("posts")} />
-      </div>
+      {tabs.length === 0 ? (
+        <p className="px-4 py-10 text-center text-sm text-muted">{S.profileNothingPublic}</p>
+      ) : (
+        <>
+          <div role="tablist" className="flex mx-4 mt-3 border-b border-line">
+            {tabs.map((t) => (
+              <Tab key={t.key} on={tab === t.key} icon={t.icon} label={t.label} onSelect={() => setTab(t.key)} />
+            ))}
+          </div>
 
-      <div role="tabpanel" className="pt-3">
-        {tab === "firms" ? (
-          <PagedList
-            list={firms}
-            empty={S.noPublicFirms}
-            skeletons={[3, 1]}
-            className="px-4 grid grid-cols-2 gap-2.5"
-            renderItem={(f) => <FirmTile key={f.id} firm={f} imageHeight={104} onClick={() => nav(`/firms/${f.id}`)} />}
-          />
-        ) : (
-          <PagedList
-            list={posts}
-            empty={S.noPublicPosts}
-            skeletons={[3, 1]}
-            renderItem={(a) => (
-              <NewsRow
-                key={a.id}
-                article={a}
-                relative={relativeTime(a.published_at)}
-                onClick={() => nav(`/news/${a.id}`)}
+          <div role="tabpanel" className="pt-3">
+            {tab === "firms" && (
+              <PagedList
+                list={firms}
+                empty={S.noPublicFirms}
+                skeletons={[3, 1]}
+                className="px-4 grid grid-cols-2 gap-2.5"
+                renderItem={(f) => (
+                  <FirmTile key={f.id} firm={f} imageHeight={104} onClick={() => nav(`/firms/${f.id}`)} />
+                )}
               />
             )}
-          />
-        )}
-      </div>
+            {tab === "posts" && (
+              <PagedList
+                list={posts}
+                empty={S.noPublicPosts}
+                skeletons={[3, 1]}
+                renderItem={(a) => (
+                  <NewsRow
+                    key={a.id}
+                    article={a}
+                    relative={relativeTime(a.published_at)}
+                    onClick={() => nav(`/news/${a.id}`)}
+                  />
+                )}
+              />
+            )}
+            {tab === "listings" && (
+              <PagedList
+                list={listings}
+                empty={S.profileNothingPublic}
+                skeletons={[4, 2]}
+                skeleton={gridSkeleton}
+                className={LISTING_GRID}
+                renderItem={(l) => <ListingCard key={l.id} listing={l} onClick={() => nav(`/market/${l.id}`)} />}
+              />
+            )}
+          </div>
+        </>
+      )}
 
       {viewing && <ImageViewer urls={[profile.avatar_url]} onClose={() => setViewing(false)} />}
     </div>

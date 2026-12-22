@@ -84,6 +84,16 @@ describe("public profiles", () => {
   });
 });
 
+describe("owner listings", () => {
+  it("asks for one owner's listings", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: [] }));
+    await Api.ownerListings(7, 2);
+    const { url } = lastCall(spy);
+    expect(url.pathname).toMatch(/\/listings$/);
+    expect(url.search).toBe("?owner_id=7&page=2&per_page=20");
+  });
+});
+
 describe("emergency directory", () => {
   it("reads GET emergency_numbers", async () => {
     const spy = vi

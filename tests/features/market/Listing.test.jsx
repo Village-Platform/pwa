@@ -78,6 +78,31 @@ describe("Listing", () => {
     expect(screen.getByRole("button", { name: S.listingPhoto("١", "٢") })).toBeInTheDocument();
   });
 
+  it("opens the seller's profile from the seller card", async () => {
+    mockApi();
+    open();
+    const card = await screen.findByRole("button", { name: /محمود/ });
+    expect(card).toHaveTextContent(S.viewProfile);
+    fireEvent.click(card);
+    expect(screen.getByTestId("where")).toHaveTextContent("/users/4");
+  });
+
+  it("opens it for a guest too", async () => {
+    session.clear();
+    mockApi({ ...DETAILS, contact: null, can: { report: false } });
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /محمود/ }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/users/4");
+  });
+
+  it("shows no seller button when the listing has no seller", async () => {
+    mockApi({ ...DETAILS, seller: null });
+    open();
+    await screen.findByRole("heading", { name: "غسالة توشيبا" });
+    expect(screen.queryByText(S.viewProfile)).toBeNull();
+    expect(screen.queryByRole("button", { name: /محمود/ })).toBeNull();
+  });
+
   it("shows each gallery photo whole", async () => {
     mockApi();
     open();

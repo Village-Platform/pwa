@@ -50,6 +50,8 @@ export interface PublicUserProfile extends PublicUser {
   firms_count: number;
   /** Published articles only. */
   articles_count: number;
+  /** Visible listings. Missing on an older server, which also ignores `listings?owner_id=`. */
+  listings_count?: number;
 }
 
 /** Fields of `PATCH /me`. */
