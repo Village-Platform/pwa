@@ -28,7 +28,7 @@ import {
   SkeletonRows,
   TextArea,
 } from "../../components/ui.jsx";
-import ListingPhotosEditor from "./ListingPhotosEditor.jsx";
+import ListingPhotosEditor from "./ListingPhotosEditor";
 import RealEstateFields from "./RealEstateFields.jsx";
 import {
   changesReviewedFields,
@@ -44,6 +44,7 @@ import {
   movePhoto,
   photoParts,
   photosChanged,
+  replacePhoto,
   TITLE_MAX,
   toInput,
 } from "./listingDraft";
@@ -241,7 +242,7 @@ export default function ListingForm() {
         const blob = await encodeImage(bitmap, { maxPx: LISTING_PHOTO_PX });
         const preview = URL.createObjectURL(blob);
         previews.current.add(preview);
-        added.push({ kind: "new", key: `new-${++photoSeq}`, blob, preview });
+        added.push({ kind: "new", key: `new-${++photoSeq}`, blob, preview, source: file });
       } catch {
         unreadable = true;
       } finally {
@@ -251,6 +252,14 @@ export default function ListingForm() {
     setPhotoBusy(false);
     if (added.length) edit((d) => ({ photos: [...d.photos, ...added].slice(0, maxPhotos) }));
     if (unreadable) setPhotoError(S.errorImageUnreadable);
+  };
+
+  const replaceEdited = (photo, blob) => {
+    // Not inside the state update: that must stay pure, and this makes an object URL.
+    const photos = replacePhoto(draft.photos, photo.key, blob);
+    photos.forEach((p) => p.kind === "new" && previews.current.add(p.preview));
+    release([photo]);
+    edit({ photos });
   };
 
   const submit = async () => {
@@ -373,6 +382,8 @@ export default function ListingForm() {
                 release([draft.photos[i]]);
                 edit((d) => ({ photos: d.photos.filter((_, j) => j !== i) }));
               }}
+              onEdited={replaceEdited}
+              editDisabled={submitting}
               onMove={(from, to) => edit((d) => ({ photos: movePhoto(d.photos, from, to) }))}
               max={maxPhotos}
             />

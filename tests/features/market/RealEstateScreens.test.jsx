@@ -207,6 +207,7 @@ describe("real estate on the PWA", () => {
       target: { files: [new File(["jpg"], "a.jpg", { type: "image/jpeg" })] },
     });
     expect(await screen.findByText(S.listingFormCover)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.listingFormEditPhoto("١") })).toBeEnabled();
     fireEvent.change(screen.getByLabelText(S.listingFormTitle), { target: { value: "شقة للإيجار" } });
     fireEvent.change(screen.getByLabelText(/^السعر/), { target: { value: "2500" } });
 

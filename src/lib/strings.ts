@@ -432,6 +432,7 @@ export const S = {
   listingFormFromCamera: "صوّر بالكاميرا",
   listingFormCover: "غلاف",
   listingFormRemovePhoto: (n: string) => `شيل الصورة ${n}`,
+  listingFormEditPhoto: (n: string) => `عدّل الصورة ${n}`,
   listingFormPhotoLabel: (n: string) => `الصورة ${n}`,
   listingFormMoveEarlier: "قدّم الصورة",
   listingFormMoveLater: "أخّر الصورة",
@@ -625,6 +626,7 @@ export const S = {
   attachmentsLabel: (n: number, max: number) => `الصور (${n} من ${max})`,
   addImages: "ضيف صور",
   removeImage: "شيل الصورة",
+  editImage: "عدّل الصورة",
   articleSentForReview: "اتحفظ. الخبر اتبعت للمراجعة وهيظهر للكل أول ما الإدارة توافق.",
 
   // Copy to clipboard, and the action on a "too many pending firms" error

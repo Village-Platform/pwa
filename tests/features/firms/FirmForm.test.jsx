@@ -13,6 +13,22 @@ vi.mock("@/lib/images", async (importOriginal) => ({
   encodeImage: vi.fn(async () => new Blob(["webp"], { type: "image/webp" })),
 }));
 
+// The editor itself is tested on its own; here it only shows what it was given and answers.
+vi.mock("@/components/ImageEditorDialog", () => ({
+  EDITOR_SHAPES: ["free", "square"],
+  ImageEditorDialog: ({ file, shapes, maxPx, maxBytes, onConfirm, onCancel }) => (
+    <div role="dialog" aria-label="editor">
+      <p>{[file.name, shapes.join("+"), maxPx, maxBytes].join(" ")}</p>
+      <button type="button" onClick={() => onConfirm(new Blob(["edited"], { type: "image/webp" }))}>
+        confirm edit
+      </button>
+      <button type="button" onClick={onCancel}>
+        cancel edit
+      </button>
+    </div>
+  ),
+}));
+
 const json = (status, body) => new Response(JSON.stringify(body), { status });
 const CATEGORIES = { data: [{ id: 7, name: "صيدليات", icon_url: "/categories/7/icon" }], meta: {} };
 
@@ -139,7 +155,8 @@ describe("FirmForm images", () => {
     session.signIn({ token: "t", user: { id: 1, role: "firm_admin" } });
     vi.restoreAllMocks();
     FakeXhr.install();
-    URL.createObjectURL = vi.fn(() => "blob:preview");
+    let previews = 0;
+    URL.createObjectURL = vi.fn(() => `blob:${++previews}`);
     URL.revokeObjectURL = vi.fn();
   });
 
@@ -169,6 +186,57 @@ describe("FirmForm images", () => {
     expect(FakeXhr.all).toHaveLength(2);
     expect(FakeXhr.all[0].url).toMatch(/\/firms\/42\/attachments$/);
     expect(FakeXhr.all[0].body.get("file")).toBeInstanceOf(Blob);
+  });
+
+  const editButtons = () => screen.getAllByRole("button", { name: S.editImage });
+  const uploadedSizes = () => FakeXhr.all.map((xhr) => xhr.body.get("file").size);
+  const mockSave = () => {
+    const fetchMock = mockApi(json(201, { data: { id: 42, status: "active", attachments: [] } }));
+    FakeXhr.reply = (xhr) => xhr.respond(201, { data: { id: 42, status: "active", attachments: [] } });
+    return fetchMock;
+  };
+
+  it("edits a new image from its original file and uploads the result in its place", async () => {
+    const fetchMock = mockSave();
+    open();
+    await screen.findByText(S.attachmentsLabel(0, 5));
+    pick("a.jpg", "b.jpg");
+    await screen.findByText(S.attachmentsLabel(2, 5));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    fireEvent.click(editButtons()[1]);
+    expect(screen.getByRole("dialog")).toHaveTextContent("b.jpg free+square 1920 4000000");
+    fireEvent.click(screen.getByRole("button", { name: "confirm edit" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(editButtons().map((b) => b.querySelector("img").getAttribute("src"))).toEqual(["blob:1", "blob:3"]);
+    expect(URL.revokeObjectURL.mock.calls).toEqual([["blob:2"]]);
+    expect(fetchMock.mock.calls.some(([, i]) => i?.method === "POST")).toBe(false);
+
+    // A second edit starts from the original again.
+    fireEvent.click(editButtons()[1]);
+    expect(screen.getByRole("dialog")).toHaveTextContent("b.jpg");
+    fireEvent.click(screen.getByRole("button", { name: "cancel edit" }));
+
+    await fillAndSave();
+    expect(await screen.findByText("firm page")).toBeInTheDocument();
+    expect(uploadedSizes()).toEqual(["webp".length, "edited".length]);
+    // Leaving the form frees the previews still in use, the edited one included.
+    expect(URL.revokeObjectURL.mock.calls.flat().sort()).toEqual(["blob:1", "blob:2", "blob:3"]);
+  });
+
+  it("keeps the image as it was when the editor is cancelled", async () => {
+    mockSave();
+    open();
+    await screen.findByText(S.attachmentsLabel(0, 5));
+    pick("a.jpg");
+    await screen.findByText(S.attachmentsLabel(1, 5));
+    fireEvent.click(editButtons()[0]);
+    fireEvent.click(screen.getByRole("button", { name: "cancel edit" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    await fillAndSave();
+    expect(await screen.findByText("firm page")).toBeInTheDocument();
+    expect(uploadedSizes()).toEqual(["webp".length]);
   });
 
   it("keeps the firm and retries only the failed image", async () => {

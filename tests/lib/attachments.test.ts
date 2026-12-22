@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addImages,
   applyAttachments,
@@ -10,13 +10,19 @@ import {
   remainingOf,
   removeAdded,
   removeExisting,
+  replaceAdded,
 } from "@/lib/attachments";
 
-const img = (key: string) => ({ key, blob: new Blob([key]), preview: `blob:${key}` });
+const img = (key: string) => ({ key, blob: new Blob([key]), preview: `blob:${key}`, source: new File([key], key) });
 const existing = [
   { id: 1, url: "/a" },
   { id: 2, url: "/b" },
 ];
+
+beforeEach(() => {
+  URL.createObjectURL = vi.fn(() => "blob:edited");
+  URL.revokeObjectURL = vi.fn();
+});
 
 describe("attachments draft", () => {
   it("counts kept and added images against the limit of 5", () => {
@@ -81,5 +87,54 @@ describe("attachments draft", () => {
     expect(r.last).toEqual({ attachments: [{ id: 3, url: "/c" }] });
     expect(r.draft.existing).toEqual([{ id: 3, url: "/c" }]);
     expect(r.draft.added.map((a) => a.key)).toEqual(["y", "z"]);
+  });
+
+  it("replaces an edited image in its place, with a new preview", () => {
+    const draft = addImages(emptyDraft(existing), [img("x"), img("y"), img("z")]);
+    const edited = new Blob(["edited"]);
+    const next = replaceAdded(draft, "y", edited);
+    expect(next.added.map((a) => a.key)).toEqual(["x", "y", "z"]);
+    expect(next.added[1].blob).toBe(edited);
+    expect(next.added[1].preview).toBe("blob:edited");
+    expect(next.added[1].source).toBe(draft.added[1].source);
+    expect(next.added[0]).toBe(draft.added[0]);
+    expect(next.added[2]).toBe(draft.added[2]);
+    expect(next.existing).toBe(draft.existing);
+    // The draft it came from is untouched, and freeing its preview is the caller's job.
+    expect(draft.added[1].preview).toBe("blob:y");
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing for an image that is gone", () => {
+    const draft = addImages(emptyDraft(), [img("x")]);
+    expect(replaceAdded(draft, "gone", new Blob(["edited"])).added).toEqual(draft.added);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it("uploads the edited image when saving again after a failure", async () => {
+    const attachmentsOf = (rec: { attachments: { id: number; url: string }[] }) => rec.attachments;
+    const failing = vi
+      .fn()
+      .mockResolvedValueOnce({ attachments: [{ id: 3, url: "/c" }] })
+      .mockRejectedValueOnce(new Error("too big"));
+    const first = await applyAttachments(
+      addImages(emptyDraft(), [img("x"), img("y"), img("z")]),
+      vi.fn(),
+      failing,
+      attachmentsOf,
+    );
+    const edited = new Blob(["edited"]);
+    const sent: Blob[] = [];
+    const add = vi.fn(async (image: { blob: Blob }) => {
+      sent.push(image.blob);
+      return { attachments: [{ id: 3 + sent.length, url: "/d" }] };
+    });
+    const left = replaceAdded(first.draft, "y", edited);
+    const second = await applyAttachments(left, vi.fn(), add, attachmentsOf);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toBe(edited);
+    expect(sent[1]).toBe(left.added[1].blob);
+    expect(second.error).toBeNull();
+    expect(second.draft.added).toEqual([]);
   });
 });

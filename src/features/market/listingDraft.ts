@@ -24,9 +24,15 @@ export const LOCATION_MAX = 100;
 /** Digits in the price field (the server's maximum is 100,000,000). */
 export const PRICE_DIGITS_MAX = 9;
 
-/** A photo on the form: one the listing already has (edit), or a picture picked now (resized, not sent yet). */
+/**
+ * A photo on the form: one the listing already has (edit), or a picture picked now (resized, not sent
+ * yet). `source` is the file as it was picked, which every edit starts from.
+ */
 export type FormPhoto =
-  { kind: "existing"; id: number; url: string } | { kind: "new"; key: string; blob: Blob; preview: string };
+  | { kind: "existing"; id: number; url: string }
+  | { kind: "new"; key: string; blob: Blob; preview: string; source: File };
+/** A picture picked now. */
+export type NewPhoto = Extract<FormPhoto, { kind: "new" }>;
 
 /** A form field's value as the form holds it: numbers as typed, a list for multi_enum. */
 export type DraftAttribute = string | string[] | boolean | null;
@@ -312,6 +318,10 @@ export const joinSahm = (feddan: number, qirat: number, sahm: number) =>
 /** The `images[]` parts in order: kept ids and new pictures. */
 export const photoParts = (photos: FormPhoto[]): ListingPhotoPart[] =>
   photos.map((p) => (p.kind === "existing" ? p.id : p.blob));
+
+/** Puts an edited picture in place of the new photo with `key`, with a new preview. The caller revokes the old one. */
+export const replacePhoto = (photos: FormPhoto[], key: string, blob: Blob): FormPhoto[] =>
+  photos.map((p) => (p.kind === "new" && p.key === key ? { ...p, blob, preview: URL.createObjectURL(blob) } : p));
 
 /** Moves the photo at `from` to `to` (no change when either is out of range). */
 export function movePhoto(photos: FormPhoto[], from: number, to: number) {

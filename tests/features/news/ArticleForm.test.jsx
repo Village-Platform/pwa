@@ -134,6 +134,8 @@ describe("ArticleForm", () => {
     open("/articles/5/edit");
     expect(await screen.findByText(S.articleEditReviewNote)).toBeInTheDocument();
     expect(await screen.findByText(S.attachmentsLabel(1, 5))).toBeInTheDocument();
+    // An image already on the server can only be removed.
+    expect(screen.queryByRole("button", { name: S.editImage })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: S.removeImage }));
     expect(screen.getByText(S.attachmentsLabel(0, 5))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: S.save }));
