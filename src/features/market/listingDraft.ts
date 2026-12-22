@@ -124,7 +124,6 @@ export function realEstateComplete(d: ListingDraft, form: CategoryForm) {
     !!d.priceUnit &&
     units.some((u) => u.value === d.priceUnit) &&
     (!needsRentPeriod(d) || !!d.rentPeriod) &&
-    d.priceType !== "free" &&
     d.locationArea.length <= LOCATION_AREA_MAX &&
     fieldsFor(form, d.dealType).every((a) => attributeValid(a, d.attributes[a.key]))
   );
@@ -153,7 +152,7 @@ export const cleanPriceInput = (text: string) =>
     .join("");
 
 /**
- * What the submit button waits for: a photo, a category, a valid price, and a title (3–80 letters)
+ * What the submit button waits for: a photo, a category, a valid price (never free), and a title (3–80 letters)
  * or a description. The title is optional, but the listing must say what it is (the model's rule:
  * `description` is required without a title). Real estate also needs a sub-type (`parent`: only the
  * section was picked) and, once its form has loaded, everything realEstateComplete() asks.
@@ -175,7 +174,8 @@ export function isComplete(
     (!title || (title.length >= TITLE_MIN && title.length <= TITLE_MAX)) &&
     (!!title || !!d.description.trim()) &&
     d.categoryId != null &&
-    (d.priceType === "free" || (parsePrice(d.price) ?? 0) > 0) &&
+    d.priceType !== "free" &&
+    (parsePrice(d.price) ?? 0) > 0 &&
     d.description.length <= DESCRIPTION_MAX &&
     d.locationNote.length <= LOCATION_MAX
   );
@@ -193,7 +193,7 @@ export function changesReviewedFields(d: ListingDraft, original: ListingDraft) {
     d.priceUnit !== original.priceUnit ||
     JSON.stringify(d.attributes) !== JSON.stringify(original.attributes) ||
     d.priceType !== original.priceType ||
-    (d.priceType !== "free" && parsePrice(d.price) !== parsePrice(original.price)) ||
+    parsePrice(d.price) !== parsePrice(original.price) ||
     d.photos.some((p) => p.kind === "new")
   );
 }
@@ -219,7 +219,10 @@ export function hasChanges(d: ListingDraft, original: ListingDraft) {
   );
 }
 
-/** The form filled from a listing to edit, photos in their order. */
+/**
+ * The form filled from a listing to edit, photos in their order. An old free listing starts on a fixed
+ * price, empty: free is no longer offered.
+ */
 export function draftFrom(
   l: Pick<
     ListingDetails,
@@ -246,7 +249,7 @@ export function draftFrom(
     title: l.title ?? "",
     categoryId: l.category.id,
     condition: l.condition ?? "used",
-    priceType: l.price_type,
+    priceType: l.price_type === "free" ? "fixed" : l.price_type,
     price: l.price?.toString() ?? "",
     description: l.description ?? "",
     locationNote: l.location_note ?? "",
@@ -286,7 +289,7 @@ export const toInput = (d: ListingDraft, form: CategoryForm | null = null): List
   categoryId: d.categoryId as number,
   condition: d.condition,
   priceType: d.priceType,
-  price: d.priceType === "free" ? null : parsePrice(d.price),
+  price: parsePrice(d.price),
   description: d.description,
   locationNote: d.locationNote,
   realEstate: form?.real_estate ? realEstateInput(d, form) : null,

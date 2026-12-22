@@ -165,6 +165,36 @@ describe("ListingForm", () => {
     expect(await screen.findByLabelText(S.listingFormTitle)).toHaveValue("عجلة");
   });
 
+  it("offers a fixed or a negotiable price only", async () => {
+    mockApi();
+    open();
+    await screen.findByLabelText(S.listingFormPrice);
+    expect(screen.getByText("سعر محدد")).toBeInTheDocument();
+    expect(screen.getByText("قابل للتفاوض")).toBeInTheDocument();
+    expect(screen.queryByText("ببلاش")).not.toBeInTheDocument();
+  });
+
+  it("asks for a price again in a draft saved as free", async () => {
+    sessionStorage.setItem("aghour.listingDraft", JSON.stringify({ title: "كتب", priceType: "free", price: "" }));
+    mockApi();
+    open();
+    expect(await screen.findByLabelText(S.listingFormTitle)).toHaveValue("كتب");
+    await fillNew();
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(FakeXhr.last).toBeDefined());
+    expect(FakeXhr.last.body.get("listing[price_type]")).toBe("fixed");
+  });
+
+  it("requires a price when editing an old free listing", async () => {
+    mockApi({ ...MINE, price: null, price_type: "free" });
+    open("/market/7/edit");
+    const price = await screen.findByLabelText(S.listingFormPrice);
+    expect(price).toHaveValue("");
+    expect(screen.getByRole("button", { name: S.listingFormIncomplete })).toBeDisabled();
+    fireEvent.change(price, { target: { value: "50" } });
+    expect(screen.getByRole("button", { name: S.listingFormSave })).toBeEnabled();
+  });
+
   it("warns before a price edit sends an active listing back to review", async () => {
     mockApi();
     open("/market/7/edit");

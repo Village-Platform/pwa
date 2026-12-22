@@ -657,6 +657,7 @@ function SheetHandle() {
   );
 }
 
+/** @param {{ title?: string, body?: string, confirm: string, onConfirm: () => void, onCancel: () => void, cancelLabel?: string | null, danger?: boolean, busy?: boolean, children?: import("react").ReactNode }} props */
 export function Dialog({ title, body, confirm, onConfirm, onCancel, cancelLabel = S.cancel, danger, busy, children }) {
   return (
     <Modal title={title} onClose={onCancel}>
@@ -682,6 +683,7 @@ export function Dialog({ title, body, confirm, onConfirm, onCancel, cancelLabel 
   );
 }
 
+/** @param {{ title?: string, body?: string, onClose: () => void, children?: import("react").ReactNode }} props */
 export function AlertBox({ title, body, onClose, children }) {
   return (
     <Modal title={title} lead={children} onClose={onClose} className="text-center">

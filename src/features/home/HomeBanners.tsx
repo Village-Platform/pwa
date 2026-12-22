@@ -9,6 +9,7 @@ import {
   mayAutoplayVideo,
   prefersReducedMotion,
 } from "../../lib/bannerTarget";
+import { useFoodFlags } from "../../lib/food/flags";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import { BrandMark } from "../../components/ui.jsx";
@@ -31,7 +32,7 @@ function useDocumentVisible() {
 /**
  * «الإعلانات الرئيسية» at the top of Home: the dashboard's banners, sliding on their own every 5 s
  * when there is more than one, with dots. A tap opens the banner's destination (a web link or one
- * of the app's screens).
+ * of the app's screens). A food banner isn't tappable while food delivery is off for this user.
  *
  * A banner can carry a short MP4: it plays on the current slide only, muted, by itself on Wi-Fi and
  * after a tap on the play button otherwise (iPhones always: Safari doesn't tell the network type).
@@ -43,6 +44,7 @@ function useDocumentVisible() {
  */
 export default function HomeBanners({ banners, leading = null }: { banners: HomeBanner[]; leading?: ReactNode }) {
   const nav = useNavigate();
+  const foodOn = useFoodFlags().tab === true;
   const trackRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [current, setCurrent] = useState(0);
@@ -143,7 +145,7 @@ export default function HomeBanners({ banners, leading = null }: { banners: Home
     if (!target) return;
     if (target.kind === "web") window.open(target.url, "_blank", "noopener,noreferrer");
     else {
-      const path = bannerPath(target);
+      const path = bannerPath(target, foodOn);
       if (path) nav(path);
     }
   };
@@ -170,7 +172,7 @@ export default function HomeBanners({ banners, leading = null }: { banners: Home
           const description = bannerDescription(b.description);
           const label = [b.title, description].filter(Boolean).join("، ");
           const target = bannerTarget(b.destination);
-          const tappable = !!target && (target.kind === "web" || bannerPath(target) !== null);
+          const tappable = !!target && (target.kind === "web" || bannerPath(target, foodOn) !== null);
           const hasVideo = !!b.video_url?.trim();
           const isCurrent = i + offset === index;
           const plays = playsVideo(b);

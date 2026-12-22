@@ -3,6 +3,7 @@ import Icon from "./Icon.jsx";
 /**
  * One menu row (Android MenuRow): icon, label, an optional trailing value and a chevron. A button, or an
  * external link when `href` is set (`onClick` then only tracks). `danger` paints it red without the chevron (logout).
+ * @param {{ icon: string, label: string, onClick?: () => void, href?: string, trailing?: import("react").ReactNode, danger?: boolean }} props
  */
 export default function MenuRow({ icon, label, onClick, href, trailing, danger = false }) {
   const inner = (

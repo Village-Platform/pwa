@@ -57,7 +57,7 @@ Any other build (dev server, tests, local `npm run build`) is `<package.json ver
 The version (`src/lib/version.ts`) reaches the server three ways: the `X-App-Version` and
 `X-App-Platform: ios` headers on every API call (the server's per-version request metrics), `app_version`
 in `PUT devices/:installation_id` when push is registered (shown on the device in the admin dashboard),
-and the About box under Account.
+and the About box (in Settings, or under Account for a guest).
 
 ## Deploy (GitHub Pages)
 
@@ -80,17 +80,18 @@ https://village-platform.github.io/pwa/
 
 - **Everyone:** Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
   latest news, emergency numbers card, pull to refresh), Explore, Firm, News, Article, Notifications, appearance
-  dialog (حسابي), install guide, offline reading, emergency directory (`/emergency`: works offline from a bundled
-  list and the last saved copy, search that ignores Arabic spelling differences, filters, one-tap `tel:` calls).
+  dialog (حسابي, or Settings when signed in), install guide, offline reading, emergency directory (`/emergency`:
+  works offline from a bundled list and the last saved copy, search that ignores Arabic spelling differences, filters, one-tap `tel:` calls).
 - **Guests:** Login / Register (return to the screen that asked), guest inbox via `X-Installation-Id`
   (empty until web push registers the device).
 - **Signed in:** profile, My firms, add / edit / delete a firm (location by GPS,
   Google Maps link or numbers), owner controls on the firm page, add / edit / delete an article,
-  edit profile, change password, delete account,
-  logout.
+  edit profile, shortcuts on the profile to my orders, my listings and favorites, and Settings (`/settings`:
+  change password, notifications, appearance, about, contact, logout, delete account).
 - **Also signed in:** My articles with review status, unread filter.
 - **Reviewers (`admin`, `super_admin`):** the review queue (`/review`), and approve / reject with a
-  reason on a firm or article page. The buttons show only when the server's `can.review` says so.
+  reason on a firm or article page. The queue opens from the profile. The buttons show only when
+  the server's `can.review` says so.
 
 Not yet: super-admin category and plan editors (use the server's `/admin` dashboard). Web push is
 built but waits for the backend (see Firebase below).
@@ -171,6 +172,9 @@ reports, and import converted modules without an extension.
   Never add `skipWaiting` to the workbox config or `public/push-sw.js`: it would bring back unprompted reloads.
 - **Tokens:** colours in `src/index.css` mirror `ui/theme/Theme.kt`; Noto Sans Arabic font and logos are copied
   from the Android app.
+- **Home banners** (`src/lib/bannerTarget.ts`): a banner's destination is a web link, `firm:12`, `article:5`,
+  `listing:7`, `category:3`, `food` (the restaurants) or `food:<slug>` (one restaurant). Anything else, and food
+  while the food tab is off for the user, shows the banner without a tap.
 - **Deep links:** `/firms/:id`, `/news/:id`, `/explore?category=:id` match the server's
   `Notifications::Destination` screens.
 - **Pitfalls found in testing:** never return a value from a `useEffect` arrow (newer Chrome's

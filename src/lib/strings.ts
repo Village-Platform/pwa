@@ -164,9 +164,9 @@ export const S = {
   // Home banners
   homeBanners: "الإعلانات الرئيسية",
   bannerPlayVideo: "شغّل الفيديو",
-  guestProfileBodyFull: "عشان تضيف منشأتك وتشترك في الباقات وتتابع الإشعارات.",
+  guestProfileBodyFull: "عشان تضيف منشأتك وتبيع في السوق وتتابع الإشعارات.",
   benefitFirms: "ضيف منشأتك عشان أهل البلد يوصلولك",
-  benefitNotifications: "تابع إشعارات اشتراكك وأخبار البلد",
+  benefitNotifications: "تابع إشعارات منشأتك وإعلاناتك وأخبار البلد",
   benefitFree: "التصفح ببلاش ومش محتاج حساب",
   appearanceMenu: "المظهر",
   roleSuperAdmin: "سوبر أدمن",
@@ -368,7 +368,7 @@ export const S = {
   myListingsDoneRented: "تمام، الإعلان اتقفل على إنه اتأجر",
   myListingsDoneAvailable: "الإعلان رجع السوق تاني",
   myListingsMetaRented: (d: string) => `اتأجر ${d}`,
-  priceType: { fixed: "سعر محدد", negotiable: "قابل للتفاوض", free: "ببلاش" },
+  priceType: { fixed: "سعر محدد", negotiable: "قابل للتفاوض" },
   priceFreeGift: "ببلاش / هدية",
   /** The short pound sign after a price: `${n} ج`. */
   pound: "ج",
@@ -636,7 +636,7 @@ export const S = {
   newPassword: "كلمة السر الجديدة",
   passwordChanged: "كلمة السر اتغيرت.",
   deleteAccountBody:
-    "هنحذف اسمك ورقم موبايلك وإيميلك وكلمة السر، والمنشآت اللي ضفتها، والإشعارات، وصور إيصالات الدفع نهائيًا. هنحتفظ بس بسجل مدفوعات الاشتراكات من غير أي بيانات تعرّف بيك، عشان المراجعة المالية.",
+    "هنحذف نهائيًا اسمك ورقم موبايلك وإيميلك وكلمة السر وصورتك، والمنشآت والإعلانات والطلبات اللي ضفتها، والمفضلة والإشعارات. الأخبار والتعليقات اللي نشرتها هتفضل موجودة من غير اسمك.",
   deleteAccountPasswordHint: "اكتب كلمة السر للتأكيد",
   deleteAccountConfirmTitle: "تحذف الحساب نهائيًا؟",
   deleteAccountConfirmBody: "مش هتقدر ترجع في الخطوة دي.",
@@ -681,7 +681,7 @@ export const S = {
   zoom: "تكبير",
   confirm: "تأكيد",
   errorImageUnreadable: "معرفناش نقرا الصورة. اختار صورة تانية.",
-  // social-profile (حسابي: cover, stats, tabs and the settings sheet)
+  // social-profile (حسابي: cover, stats, tabs and shortcuts) and /settings
   settings: "الإعدادات",
   addNew: "ضيف جديد",
   statFavorites: "مفضلة",
@@ -692,7 +692,9 @@ export const S = {
   emptyMyFirms: "لسه مضفتش أي منشأة",
   emptyFavorites: "دوس على القلب في أي منشأة عشان يظهر هنا",
   emptyMyPosts: "لسه منشرتش أي خبر",
+  sectionAccount: "الحساب",
   sectionApp: "التطبيق",
+  sectionContact: "تواصل معانا",
   // My articles
   myArticles: "أخباري",
   noMyArticles: "لسه مضفتش أي خبر. دوس + عشان تضيف خبر.",

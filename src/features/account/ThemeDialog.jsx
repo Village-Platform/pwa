@@ -9,7 +9,7 @@ const OPTIONS = [
 ];
 
 /**
- * Light / dark / follow the phone, opened from the appearance row in حسابي. A choice applies at once
+ * Light / dark / follow the phone, opened from the appearance row in Settings, or in حسابي for a guest. A choice applies at once
  * (useTheme saves it), so the button only closes the dialog: there is nothing to confirm or cancel.
  */
 export default function ThemeDialog({ onClose }) {

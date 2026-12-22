@@ -1,11 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import HomeBanners, { SLIDE_MS } from "@/features/home/HomeBanners";
+import { __setAppConfigForTest } from "@/lib/appConfig";
 
 function Where() {
   const l = useLocation();
-  return <p data-testid="where">{l.pathname + l.search}</p>;
+  const nav = useNavigate();
+  return (
+    <>
+      <p data-testid="where">{l.pathname + l.search}</p>
+      <p data-testid="go-back" onClick={() => nav(-1)} />
+    </>
+  );
 }
 
 const banner = (over = {}) => ({
@@ -43,6 +50,7 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
 });
 afterEach(() => {
+  act(() => __setAppConfigForTest(null));
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -82,6 +90,27 @@ describe("HomeBanners", () => {
     show([banner({ destination: "listing:7" })]);
     fireEvent.click(screen.getByRole("button", { name: "عرض" }));
     expect(screen.getByTestId("where").textContent).toBe("/market/7");
+  });
+
+  it.each([
+    ["food", "/food"],
+    ["food:koshary-tahrir", "/food/restaurants/koshary-tahrir"],
+  ])("opens %s, and Back returns to Home", (destination, path) => {
+    __setAppConfigForTest({ features: { food_browsing: true }, dorfsys_api_url: "https://api.dorfsys.test" });
+    show([banner({ destination })]);
+    fireEvent.click(screen.getByRole("button", { name: "عرض" }));
+    expect(screen.getByTestId("where").textContent).toBe(path);
+    fireEvent.click(screen.getByTestId("go-back"));
+    expect(screen.getByTestId("where").textContent).toBe("/");
+  });
+
+  it("shows a food banner untappable while food delivery is off or unknown", () => {
+    show([banner({ destination: "food" })]);
+    expect(screen.getByRole("img", { name: "عرض" })).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+    act(() => __setAppConfigForTest({ features: {}, dorfsys_api_url: "https://api.dorfsys.test" }));
+    expect(screen.getByRole("img", { name: "عرض" })).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("moves to the next banner every 5 seconds and wraps around", () => {

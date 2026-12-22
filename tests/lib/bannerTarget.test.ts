@@ -15,6 +15,11 @@ describe("bannerTarget", () => {
     expect(bannerTarget("category:3")).toEqual({ kind: "category", id: 3 });
   });
 
+  it("reads food delivery, whole or one restaurant", () => {
+    expect(bannerTarget("food")).toEqual({ kind: "food", slug: null });
+    expect(bannerTarget("food:koshary-tahrir-2")).toEqual({ kind: "food", slug: "koshary-tahrir-2" });
+  });
+
   it("leaves anything else untappable", () => {
     for (const d of [
       null,
@@ -27,6 +32,16 @@ describe("bannerTarget", () => {
       "/firms",
       "javascript:alert(1)",
       "shop:1",
+      "food:",
+      "food:12/orders",
+      "food:Al-Amal",
+      "food:-koshary",
+      "food:koshary-",
+      "food:koshary--tahrir",
+      "food:مطعم",
+      "food:../cart",
+      "foods",
+      "FOOD",
     ]) {
       expect(bannerTarget(d), String(d)).toBeNull();
     }
@@ -35,14 +50,21 @@ describe("bannerTarget", () => {
 
 describe("bannerPath", () => {
   it("maps screens to the web app's routes", () => {
-    expect(bannerPath({ kind: "firm", id: 12 })).toBe("/firms/12");
-    expect(bannerPath({ kind: "article", id: 5 })).toBe("/news/5");
-    expect(bannerPath({ kind: "category", id: 3 })).toBe("/explore?category=3");
+    expect(bannerPath({ kind: "firm", id: 12 }, false)).toBe("/firms/12");
+    expect(bannerPath({ kind: "article", id: 5 }, false)).toBe("/news/5");
+    expect(bannerPath({ kind: "category", id: 3 }, false)).toBe("/explore?category=3");
   });
 
   it("opens a listing in the market, and has no path for a web link", () => {
-    expect(bannerPath({ kind: "listing", id: 7 })).toBe("/market/7");
-    expect(bannerPath({ kind: "web", url: "https://a.b" })).toBeNull();
+    expect(bannerPath({ kind: "listing", id: 7 }, false)).toBe("/market/7");
+    expect(bannerPath({ kind: "web", url: "https://a.b" }, true)).toBeNull();
+  });
+
+  it("opens food delivery only while it is on", () => {
+    expect(bannerPath({ kind: "food", slug: null }, true)).toBe("/food");
+    expect(bannerPath({ kind: "food", slug: "koshary" }, true)).toBe("/food/restaurants/koshary");
+    expect(bannerPath({ kind: "food", slug: null }, false)).toBeNull();
+    expect(bannerPath({ kind: "food", slug: "koshary" }, false)).toBeNull();
   });
 });
 

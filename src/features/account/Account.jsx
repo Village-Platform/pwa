@@ -1,16 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ThemeDialog from "./ThemeDialog.jsx";
-import SettingsSheet, { PLAY_URL, ReachUsRows } from "./SettingsSheet.jsx";
+import { AboutDialog, PLAY_URL, ReachUsRows, useHasReachUs } from "./Settings";
 import { Api } from "../../api/endpoints";
 import { track } from "../../lib/analytics";
-import { useContact, useSupport } from "../../lib/appConfig";
+import { useSupport } from "../../lib/appConfig";
 import { useLoad } from "../../lib/hooks";
 import { firmStatusLabel, firmStatusTone, relativeTime } from "../../lib/format";
-import { detachPush } from "../../lib/push";
 import { session, useSession } from "../../lib/session";
 import { useFoodFlags } from "../../lib/food/flags";
-import { APP_VERSION } from "../../lib/version";
+import { MY_LISTINGS_PATH } from "../../lib/market";
 import { S } from "../../lib/strings";
 import { openAddSheet } from "../../components/AddSheet.jsx";
 import FirmTile from "../../components/FirmTile.jsx";
@@ -18,16 +17,15 @@ import Icon from "../../components/Icon.jsx";
 import ImageViewer from "../../components/ImageViewer.jsx";
 import InstallBanner from "../../components/InstallBanner.jsx";
 import MenuRow from "../../components/MenuRow.jsx";
+import { isReviewer } from "../../components/RequireReviewer.jsx";
 import ProfileCover from "../../components/ProfileCover.jsx";
 import { ProfileStat, ProfileTab } from "../../components/ProfileParts.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
 import SupportCard from "../support/SupportCard.jsx";
 import {
-  AlertBox,
   Badge,
   BrandLogo,
   CheckLine,
-  Dialog,
   ErrorBanner,
   GhostButton,
   GoldButton,
@@ -42,33 +40,17 @@ import {
 const PREVIEW = 10;
 const AVATAR = 100;
 
-/** حسابي: the social profile or the guest sign-in prompt, plus the dialogs both share. */
+/** حسابي: the social profile or the guest sign-in prompt. */
 export default function Account() {
   const { user } = useSession();
-  const [about, setAbout] = useState(false);
-  const [themeOpen, setThemeOpen] = useState(false);
-  return (
-    <div className="pb-8">
-      {user ? (
-        <Profile user={user} onAbout={() => setAbout(true)} onAppearance={() => setThemeOpen(true)} />
-      ) : (
-        <GuestProfile onAbout={() => setAbout(true)} onAppearance={() => setThemeOpen(true)} />
-      )}
-      {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
-      {about && (
-        <AlertBox body={`${S.aboutAppBody}\n${APP_VERSION}`} onClose={() => setAbout(false)}>
-          <div className="flex justify-center mb-3">
-            <BrandLogo className="h-[110px]" />
-          </div>
-        </AlertBox>
-      )}
-    </div>
-  );
+  return <div className="pb-8">{user ? <Profile user={user} /> : <GuestProfile />}</div>;
 }
 
 /** What a guest sees: why to sign in, and the settings that work without an account. */
-function GuestProfile({ onAbout, onAppearance }) {
+function GuestProfile() {
   const nav = useNavigate();
+  const [about, setAbout] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   return (
     <>
       {/* A pushed screen (opened from the Home / Explore avatar), so it has a back button. */}
@@ -96,13 +78,15 @@ function GuestProfile({ onAbout, onAppearance }) {
           <h3 className="text-sm text-muted ps-1">{S.sectionApp}</h3>
           <SurfaceCard className="overflow-hidden divide-y divide-line">
             <MenuRow icon="bell" label={S.notifications} onClick={() => nav("/notifications")} />
-            <MenuRow icon="palette" label={S.appearanceMenu} onClick={onAppearance} />
+            <MenuRow icon="palette" label={S.appearanceMenu} onClick={() => setThemeOpen(true)} />
             <MenuRow icon="android" label={S.androidApp} href={PLAY_URL} />
-            <MenuRow icon="info" label={S.aboutApp} onClick={onAbout} />
+            <MenuRow icon="info" label={S.aboutApp} onClick={() => setAbout(true)} />
           </SurfaceCard>
         </section>
         <GuestReachUs />
       </div>
+      {themeOpen && <ThemeDialog onClose={() => setThemeOpen(false)} />}
+      {about && <AboutDialog onClose={() => setAbout(false)} />}
     </>
   );
 }
@@ -115,23 +99,22 @@ const settle = (p) =>
   );
 
 /**
- * The signed-in profile (Android SocialProfile): cover, picture, name, counts, then tabs for the
- * user's firms, the firms they saved and their posts. Settings live behind the gear.
+ * The signed-in profile (Android SocialProfile): cover, picture, name, counts, shortcuts to the user's
+ * own content, then tabs for their firms, the firms they saved and their posts. The gear opens /settings.
  */
-function Profile({ user, onAbout, onAppearance }) {
+function Profile({ user }) {
   const nav = useNavigate();
   const foodOrderingOn = useFoodFlags().ordering === true;
   const [tab, setTab] = useState("firms");
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [viewing, setViewing] = useState(false);
-  const [confirmLogout, setConfirmLogout] = useState(false);
   const back = () => (history.length > 1 ? nav(-1) : nav("/"));
 
   // Each time the profile is shown: role, picture and counts may have changed on the server. Each list
   // that fails shows as empty; only when all three fail is there a retry instead of zeros.
   const profile = useLoad(async () => {
     Api.me()
-      .then((r) => session.setUser(r.data))
+      // An answer that comes after signing out must not bring the user back.
+      .then((r) => session.get().user && session.setUser(r.data))
       .catch(() => {});
     const results = await Promise.all([
       settle(Api.myFirms({ perPage: 50 })),
@@ -162,7 +145,7 @@ function Profile({ user, onAbout, onAppearance }) {
         actions={
           <button
             type="button"
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => nav("/settings")}
             aria-label={S.settings}
             className="w-10 h-10 rounded-full bg-black/35 text-white grid place-items-center backdrop-blur-sm"
           >
@@ -241,6 +224,12 @@ function Profile({ user, onAbout, onAppearance }) {
             {S.addNew}
           </button>
         </div>
+        <SurfaceCard className="overflow-hidden divide-y divide-line">
+          {foodOrderingOn && <MenuRow icon="receipt" label={S.foodMyOrders} onClick={() => nav("/food/orders")} />}
+          <MenuRow icon="shoppingBag" label={S.marketMyListings} onClick={() => nav(MY_LISTINGS_PATH)} />
+          <MenuRow icon="favoriteBorder" label={S.favoritesTitle} onClick={() => nav("/favorites")} />
+          {isReviewer(user) && <MenuRow icon="verifiedOutline" label={S.reviewQueue} onClick={() => nav("/review")} />}
+        </SurfaceCard>
         <ProfileSupportCard />
         <InstallBanner />
       </div>
@@ -317,33 +306,7 @@ function Profile({ user, onAbout, onAppearance }) {
         )}
       </div>
 
-      {settingsOpen && (
-        <SettingsSheet
-          user={user}
-          foodOrderingOn={foodOrderingOn}
-          onClose={() => setSettingsOpen(false)}
-          onAppearance={onAppearance}
-          onAbout={onAbout}
-          onLogout={() => setConfirmLogout(true)}
-        />
-      )}
       {viewing && user.avatar_url && <ImageViewer urls={[user.avatar_url]} onClose={() => setViewing(false)} />}
-      {confirmLogout && (
-        <Dialog
-          danger
-          title={S.logoutConfirmTitle}
-          body={S.logoutConfirmBody}
-          confirm={S.logout}
-          onCancel={() => setConfirmLogout(false)}
-          onConfirm={async () => {
-            setConfirmLogout(false);
-            // Like Android: while the user's token still works, detach this device from them so it stops
-            // getting their personal pushes. Does nothing when push is off.
-            await detachPush();
-            session.clear();
-          }}
-        />
-      )}
     </>
   );
 }
@@ -379,9 +342,7 @@ function ProfileSupportCard() {
 /** The guest's «الدعم والتواصل» group (Android GuestProfile), hidden while the server sets none of it. */
 function GuestReachUs() {
   const nav = useNavigate();
-  const support = useSupport();
-  const contact = useContact();
-  if (!support && !contact?.facebook_url && !contact?.whatsapp) return null;
+  if (!useHasReachUs()) return null;
   return (
     <section className="space-y-2">
       <h3 className="text-sm text-muted ps-1">{S.sectionSupport}</h3>
