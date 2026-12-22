@@ -5,7 +5,7 @@ import { itemCount } from "../../lib/food/cart";
 import { myOrders } from "../../lib/food/dorfsys";
 import { isFinal } from "../../lib/food/status";
 
-// Food delivery on Home (Android ui/home/HomeFood.kt): the strip under the carousel.
+// Food ordering on Home (Android ui/home/HomeFood.kt): the strip under the carousel.
 
 export type FoodStrip =
   { kind: "order"; order: FoodOrderSummary } | { kind: "cart"; count: number; restaurant: string } | null;

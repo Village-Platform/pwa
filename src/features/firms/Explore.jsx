@@ -48,7 +48,7 @@ export default function Explore() {
   );
 
   // «الكل» leads with a grid icon, every category with its image (Android CategoryRow). While food is
-  // on, «توصيل أكل» follows «الكل»: a link to the restaurants, not a filter (food has no tab).
+  // on, «اطلب أكل» follows «الكل»: a link to the restaurants, not a filter (food has no tab).
   const openFood = () => {
     track("food_opened", { entry: "explore" });
     nav("/food");
@@ -122,7 +122,7 @@ export default function Explore() {
   );
 }
 
-/** «توصيل أكل» among the chips: a green outline pill with the restaurant icon (Android FoodTile). */
+/** «اطلب أكل» among the chips: a green outline pill with the restaurant icon (Android FoodTile). */
 function FoodTile({ onClick }) {
   return (
     <button

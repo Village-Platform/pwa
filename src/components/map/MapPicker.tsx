@@ -26,7 +26,7 @@ type Props = {
 };
 
 /**
- * A full-screen map with one pin, for choosing where a place is (the firm form, the food delivery pin).
+ * A full-screen map with one pin, for choosing where a place is (the firm form, the food order pin).
  * The pin always ends on the map's centre, and the centre is the answer:
  * - dragging the map moves the ground under the pin;
  * - dragging the pin moves it, and when it's let go the map glides to centre on it, pin and all;

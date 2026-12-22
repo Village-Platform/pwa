@@ -15,7 +15,7 @@ describe("bannerTarget", () => {
     expect(bannerTarget("category:3")).toEqual({ kind: "category", id: 3 });
   });
 
-  it("reads food delivery, whole or one restaurant", () => {
+  it("reads food ordering, whole or one restaurant", () => {
     expect(bannerTarget("food")).toEqual({ kind: "food", slug: null });
     expect(bannerTarget("food:koshary-tahrir-2")).toEqual({ kind: "food", slug: "koshary-tahrir-2" });
   });
@@ -60,7 +60,7 @@ describe("bannerPath", () => {
     expect(bannerPath({ kind: "web", url: "https://a.b" }, true)).toBeNull();
   });
 
-  it("opens food delivery only while it is on", () => {
+  it("opens food ordering only while it is on", () => {
     expect(bannerPath({ kind: "food", slug: null }, true)).toBe("/food");
     expect(bannerPath({ kind: "food", slug: "koshary" }, true)).toBe("/food/restaurants/koshary");
     expect(bannerPath({ kind: "food", slug: null }, false)).toBeNull();

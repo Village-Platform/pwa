@@ -645,7 +645,7 @@ export interface ListingInput {
 
 /** One `images[]` part, in order: the id of a photo the listing keeps, or a new picture. */
 export type ListingPhotoPart = number | Blob;
-// Food delivery: DorfSys's public shapes (Android data/food/FoodDtos.kt, backend docs/food-ordering.md).
+// Food ordering: DorfSys's public shapes (Android data/food/FoodDtos.kt, backend docs/food-ordering.md).
 // DorfSys is another company's server: no { data } envelope, each route answers its own object.
 // Money is in piasters (cents). lib/food/dorfsys.ts fills the defaults Android's DTOs have.
 

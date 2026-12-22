@@ -725,11 +725,11 @@ export const S = {
   pushDenied: "الإشعارات مقفولة للموقع ده. شغّلها من إعدادات المتصفح وجرّب تاني.",
   pushUnsupported: "المتصفح ده مش بيدعم الإشعارات. على الآيفون: ضيف التطبيق للشاشة الرئيسية الأول.",
   pushFailed: "معرفناش نشغّل الإشعارات. جرّب تاني.",
-  // Food delivery (DorfSys restaurants and menus)
-  foodTitle: "توصيل أكل",
-  foodSubtitle: "اطلب من مطاعم أجهور لحد باب البيت",
+  // Food ordering (DorfSys restaurants and menus)
+  foodTitle: "اطلب أكل",
+  foodSubtitle: "اطلب من مطاعم أجهور",
   // Food on Home (Android food_home_*): the carousel's first slide and the strip under it
-  foodHomeSubtitle: "اطلب من مطاعم البلد ويوصلك لحد البيت",
+  foodHomeSubtitle: "اطلب من مطاعم البلد",
   foodHomeOrder: "اطلب",
   foodHomeActiveOrder: (restaurant: string, status: string) => `طلبك من ${restaurant} · ${status}`,
   foodHomeTrack: "تابع",
@@ -737,7 +737,7 @@ export const S = {
   foodHomeOpenCart: "السلة",
   foodOpen: "مفتوح",
   foodClosed: "مقفول دلوقتي",
-  foodEmpty: "مفيش مطاعم بتوصّل دلوقتي. ارجع بعد شوية.",
+  foodEmpty: "مفيش مطاعم متاحة دلوقتي. ارجع بعد شوية.",
   foodOffline: "مفيش إنترنت. ده آخر اللي اتحمّل.",
   foodDeliveryFee: (fee: string) => `التوصيل ${fee}`,
   foodFreeDelivery: "توصيل مجاني",
@@ -775,7 +775,7 @@ export const S = {
   foodOrderSummary: (n: string, name: string) => `طلبك: ${n} من ${name}`,
   foodConfirmOrder: "أكّد الطلب",
   foodPinChange: "غيّر المكان",
-  foodNotConfigured: "توصيل الأكل مش متاح دلوقتي.",
+  foodNotConfigured: "طلب الأكل مش متاح دلوقتي.",
   foodRestaurantGone: "المطعم ده مش موجود دلوقتي. ارجع للقائمة.",
   // Food cart and checkout
   foodCart: "السلة",

@@ -5,7 +5,7 @@ import Order from "./Order.jsx";
 import Orders from "./Orders.jsx";
 import Restaurants from "./Restaurants.jsx";
 
-// Food delivery (DorfSys). Menus live under /food/restaurants/ so a slug can never be "cart" or "orders".
+// Food ordering (DorfSys). Menus live under /food/restaurants/ so a slug can never be "cart" or "orders".
 export const routes = [
   // Not a tab: food opens from Home's carousel and Explore's chips, and the screen has a back button.
   { path: "/food", element: <Restaurants />, guards: ["foodTab"] },

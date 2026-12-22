@@ -32,13 +32,13 @@ function useDocumentVisible() {
 /**
  * «الإعلانات الرئيسية» at the top of Home: the dashboard's banners, sliding on their own every 5 s
  * when there is more than one, with dots. A tap opens the banner's destination (a web link or one
- * of the app's screens). A food banner isn't tappable while food delivery is off for this user.
+ * of the app's screens). A food banner isn't tappable while food ordering is off for this user.
  *
  * A banner can carry a short MP4: it plays on the current slide only, muted, by itself on Wi-Fi and
  * after a tap on the play button otherwise (iPhones always: Safari doesn't tell the network type).
  * The slider waits while a video plays and moves on when the clip ends, and waits while a finger is
  * on it. With reduced motion it never moves on its own and videos never start by themselves.
- * `leading` is an app-made slide shown first, in the same frame (food delivery's slide): it counts in
+ * `leading` is an app-made slide shown first, in the same frame (food ordering's slide): it counts in
  * the auto-slide and the dots, and the carousel shows even with no dashboard banners when it is set.
  * Android: ui/home/HomeBanners.kt, ui/home/BannerVideo.kt.
  */

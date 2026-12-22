@@ -36,7 +36,7 @@ import { foodStrip, useActiveFoodOrder } from "./homeFood";
 
 /**
  * Home, as Android's HomeScreen + HomeViewModel: every section from one call, GET /home, with the copy
- * saved on this device shown until it answers. Order: header, search, banners (food delivery's slide
+ * saved on this device shown until it answers. Order: header, search, banners (food ordering's slide
  * first) with the food strip, categories, add-firm card, «جديد في السوق», featured firms, latest news,
  * support card, emergency numbers.
  *
