@@ -617,6 +617,9 @@ export function LetterAvatar({ name, size = 56, round = false }) {
  * down. `labelledBy`: the id of the heading that names it, when it draws its own instead of `title`;
  * such a sheet also lays out its own padding (a scrolling body with a fixed footer), while a titled
  * sheet gets the dialog's padding.
+ *
+ * @param {{ title?: string, lead?: import("react").ReactNode, onClose: () => void, className?: string,
+ *   sheet?: boolean, labelledBy?: string, children?: import("react").ReactNode }} props
  */
 export function Modal({ title, lead, onClose, className = "", sheet = false, labelledBy = undefined, children }) {
   const ref = useModal(onClose);

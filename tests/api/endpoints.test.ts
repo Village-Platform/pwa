@@ -34,6 +34,17 @@ describe("review and lists", () => {
   });
 });
 
+describe("who reacted", () => {
+  it("asks for a page, with the kind only when given", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: [] }));
+    await Api.reactions(5);
+    expect(lastCall(spy).url.pathname).toMatch(/\/articles\/5\/reactions$/);
+    expect(lastCall(spy).url.search).toBe("?page=1");
+    await Api.reactions(5, { kind: "love", page: 2 });
+    expect(lastCall(spy).url.search).toBe("?page=2&kind=love");
+  });
+});
+
 describe("public article feed", () => {
   it("keeps drafts, pending, rejected and scheduled articles out (reviewers get them all)", async () => {
     const past = "2020-01-01T00:00:00Z";

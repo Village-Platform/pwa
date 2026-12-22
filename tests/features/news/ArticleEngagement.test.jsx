@@ -70,6 +70,27 @@ beforeEach(() => {
 });
 
 describe("article reactions", () => {
+  it("opens who reacted from the article, for a guest", async () => {
+    globalThis.IntersectionObserver ??= class {
+      observe() {}
+      disconnect() {}
+    };
+    mockApi({
+      "GET /articles/5": () => json(200, { data: { ...ARTICLE, can: {} } }),
+      "GET /articles/5/comments": () => json(200, { data: [], meta: { total_pages: 1 } }),
+      "GET /articles/5/reactions": () =>
+        json(200, {
+          data: [{ kind: "like", created_at: PAST, user: { id: 9, name: "هدى" } }],
+          meta: { total_pages: 1, counts: { like: 2 } },
+        }),
+    });
+    renderArticle();
+    fireEvent.click(await screen.findByRole("button", { name: S.reactionsOpen(2) }));
+    const sheet = screen.getByRole("dialog", { name: S.reactionsTitle });
+    expect(await within(sheet).findByRole("button", { name: /هدى/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("login")).toBeNull();
+  });
+
   it("shows a guest the cells and the disabled field, and asks them to sign in", async () => {
     const spy = mockApi({
       "GET /articles/5": () => json(200, { data: { ...ARTICLE, can: {} } }),

@@ -13,6 +13,8 @@ export interface PageMeta {
   total_pages?: number;
   /** Notifications only. */
   unread_count?: number;
+  /** Who-reacted lists only: the article's reactions per kind. */
+  counts?: Partial<Record<ReactionKind, number>>;
   /** After a password change: the only token that still works. */
   token?: string;
 }
@@ -40,6 +42,13 @@ export interface PublicUser {
   avatar_url?: string | null;
   /** Granted by a super admin only (backend #236). Missing on older API versions: treat as false. */
   verified?: boolean;
+}
+
+/** One person on `GET /articles/:id/reactions`, newest first. */
+export interface ReactionEntry {
+  kind: ReactionKind;
+  created_at: string;
+  user: PublicUser;
 }
 
 /** `GET /users/:id` (`PublicUserSerializer.render`): the card plus the public profile page's numbers. */

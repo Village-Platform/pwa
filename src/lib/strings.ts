@@ -233,6 +233,16 @@ export const S = {
     const digits = new Intl.NumberFormat("ar-EG").format(n);
     return new Intl.PluralRules("ar").select(n) === "few" ? `${digits} تعليقات` : `${digits} تعليق`;
   },
+  reactionsTitle: "التفاعلات",
+  reactionsAll: "الكل",
+  reactionsEmpty: "لسه مفيش تفاعلات",
+  /** The accessible name of the reaction count; plural forms as in `commentsCount`. */
+  reactionsOpen: (n: number) => {
+    const digits = new Intl.NumberFormat("ar-EG").format(n);
+    const few = new Intl.PluralRules("ar").select(n) === "few";
+    const count = n === 1 ? "تفاعل واحد" : n === 2 ? "تفاعلين" : `${digits} ${few ? "تفاعلات" : "تفاعل"}`;
+    return `${count}، اعرض مين تفاعل`;
+  },
   // news-feed
   showMore: "عرض المزيد",
   showLess: "عرض أقل",
