@@ -94,6 +94,12 @@ describe("doubleTap", () => {
     expect(doubleTap(zoomed.zoom, zoomed.pan, tap, container, fitted)).toEqual({ zoom: 1, pan: centred });
   });
 
+  it("zooms in after a pinch that came back to almost 1x", () => {
+    const zoomed = doubleTap(1.0000001, centred, { x: 260, y: 400 }, container, fitted);
+    expect(zoomed.zoom).toBeCloseTo(2.5);
+    expect(zoomed.pan.x).toBeCloseTo(-90);
+  });
+
   it("goes back to 1x from any other zoom", () => {
     expect(doubleTap(1.3, { x: 20, y: 0 }, centred, container, fitted)).toEqual({ zoom: 1, pan: centred });
   });
@@ -103,6 +109,11 @@ describe("atHorizontalEdge", () => {
   it("is always true at 1x", () => {
     expect(atHorizontalEdge(centred, 10, 1, container, fitted)).toBe(true);
     expect(atHorizontalEdge(centred, -10, 1, container, fitted)).toBe(true);
+  });
+
+  it("is true whatever the drag when there is no room to pan, give or take rounding", () => {
+    expect(atHorizontalEdge(centred, 0, 1, container, fitted)).toBe(true);
+    expect(atHorizontalEdge(centred, 0, 1.0000001, container, fitted)).toBe(true);
   });
 
   it("is false in the middle of a zoomed photo", () => {

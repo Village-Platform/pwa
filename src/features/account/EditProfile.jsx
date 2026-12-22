@@ -8,7 +8,7 @@ import { session, useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import { useForm } from "../../lib/useForm";
 import { toast } from "../../components/Toast.jsx";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import UserAvatar from "../../components/UserAvatar.jsx";
 import { ErrorBanner, FormField, FormPage, GhostButton } from "../../components/ui.jsx";
 import AvatarCropDialog from "./AvatarCropDialog.jsx";

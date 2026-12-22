@@ -14,7 +14,7 @@ import Icon from "../../components/Icon.jsx";
 import LinkifiedText from "../../components/LinkifiedText";
 import ReviewControls from "../../components/ReviewControls.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import PostImages from "../../components/engagement/PostImages.jsx";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import { toast } from "../../components/Toast.jsx";

@@ -22,7 +22,7 @@ import { S } from "../../lib/strings";
 import { recordPositive } from "../../lib/supportPrompt";
 import FavoriteButton from "../../components/FavoriteButton";
 import Icon from "../../components/Icon.jsx";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import LinkifiedText from "../../components/LinkifiedText";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import { toast } from "../../components/Toast.jsx";

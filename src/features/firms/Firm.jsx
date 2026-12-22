@@ -28,7 +28,7 @@ import {
   VerifiedBadge,
 } from "../../components/ui.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import { WHATSAPP_GREEN } from "../../components/FirmCard.jsx";
 import MapPreview from "../../components/map/MapPreview";
 import { FirmStatusLine, FirmWeekHours } from "../../components/FirmHours.jsx";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import UserAvatar from "../../components/UserAvatar.jsx";
 import EngagementCounts from "../../components/engagement/EngagementCounts";
 import ExpandableText from "../../components/engagement/ExpandableText.jsx";

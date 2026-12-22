@@ -5,7 +5,7 @@ import { ApiError } from "../../api/client";
 import { useLoad, usePaged } from "../../lib/hooks";
 import { formatDate, relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import PagedList from "../../components/PagedList.jsx";
 import ProfileCover from "../../components/ProfileCover.jsx";
 import FirmTile from "../../components/FirmTile.jsx";

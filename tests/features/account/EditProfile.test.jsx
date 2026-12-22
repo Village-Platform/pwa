@@ -119,6 +119,8 @@ describe("EditProfile picture", () => {
     // The new picture shows, and can be opened full screen or removed.
     fireEvent.click(screen.getByRole("button", { name: S.viewPhoto }));
     expect(screen.getByRole("dialog", { name: S.viewPhoto })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.close }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("does not upload when the crop is closed", async () => {

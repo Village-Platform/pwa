@@ -16,6 +16,8 @@ const MIN_DISMISS_ALPHA = 0.2;
 const AXIS_LOCK_PX = 8;
 /** Rounding slack when deciding that a pan has reached an edge. */
 const EDGE_SLACK_PX = 0.5;
+/** A pinch back to 1x can end a hair above it. */
+const ZOOMED_FROM = 1.01;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -56,6 +58,8 @@ export function zoomAround(
   return { zoom: next, pan: clampPan(moved, next, container, fitted) };
 }
 
+export const isZoomed = (zoom: number) => zoom > ZOOMED_FROM;
+
 /** From 1x to 2.5x at the tap point; from anything else back to 1x, centred. */
 export function doubleTap(
   zoom: number,
@@ -64,14 +68,14 @@ export function doubleTap(
   container: Size,
   fitted: Size,
 ): { zoom: number; pan: Point } {
-  if (zoom > 1) return { zoom: 1, pan: { x: 0, y: 0 } };
+  if (isZoomed(zoom)) return { zoom: 1, pan: { x: 0, y: 0 } };
   return zoomAround(zoom, pan, VIEWER_DOUBLE_TAP_ZOOM / zoom, tap, container, fitted);
 }
 
 /** True when a horizontal drag of `dx` can't pan further, so paging should take it. */
 export function atHorizontalEdge(pan: Point, dx: number, zoom: number, container: Size, fitted: Size): boolean {
   const limit = panLimit(fitted.width * zoom, container.width);
-  if (limit === 0) return true;
+  if (limit <= EDGE_SLACK_PX) return true;
   if (dx > 0) return pan.x >= limit - EDGE_SLACK_PX;
   if (dx < 0) return pan.x <= EDGE_SLACK_PX - limit;
   return false;
