@@ -39,6 +39,10 @@ function LoginProbe() {
   return <p data-testid="login">{state?.from}</p>;
 }
 
+function ProfileProbe() {
+  return <p data-testid="profile">{useLocation().pathname}</p>;
+}
+
 /** Answers by URL; `routes` maps "METHOD path-suffix" to a response factory. */
 function mockApi(routes) {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
@@ -59,6 +63,7 @@ const renderArticle = (at = "/news/5") =>
       <Routes>
         <Route path="/news/:id" element={<Article />} />
         <Route path="/login" element={<LoginProbe />} />
+        <Route path="/users/:id" element={<ProfileProbe />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -89,6 +94,8 @@ describe("article reactions", () => {
     const sheet = screen.getByRole("dialog", { name: S.reactionsTitle });
     expect(await within(sheet).findByRole("button", { name: /هدى/ })).toBeInTheDocument();
     expect(screen.queryByTestId("login")).toBeNull();
+    fireEvent.click(within(sheet).getByRole("button", { name: /هدى/ }));
+    expect(await screen.findByTestId("profile")).toHaveTextContent("/users/9");
   });
 
   it("shows a guest the cells and the disabled field, and asks them to sign in", async () => {

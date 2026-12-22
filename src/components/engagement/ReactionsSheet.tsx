@@ -44,6 +44,7 @@ export default function ReactionsSheet({
   const wide = useWideScreen();
   const titleId = useId();
   const tabId = useId();
+  const panelId = useId();
   const [kind, setKind] = useState<ReactionKind>();
   // Kept from the first answer, so the tabs stay while another kind loads.
   const [counts, setCounts] = useState<PageMeta["counts"]>();
@@ -104,6 +105,7 @@ export default function ReactionsSheet({
               type="button"
               role="tab"
               aria-selected={i === selected}
+              aria-controls={panelId}
               tabIndex={i === selected ? 0 : -1}
               onClick={() => setKind(t.kind)}
               className={`flex-1 min-h-11 border-b-2 text-sm font-bold ${
@@ -116,6 +118,7 @@ export default function ReactionsSheet({
         </div>
       )}
       <div
+        id={panelId}
         role={tabs.length > 0 ? "tabpanel" : undefined}
         aria-labelledby={tabs.length > 0 ? `${tabId}-${kind ?? "all"}` : undefined}
         className={`min-h-0 flex-1 overflow-y-auto pt-2 ${wide ? "" : "pb-3"}`}

@@ -143,6 +143,52 @@ describe("ReactionsSheet", () => {
     selected(love);
   });
 
+  it("points each tab at the panel it controls", async () => {
+    serve();
+    open();
+    await screen.findByRole("button", { name: /منى/ });
+    const panel = screen.getByRole("tabpanel");
+    for (const t of screen.getAllByRole("tab")) {
+      expect(t.id).toBeTruthy();
+      expect(t).toHaveAttribute("aria-controls", panel.id);
+    }
+    expect(panel).toHaveAccessibleName(`${S.reactionsAll} ٣`);
+  });
+
+  /** jsdom does not move focus on Tab, so focus moves here only when the sheet's trap moves it. */
+  const pressTab = (shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key: "Tab", shiftKey });
+
+  it("keeps Shift+Tab inside from a selected tab that is not the first", async () => {
+    serve();
+    open();
+    await screen.findByRole("button", { name: /منى/ });
+    fireEvent.click(tab(`${S.reactLike} ٢`));
+    await screen.findByRole("button", { name: /هدى/ });
+    tab(`${S.reactLike} ٢`).focus();
+    pressTab(true);
+    expect(row("هدى")).toHaveFocus();
+  });
+
+  it("keeps Shift+Tab inside right after opening", async () => {
+    serve();
+    open();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    await screen.findByRole("button", { name: /منى/ });
+    pressTab(true);
+    expect(row("هدى")).toHaveFocus();
+  });
+
+  it("wraps Tab from the last person to the selected tab", async () => {
+    serve();
+    open();
+    await screen.findByRole("button", { name: /منى/ });
+    fireEvent.click(tab(`${S.reactLike} ٢`));
+    await screen.findByRole("button", { name: /هدى/ });
+    row("هدى")!.focus();
+    pressTab();
+    expect(tab(`${S.reactLike} ٢`)).toHaveFocus();
+  });
+
   it("loads more people when the end comes into view", async () => {
     const spy = serve((url) =>
       url.searchParams.get("page") === "2"

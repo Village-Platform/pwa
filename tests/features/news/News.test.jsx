@@ -116,6 +116,21 @@ describe("news feed", () => {
     expect(screen.queryByTestId("where")).toBeNull();
   });
 
+  it("opens the profile of a person picked in who reacted", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      new URL(String(url)).pathname.endsWith("/reactions")
+        ? json(200, {
+            data: [{ kind: "like", created_at: PAST, user: { id: 9, name: "هدى" } }],
+            meta: { total_pages: 1, counts: { like: 3 } },
+          })
+        : json(200, { data: [POST], meta: { total_pages: 1 } }),
+    );
+    renderNews();
+    fireEvent.click(await screen.findByRole("button", { name: S.reactionsOpen(3) }));
+    fireEvent.click(await screen.findByRole("button", { name: /هدى/ }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/users/9"));
+  });
+
   it("returns focus to the count when the sheet closes", async () => {
     mockFeed();
     renderNews();
