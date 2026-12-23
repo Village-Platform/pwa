@@ -121,10 +121,11 @@ describe("one order", () => {
       delivery_lng: 31.2,
     });
     expect(o.items[0]).toEqual({
+      menu_item_id: null,
       name: "مارجريتا",
       quantity: 2,
       unit_price_cents: 5500,
-      variant: { name: "L", name_ar: "كبير" },
+      variant: { id: null, name: "L", name_ar: "كبير" },
       options: [],
     });
   });

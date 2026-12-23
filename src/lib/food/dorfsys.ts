@@ -1,5 +1,6 @@
 import { ApiError } from "../../api/client";
 import type {
+  FoodOpeningHours,
   FoodCategory,
   FoodItem,
   FoodMenu,
@@ -210,6 +211,10 @@ export const toRestaurant = (r: Raw): FoodRestaurant => ({
   accepting_orders: r.accepting_orders === true,
   delivery_fee_cents: int(r.delivery_fee_cents),
   service_fee_cents: int(r.service_fee_cents),
+  opening_hours:
+    r.opening_hours && typeof r.opening_hours === "object" && !Array.isArray(r.opening_hours)
+      ? (r.opening_hours as FoodOpeningHours)
+      : null,
 });
 
 const toVariant = (v: Raw): FoodVariant => ({
@@ -419,11 +424,15 @@ export const toOrder = (o: Raw): FoodOrder => {
     items: list<Raw>(o.items).map((i) => {
       const variant = i.variant && typeof i.variant === "object" ? (i.variant as Raw) : null;
       return {
+        menu_item_id: num(i.menu_item_id),
         name: String(i.name ?? ""),
         quantity: int(i.quantity, 1),
         unit_price_cents: int(i.unit_price_cents),
-        variant: variant ? { name: String(variant.name ?? ""), name_ar: text(variant.name_ar) ?? "" } : null,
+        variant: variant
+          ? { id: num(variant.id), name: String(variant.name ?? ""), name_ar: text(variant.name_ar) ?? "" }
+          : null,
         options: list<Raw>(i.options).map((op) => ({
+          menu_option_id: num(op.menu_option_id),
           group_name: String(op.group_name ?? ""),
           name: String(op.name ?? ""),
           price_delta_cents: int(op.price_delta_cents),

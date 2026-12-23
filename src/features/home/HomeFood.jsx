@@ -43,9 +43,28 @@ export function HomeFoodSlide({ onOpen }) {
   );
 }
 
-/** One line under the carousel: the order on its way, else the cart waiting to be ordered. */
-export function HomeFoodStrip({ strip, onOrder, onCart }) {
+/** One line under the carousel: the order on its way, the cart waiting to be ordered, or a way into food. */
+export function HomeFoodStrip({ strip, onOrder, onCart, onOpen }) {
   if (!strip) return null;
+  if (strip.kind === "entry") {
+    return (
+      <div className="px-4 mt-2.5">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="w-full flex items-center gap-2 rounded-[14px] bg-highlight px-4 py-[11px] text-start active:opacity-80"
+        >
+          <span className="text-goldInk">
+            <Icon name="restaurant" size={18} />
+          </span>
+          <span className="flex-1 min-w-0 truncate text-xs leading-[2.125] font-semibold text-ink">
+            {S.foodHomeEntry}
+          </span>
+          <span className="shrink-0 text-sm leading-[2.125] font-bold text-brand">{S.foodHomeOrder}</span>
+        </button>
+      </div>
+    );
+  }
   const order = strip.kind === "order";
   return (
     <div className="px-4 mt-2.5">

@@ -12,6 +12,20 @@ export const CANCELLED = "cancelled";
 /** The happy path in timeline order; `cancelled` is a branch off it, not a step. */
 export const STEPS: readonly string[] = [PENDING, "received", "preparing", "ready", OUT_FOR_DELIVERY, DELIVERED];
 
+/** DorfSys cancels a `pending` order the restaurant has not answered after this long (`expired`). */
+export const PENDING_EXPIRY_SECONDS = 10 * 60;
+
+/**
+ * Seconds the restaurant still has to answer a pending order, by this device's clock: an estimate,
+ * kept inside the window so a wrong clock shows at most all of it, or zero. Null without a start time.
+ */
+export function pendingSecondsLeft(createdAt: string | null | undefined, now = Date.now()): number | null {
+  const start = createdAt ? Date.parse(createdAt) : NaN;
+  if (Number.isNaN(start)) return null;
+  const left = Math.ceil((start + PENDING_EXPIRY_SECONDS * 1000 - now) / 1000);
+  return Math.max(0, Math.min(left, PENDING_EXPIRY_SECONDS));
+}
+
 /** Nothing changes after these two, so polling stops. */
 export const isFinal = (status: string) => status === DELIVERED || status === CANCELLED;
 

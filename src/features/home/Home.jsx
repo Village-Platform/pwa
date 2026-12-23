@@ -54,7 +54,8 @@ export default function Home() {
   const ordering = foodOn && food.ordering === true;
   const cart = useCart();
   const order = useActiveFoodOrder(ordering && !!user);
-  const strip = foodOn ? foodStrip({ ordering, signedIn: !!user, order, cart }) : null;
+  const strip = (standingEntry) =>
+    foodOn ? foodStrip({ ordering, signedIn: !!user, order, cart, standingEntry }) : null;
   const openFood = (entry, path = "/food", state) => {
     track("food_opened", { entry });
     nav(path, state ? { state } : undefined);
@@ -99,8 +100,10 @@ export default function Home() {
           banners={banners.data ?? []}
           leading={foodOn ? <HomeFoodSlide onOpen={() => openFood("home_card")} /> : null}
         />
+        {/* Alone in the carousel the food slide never leaves, so the strip would only repeat it. */}
         <HomeFoodStrip
-          strip={strip}
+          strip={strip((banners.data ?? []).length > 0)}
+          onOpen={() => openFood("home_card")}
           onOrder={(o) =>
             openFood("home_order", `/food/orders/${encodeURIComponent(o.tracking_token)}`, {
               restaurantName: o.restaurant_name,

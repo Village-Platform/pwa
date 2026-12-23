@@ -1,14 +1,25 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import { Dialog, MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { variantName } from "../../lib/food/model";
-import { CANCELLED, OUT_FOR_DELIVERY, PENDING, STEPS, orderHint, statusIcon, statusLabel } from "../../lib/food/status";
+import {
+  CANCELLED,
+  OUT_FOR_DELIVERY,
+  PENDING,
+  STEPS,
+  isFinal,
+  orderHint,
+  pendingSecondsLeft,
+  statusIcon,
+  statusLabel,
+} from "../../lib/food/status";
 import { clockTime, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
 import DriverMapCard from "./DriverMapCard.jsx";
 import { AlertText, errorText } from "./parts.jsx";
 import { useOrderWatch } from "./useOrderWatch";
+import { useReorder } from "./useReorder.jsx";
 
 /**
  * One order's live status (Android FoodOrderScreen, #84, #92, #93): what it is now, the driver while it
@@ -21,6 +32,7 @@ export default function Order() {
   const routeName = useLocation().state?.restaurantName;
   const watch = useOrderWatch(token);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const reorder = useReorder();
   const order = watch.order;
 
   return (
@@ -33,6 +45,8 @@ export default function Order() {
           onCancel={() => {
             setConfirmCancel(true);
           }}
+          onReorder={() => reorder.start(token, order)}
+          reordering={reorder.busyToken != null}
         />
       ) : watch.notFound ? (
         <MessageBox text={S.foodOrderNotFound} />
@@ -55,17 +69,18 @@ export default function Order() {
           cancelLabel={S.foodOrderCancelNo}
         />
       )}
+      {reorder.dialogs}
     </div>
   );
 }
 
-function OrderBody({ order, watch, onCancel }) {
+function OrderBody({ order, watch, onCancel, onReorder, reordering }) {
   const phone = order.restaurant_phone?.trim();
   const address = order.delivery_address?.trim();
   return (
     <div className="px-4 pt-2 space-y-3.5">
       {watch.message && <AlertText>{watch.message}</AlertText>}
-      <StatusCard order={order} />
+      <StatusCard order={order} onExpired={watch.refresh} />
       {order.status === OUT_FOR_DELIVERY && (
         <DriverMapCard
           tracking={watch.tracking}
@@ -91,6 +106,24 @@ function OrderBody({ order, watch, onCancel }) {
         </SurfaceCard>
       )}
       <ItemsCard order={order} />
+      {/* Finished (delivered or cancelled): the same again, through the cart. */}
+      {isFinal(order.status) && (
+        <button
+          type="button"
+          onClick={onReorder}
+          disabled={reordering}
+          aria-busy={reordering || undefined}
+          className="flex h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-primary font-bold text-onPrimary active:opacity-80 disabled:opacity-70"
+        >
+          {reordering && (
+            <span
+              aria-hidden="true"
+              className="h-4 w-4 animate-spin rounded-full border-2 border-onPrimary border-t-transparent"
+            />
+          )}
+          {S.foodReorder}
+        </button>
+      )}
       {phone && (
         <a
           href={`tel:${phone.replace(/[^\d+]/g, "")}`}
@@ -120,15 +153,56 @@ function OrderBody({ order, watch, onCancel }) {
   );
 }
 
-function StatusCard({ order }) {
+function StatusCard({ order, onExpired }) {
   const { icon, className } = statusIcon(order.status);
   const hint = orderHint(order);
   return (
-    <SurfaceCard className="flex flex-col items-center gap-2.5 p-5 text-center" role="status">
-      <Icon name={icon} size={40} className={className} />
-      <p className="text-lg font-bold">{statusLabel(order.status)}</p>
-      {hint && <p className="text-sm text-muted">{hint}</p>}
+    <SurfaceCard className="flex flex-col items-center gap-2.5 p-5 text-center">
+      {/* The status is announced when it changes; the countdown under it is not part of that. */}
+      <div className="flex flex-col items-center gap-2.5" role="status">
+        <Icon name={icon} size={40} className={className} />
+        <p className="text-lg font-bold">{statusLabel(order.status)}</p>
+        {hint && <p className="text-sm text-muted">{hint}</p>}
+      </div>
+      {order.status === PENDING && <PendingCountdown createdAt={order.created_at} onExpired={onExpired} />}
     </SurfaceCard>
+  );
+}
+
+/**
+ * How long the restaurant still has to answer a pending order, counted down on this device's clock: an
+ * estimate. DorfSys decides when the order expires, so at zero this only asks for the order again
+ * (`onExpired`) and says it is checking; it never marks the order expired itself.
+ */
+function PendingCountdown({ createdAt, onExpired }) {
+  const [left, setLeft] = useState(() => pendingSecondsLeft(createdAt));
+  const expired = useRef(onExpired);
+  expired.current = onExpired;
+  useEffect(() => {
+    const tick = () => {
+      const next = pendingSecondsLeft(createdAt);
+      setLeft(next);
+      return next;
+    };
+    if (tick() == null) return;
+    const timer = setInterval(() => {
+      if (tick() === 0) {
+        clearInterval(timer);
+        expired.current?.();
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [createdAt]);
+
+  if (left == null) return null;
+  if (left === 0) return <p className="text-[13px] text-muted">{S.foodPendingChecking}</p>;
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <p className="text-sm font-semibold text-goldInk">
+      {/* A screen reader hears minutes, not a clock that changes every second. */}
+      <span aria-hidden="true">{S.foodPendingTimeLeft(clock)}</span>
+      <span className="sr-only">{S.foodPendingTimeLeftSpoken(Math.ceil(left / 60))}</span>
+    </p>
   );
 }
 
