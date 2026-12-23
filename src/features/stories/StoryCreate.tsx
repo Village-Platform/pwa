@@ -24,7 +24,7 @@ const MIN_TYPING_WIDTH = 200;
 /** The server refuses a bigger story picture. */
 const PHOTO_MAX_BYTES = 2_000_000;
 
-/** Today's story: text typed straight onto its 9:16 frame, over a colour or a photo. */
+/** A new story, one every 24 hours: text typed straight onto its 9:16 frame, over a colour or a photo. */
 export default function StoryCreate() {
   const nav = useNavigate();
   const { user } = useSession();
@@ -145,7 +145,7 @@ export default function StoryCreate() {
       await Api.createStory({ text, background, image: photo ?? undefined }, setProgress);
       track("story_posted", { has_image: !!photo });
       toast(S.storyPosted);
-      // Reload after leaving: the new feed says today's story is used, which this page would show.
+      // Reload after leaving: the new feed says the next story has to wait, which this page would show.
       if (mounted.current) {
         withoutEntry(() => {
           goBack();

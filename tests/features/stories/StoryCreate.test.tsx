@@ -202,7 +202,7 @@ describe("StoryCreate", () => {
     await waitFor(() => expect(onHome()).toBe(true));
   });
 
-  it("shows that today's story is used when the server says so at submit time", async () => {
+  it("shows when the next story is allowed when the server refuses at submit time", async () => {
     await open();
     await type("أهلا");
     const at = new Date(Date.now() + 3_600_000).toISOString();
@@ -214,7 +214,7 @@ describe("StoryCreate", () => {
     expect(onHome()).toBe(true);
   });
 
-  it("shows no form from the start when the feed says today's story is used", async () => {
+  it("shows no form from the start while the feed says the next story has to wait", async () => {
     const at = new Date(Date.now() + 3_600_000).toISOString();
     meta = { can_post: false, next_post_at: at };
     await open();

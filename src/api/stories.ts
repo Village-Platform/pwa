@@ -9,7 +9,7 @@ export const stories = {
     const { data, meta } = await api<{ data: StoryGroup[]; meta?: StoriesMeta }>("stories");
     return { data, meta: meta ?? { can_post: false, next_post_at: null } };
   },
-  /** Today's story: text (at most 280 characters) over a background, a picture (up to 2 MB), or both. */
+  /** Posts a story, one every 24 hours: text (at most 280 characters) over a background, a picture (up to 2 MB), or both. */
   createStory: async (
     { text, background, image }: { text: string; background: string; image?: Blob },
     onProgress?: (fraction: number) => void,
