@@ -55,6 +55,16 @@ describe("api client", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it("keeps the guest token when a guest must sign in (backend#372)", async () => {
+    session.setGuestToken("guest-1");
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(json(401, { error: { code: "sign_in_required", message: "سجّل دخولك" } }));
+    await expect(api("firms")).rejects.toMatchObject({ status: 401, code: "sign_in_required" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(session.get().guestToken).toBe("guest-1");
+  });
+
   it("passes the server's message and code through ApiError", async () => {
     session.signIn({ token: "t", user: testUser() });
     vi.spyOn(globalThis, "fetch").mockImplementation(async () =>

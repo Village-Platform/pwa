@@ -73,6 +73,18 @@ describe("Cart", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/food/checkout");
   });
 
+  it("takes a guest to checkout while guests may order (backend#372)", () => {
+    setFood({ ordering: true, guests: true });
+    cartStore.add(restaurant(), line());
+    openAt("/food/cart");
+    fireEvent.click(screen.getByRole("button", { name: S.foodGoToCheckout }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/food/checkout");
+    expect(screen.getByLabelText(S.foodGuestName)).toBeInTheDocument();
+    expect(screen.getByLabelText(S.foodGuestPhone)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.foodGuestSignIn }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/login");
+  });
+
   it("marks refused lines and waits until they are removed", () => {
     session.signIn({ token: "t", user: testUser() });
     cartStore.add(restaurant(), line());

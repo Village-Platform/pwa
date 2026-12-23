@@ -35,6 +35,8 @@ import { useFoodFlags } from "../../lib/food/flags";
 import { useCart } from "../../lib/food/cart";
 import { HomeFoodSlide, HomeFoodStrip } from "./HomeFood.jsx";
 import { foodStrip, useActiveFoodOrder } from "./homeFood";
+import { useGuestFoodOnly } from "../../components/GuestGate.jsx";
+import GuestFoodHome from "./GuestFoodHome.jsx";
 
 /**
  * Home, as Android's HomeScreen + HomeViewModel: every section from one call, GET /home, with the copy
@@ -44,8 +46,14 @@ import { foodStrip, useActiveFoodOrder } from "./homeFood";
  *
  * Food has no tab: while the dashboard has it on, it opens from the carousel's first slide, and the
  * strip under it leads to the order on its way or the cart.
+ *
+ * A guest while guests may order sees food only (GuestFoodHome, backend#372).
  */
 export default function Home() {
+  return useGuestFoodOnly() ? <GuestFoodHome /> : <MemberHome />;
+}
+
+function MemberHome() {
   const nav = useNavigate();
   const { user } = useSession();
   const support = useSupport();

@@ -8,26 +8,25 @@ const config = (features: Record<string, boolean>, url: string | null = "https:/
 
 describe("foodFlags", () => {
   it("is unknown while the config is", () => {
-    expect(foodFlags(null)).toEqual({ tab: null, ordering: null });
+    expect(foodFlags(null)).toEqual({ tab: null, ordering: null, guestOrdering: null });
   });
 
   it.each([
-    [{}, false, false],
-    [{ food_browsing: true }, true, false],
-    [{ food_ordering: true }, true, true],
-    [{ food_browsing: true, food_ordering: true }, true, true],
-  ])("%j → tab %s, ordering %s", (features, tab, ordering) => {
-    expect(foodFlags(config(features))).toEqual({ tab, ordering });
+    [{}, false, false, false],
+    [{ food_browsing: true }, true, false, false],
+    [{ food_ordering: true }, true, true, false],
+    [{ food_browsing: true, food_ordering: true }, true, true, false],
+    [{ food_ordering: true, food_guest_ordering: true }, true, true, true],
+    // Guests never order while ordering itself is off.
+    [{ food_browsing: true, food_guest_ordering: true }, true, false, false],
+  ])("%j → tab %s, ordering %s, guests %s", (features, tab, ordering, guestOrdering) => {
+    expect(foodFlags(config(features))).toEqual({ tab, ordering, guestOrdering });
   });
 
   it("is off without a DorfSys URL", () => {
-    expect(foodFlags(config({ food_browsing: true, food_ordering: true }, " "))).toEqual({
-      tab: false,
-      ordering: false,
-    });
-    expect(foodFlags(config({ food_browsing: true, food_ordering: true }, null))).toEqual({
-      tab: false,
-      ordering: false,
-    });
+    const all = { food_browsing: true, food_ordering: true, food_guest_ordering: true };
+    const off = { tab: false, ordering: false, guestOrdering: false };
+    expect(foodFlags(config(all, " "))).toEqual(off);
+    expect(foodFlags(config(all, null))).toEqual(off);
   });
 });

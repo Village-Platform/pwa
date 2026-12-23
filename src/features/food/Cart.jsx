@@ -14,6 +14,7 @@ import {
   useFlagged,
 } from "../../lib/food/cart";
 import { arabicNumber, egp } from "../../lib/format";
+import { useFoodFlags } from "../../lib/food/flags";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import { AlertText, BarTotal, QuantityStepper, Totals, play } from "./parts.jsx";
@@ -33,6 +34,9 @@ export default function Cart() {
   const cart = useCart();
   const flagged = useFlagged();
   const { user } = useSession();
+  // Signed in, or a guest while guests may order (backend#372): straight to checkout.
+  const guestOrdering = useFoodFlags().guestOrdering === true;
+  const mayOrder = !!user || guestOrdering;
   const [confirmClear, setConfirmClear] = useState(false);
   // Back from the order just placed: the emptied cart has nothing to show.
   const [leave] = useState(() => !cart && wasJustPlaced());
@@ -47,7 +51,7 @@ export default function Cart() {
     if (location.state?.fromMenu === cart.restaurantSlug) nav(-1);
     else nav(menuPath(cart.restaurantSlug));
   };
-  const next = () => (user ? nav("/food/checkout") : nav("/login", { state: { from: "/food/checkout" } }));
+  const next = () => (mayOrder ? nav("/food/checkout") : nav("/login", { state: { from: "/food/checkout" } }));
 
   return (
     <div className={`compose-text ${cart ? "pb-28" : "pb-6"}`}>
@@ -92,7 +96,7 @@ export default function Cart() {
             <BarTotal cents={totalCents(cart)} />
             {/* Refused items go first: DorfSys would refuse the order again. */}
             <GoldButton className="flex-1" disabled={refused} onClick={next}>
-              {user ? S.foodGoToCheckout : S.foodSignInToOrder}
+              {mayOrder ? S.foodGoToCheckout : S.foodSignInToOrder}
             </GoldButton>
           </div>
         </div>

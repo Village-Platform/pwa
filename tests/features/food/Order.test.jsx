@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { cartStore } from "@/lib/food/cart";
+import { checkoutStore } from "@/lib/food/checkoutStore";
 import { __clearDorfsysMemory } from "@/lib/food/dorfsys";
 import { invalidateDorfsysToken } from "@/lib/food/token";
 import { session } from "@/lib/session";
@@ -140,6 +141,17 @@ describe("Order screen", () => {
       expect(cart.restaurantSlug).toBe("pizza");
       expect(cart.lines).toHaveLength(1);
       expect(cart.lines[0].quantity).toBe(2);
+    });
+
+    it("asks a guest to sign in instead (backend#372)", async () => {
+      session.clear();
+      setFood({ ordering: true, guests: true });
+      checkoutStore.saveGuestContact({ name: "منى", phone: "01001112223" });
+      serve({ "aghour/orders/trk": [() => json(200, delivered([line()]))] });
+      openAt("/food/orders/trk");
+      fireEvent.click(await screen.findByRole("button", { name: S.foodReorder }));
+      expect(screen.getByTestId("where")).toHaveTextContent("/login");
+      expect(cartStore.get()).toBeNull();
     });
 
     it("says what was left out, then opens the cart", async () => {
@@ -322,5 +334,23 @@ describe("Order screen", () => {
     fireEvent.click(screen.getByRole("button", { name: S.login }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/food/orders/trk"));
     expect(await screen.findByText(S.foodHint.pending)).toBeInTheDocument();
+  });
+});
+
+describe("Order for a guest (backend#372)", () => {
+  it("shows the order a guest just placed while guests may order", async () => {
+    session.clear();
+    setFood({ ordering: true, guests: true });
+    checkoutStore.saveGuestContact({ name: "منى", phone: "01001112223" });
+    serve({ "aghour/orders/trk": [() => json(200, order())] });
+    openAt("/food/orders/trk");
+    expect(await screen.findByText(S.foodHint.pending)).toBeInTheDocument();
+  });
+
+  it("sends a guest to sign in while guests may not order", () => {
+    session.clear();
+    serve({});
+    openAt("/food/orders/trk");
+    expect(screen.getByTestId("where")).toHaveTextContent("/login");
   });
 });

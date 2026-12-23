@@ -158,6 +158,9 @@ async function raw<T>(
 
 const isAuthPath = (p: string) => p.startsWith("auth/");
 
+/** The 401 a guest gets outside food ordering while guests may order (backend#372). */
+export const SIGN_IN_REQUIRED = "sign_in_required";
+
 /**
  * Runs `send` with the user token, or a guest token when signed out, and applies the 401 rules:
  * a 401 on the user token signs out; an expired guest token is replaced and, when `retryGuest`,
@@ -176,6 +179,8 @@ async function withToken<T>(send: (token: string | null) => Promise<T>, { retryG
       if (session.get().token === userToken) session.clear();
       throw new ApiError(S.sessionExpired, { status: 401 });
     }
+    // Guests may only order food (backend#372): the token is fine, a new one would be refused too.
+    if (e.code === SIGN_IN_REQUIRED) throw e;
     // The guest token expired: forget it, and get a fresh one to try once more.
     session.setGuestToken(null);
     if (!retryGuest) throw e;
