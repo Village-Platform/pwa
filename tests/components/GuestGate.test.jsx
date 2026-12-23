@@ -3,16 +3,19 @@ import { fireEvent, screen } from "@testing-library/react";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { cartStore } from "@/lib/food/cart";
 import { session } from "@/lib/session";
+import { __setStoriesForTest } from "@/lib/stories/store";
 import { S } from "@/lib/strings";
 import { testUser } from "../helpers";
 import { openAt, restaurant, setFood } from "../features/food/fixtures.jsx";
+import { feedOf, group, story } from "../features/stories/fixtures";
 
-// Guests who may order food see only food (backend#372).
+// Guests who may order food see only food and stories (backend#372).
 
 let fetchSpy;
 beforeEach(() => {
   session.clear();
   cartStore.clear();
+  __setStoriesForTest(null);
   // Nothing answers: a screen the gate lets through only starts loading.
   fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
   // News pages by scrolling; jsdom has no IntersectionObserver.
@@ -60,7 +63,7 @@ describe("guest gate", () => {
     expect(screen.queryByText(S.guestSignInTitle)).toBeNull();
   });
 
-  it("shows a guest a food-only Home that loads nothing else", () => {
+  it("shows a guest a Home of food and stories that loads nothing else", () => {
     setFood({ ordering: true, guests: true });
     cartStore.add(restaurant(), {
       menuItemId: 1,
@@ -86,7 +89,27 @@ describe("guest gate", () => {
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/food$/);
   });
 
-  it("tells a guest in حسابي that without an account they can only order food", () => {
+  it("shows a guest the stories on their Home, and opens one", async () => {
+    const feed = feedOf([group(12, "منى", [story(1)])]);
+    // Saved already: the tests before this one leave the request for a guest token unanswered.
+    session.setGuestToken("guest");
+    fetchSpy.mockImplementation((url) =>
+      String(url).includes("/stories") ? Promise.resolve(Response.json(feed)) : new Promise(() => {}),
+    );
+    setFood({ ordering: true, guests: true });
+    openAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: S.storyOfNew("منى") }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/stories/12");
+    expect(screen.queryByText(S.guestSignInTitle)).toBeNull();
+  });
+
+  it("asks a guest to sign in before posting a story", () => {
+    setFood({ ordering: true, guests: true });
+    openAt("/stories/new");
+    expect(screen.getByText(S.guestSignInTitle)).toBeInTheDocument();
+  });
+
+  it("tells a guest in حسابي that without an account they can order food", () => {
     setFood({ ordering: true, guests: true });
     openAt("/account");
     expect(screen.getByText(S.benefitFoodOnly)).toBeInTheDocument();

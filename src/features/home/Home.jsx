@@ -47,7 +47,7 @@ import GuestFoodHome from "./GuestFoodHome.jsx";
  * Food has no tab: while the dashboard has it on, it opens from the carousel's first slide, and the
  * strip under it leads to the order on its way or the cart.
  *
- * A guest while guests may order sees food only (GuestFoodHome, backend#372).
+ * A guest while guests may order sees stories and food only (GuestFoodHome, backend#372).
  */
 export default function Home() {
   return useGuestFoodOnly() ? <GuestFoodHome /> : <MemberHome />;

@@ -171,7 +171,7 @@ export const S = {
   benefitNotifications: "تابع إشعارات منشأتك وإعلاناتك وأخبار البلد",
   benefitFree: "التصفح ببلاش ومش محتاج حساب",
   /** benefitFree while guests may only order food (backend#372). */
-  benefitFoodOnly: "من غير حساب تقدر تطلب أكل بس",
+  benefitFoodOnly: "من غير حساب تقدر تطلب أكل",
   appearanceMenu: "المظهر",
   roleSuperAdmin: "سوبر أدمن",
   ok: "تمام",
@@ -859,7 +859,7 @@ export const S = {
   // Guests who order without an account (backend#372, Android guest_* / food_guest_*).
   guestSignInTitle: "سجّل دخولك عشان تكمّل",
   guestSignInBody:
-    "من غير حساب تقدر تطلب أكل بس. سجّل دخولك أو اعمل حساب ببلاش عشان تشوف الأماكن والأخبار والسوق وباقي التطبيق.",
+    "من غير حساب تقدر تطلب أكل. سجّل دخولك أو اعمل حساب ببلاش عشان تشوف الأماكن والأخبار والسوق وباقي التطبيق.",
   guestOrderFood: "اطلب أكل",
   guestHomeTitle: "باقي التطبيق محتاج حساب",
   guestHomeBody: "الأماكن والأخبار والسوق والإشعارات بتفتح لما تسجّل دخولك. الحساب ببلاش.",

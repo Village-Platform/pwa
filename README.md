@@ -157,7 +157,7 @@ reports, and import converted modules without an extension.
 - **Guest food ordering (backend#372):** while the `food_guest_ordering` flag is on for them, a guest
   orders without an account. Checkout asks for a name and phone (nobody checks the phone; the
   restaurant calls), saved on the device and sent for a guest DorfSys token. A guest sees only the order
-  just placed, never «طلباتي». Every screen but food, Home, حسابي and signing in asks them to sign in
+  just placed, never «طلباتي». Every screen but food, viewing stories, Home, حسابي and signing in asks them to sign in
   (`src/components/GuestGate.jsx`; a route opens to them with `guest: true`), because the backend answers
   them 401 `sign_in_required` there, and the client keeps the guest token on that answer.
 - **Auth:** bearer JWT in `localStorage` (guest token when signed out, like Android's `AuthInterceptor`;

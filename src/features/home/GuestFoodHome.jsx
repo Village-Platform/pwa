@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import InstallBanner from "../../components/InstallBanner.jsx";
 import { ProfileAvatar } from "../../components/UserAvatar.jsx";
@@ -5,18 +6,25 @@ import { GhostButton, GoldButton, SurfaceCard } from "../../components/ui.jsx";
 import { track } from "../../lib/analytics";
 import { useCart } from "../../lib/food/cart";
 import { greeting } from "../../lib/format";
+import { useStories } from "../../lib/stories/store";
 import { S } from "../../lib/strings";
+import StoriesRow from "../stories/StoriesRow";
 import { HomeFoodSlide, HomeFoodStrip } from "./HomeFood.jsx";
 import { foodStrip } from "./homeFood";
 
 /**
- * Home for a guest while guests may order (backend#372, Android GuestFoodHome): food only. The rest
- * of Home (firms, news, the market, stories, notifications) needs an account, so it is not loaded:
- * a card says so and leads to signing in.
+ * Home for a guest while guests may order (backend#372, Android GuestFoodHome): stories and food.
+ * The rest of Home (firms, news, the market, notifications) needs an account, so it is not loaded: a
+ * card says so and leads to signing in.
  */
 export default function GuestFoodHome() {
   const nav = useNavigate();
   const cart = useCart();
+  // The stories store does not load by itself. A failure shows nothing.
+  const { reload: reloadStories } = useStories();
+  useEffect(() => {
+    void reloadStories();
+  }, [reloadStories]);
   const openFood = (entry, path = "/food") => {
     track("food_opened", { entry });
     nav(path);
@@ -31,6 +39,8 @@ export default function GuestFoodHome() {
         </div>
         <ProfileAvatar user={null} size={42} />
       </div>
+
+      <StoriesRow />
 
       {/* HomeBanners' slide frame. */}
       <div className="px-4 pt-3.5">

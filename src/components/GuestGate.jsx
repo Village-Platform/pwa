@@ -5,13 +5,13 @@ import { S } from "../lib/strings";
 import { BrandLogo, GhostButton, GoldButton, ScreenTitle } from "./ui.jsx";
 
 /*
- * Guests who may order food see only food (backend#372, Android ui/navigation/GuestGate.kt): while
+ * Guests who may order food see only food and stories (backend#372, Android ui/navigation/GuestGate.kt): while
  * `food_guest_ordering` is on, our backend answers a guest token 401 `sign_in_required` everywhere
  * else, so those screens ask them to sign in instead of failing. With the flag off (or unknown) guests
  * browse as before.
  */
 
-/** A guest while guests may order: they see food only. */
+/** A guest while guests may order: they see food and stories only. */
 export function useGuestFoodOnly() {
   const { user } = useSession();
   const guestOrdering = useFoodFlags().guestOrdering === true;
@@ -43,7 +43,7 @@ export function SignInRequired() {
   );
 }
 
-/** Every screen but food, Home, حسابي and signing in: guests who may order see SignInRequired. */
+/** Every screen but food, the story viewer, Home, حسابي and signing in: guests who may order see SignInRequired. */
 export function MemberOnly({ children }) {
   return useGuestFoodOnly() ? <SignInRequired /> : children;
 }

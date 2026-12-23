@@ -33,7 +33,7 @@ import { MemberOnly, RequireOrderer } from "./components/GuestGate.jsx";
  *   tab     true: shown with the bottom tab bar (an exact path match, so only top-level screens)
  *   guest   true: open to guests while guests may order food (backend#372). Every other screen asks
  *           such a guest to sign in (GuestGate.jsx), as our backend refuses them there. Only food,
- *           Home, حسابي and signing in are open.
+ *           the story viewer, Home, حسابي and signing in are open.
  *
  * Order does not matter: React Router ranks routes by specificity (/firms/new beats /firms/:id).
  * Tab order in the bar is set by components/TabBar.jsx, not here.
