@@ -352,14 +352,6 @@ describe("StoryViewer", () => {
     await waitFor(() => expect(where()).toBe("/"));
   });
 
-  const sendReport = () => {
-    fireEvent.click(button(S.more));
-    fireEvent.click(button(S.storyReport));
-    fireEvent.click(screen.getByLabelText(S.storyReportReasons.spam));
-    fireEvent.change(screen.getByLabelText(S.listingReportNote), { target: { value: "ليه" } });
-    fireEvent.click(button(S.listingReportSend));
-  };
-
   it("sends a report with its reason and note", async () => {
     const report = vi.spyOn(Api, "reportStory").mockResolvedValue(null);
     preset();
@@ -387,6 +379,93 @@ describe("StoryViewer", () => {
     sendReport();
     await waitFor(() => shows(2));
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  const three = () => feedOf([group(12, "منى", [story(1)]), group(13, "حسن", [story(3)]), group(1, "Ali", [story(5)])]);
+
+  it("plays the own group first, as the row shows it", () => {
+    session.signIn({ token: "t", user: testUser() });
+    preset(three());
+    open("/stories/1");
+    shows(5);
+    key("ArrowLeft");
+    shows(1);
+    key("ArrowLeft");
+    shows(3);
+  });
+
+  it("plays a seen author after the unseen ones", () => {
+    const value = three();
+    markSeen(1, value.data[0].stories[0].expires_at);
+    preset(value);
+    open("/stories/13");
+    key("ArrowLeft");
+    shows(5);
+    key("ArrowLeft");
+    shows(1);
+  });
+
+  it("keeps the order it opened with when the feed reloads, new authors last", () => {
+    session.signIn({ token: "t", user: testUser() });
+    const value = three();
+    preset(value);
+    open("/stories/1");
+    const added = group(14, "سعاد", [story(7)]);
+    act(() => __setStoriesForTest(feedOf([added, ...value.data])));
+    for (const id of [1, 3, 7]) {
+      key("ArrowLeft");
+      shows(id);
+    }
+  });
+
+  const sendReport = () => {
+    fireEvent.click(button(S.more));
+    fireEvent.click(button(S.storyReport));
+    fireEvent.click(screen.getByLabelText(S.storyReportReasons.spam));
+    fireEvent.change(screen.getByLabelText(S.listingReportNote), { target: { value: "ليه" } });
+    fireEvent.click(button(S.listingReportSend));
+  };
+
+  const openDeleteAndCancel = () => {
+    fireEvent.click(button(S.more));
+    fireEvent.click(button(S.storyDelete));
+    fireEvent.click(button(S.delete));
+    fireEvent.click(button(S.cancel));
+  };
+
+  it("leaves a newer layer open when a delete answers after its dialog was dismissed", async () => {
+    let fail = (_: Error) => {};
+    vi.spyOn(Api, "deleteStory").mockReturnValue(new Promise<null>((_, reject) => (fail = reject)));
+    preset(feed({ can: { destroy: true } }));
+    open();
+    openDeleteAndCancel();
+    fireEvent.click(button(S.more));
+    await act(async () => fail(new ApiError("x", { status: 500 })));
+    expect(button(S.storyDelete)).toBeInTheDocument();
+  });
+
+  it("leaves a newer layer open when a report answers after its sheet was dismissed", async () => {
+    let answer = (_: null) => {};
+    vi.spyOn(Api, "reportStory").mockReturnValue(new Promise<null>((resolve) => (answer = resolve)));
+    preset();
+    open();
+    sendReport();
+    key("Escape");
+    fireEvent.click(button(S.more));
+    await act(async () => answer(null));
+    expect(button(S.storyReport)).toBeInTheDocument();
+  });
+
+  it("puts focus on the story after a layer closes, so Space pauses", () => {
+    preset();
+    open();
+    button(S.more).focus();
+    fireEvent.click(button(S.more));
+    key("Escape");
+    expect(stage()).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: " " });
+    expect(button(S.storyPlay)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("goes Home for an author who is not in the feed, once it has loaded", async () => {
@@ -438,12 +517,19 @@ describe("StoryViewer", () => {
 
 // The app remounts its screen on a new path: the viewer must survive moving between authors.
 describe("StoryViewer in the app", () => {
-  it("stays mounted across authors", () => {
+  const start = (path: string) => {
     localStorage.setItem("aghour.welcomeDone", "1");
     session.signIn({ token: "t", user: testUser() });
     vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
     window.scrollTo = () => {};
-    window.history.replaceState(null, "", `${import.meta.env.BASE_URL}stories/13`);
+    window.history.replaceState(null, "", `${import.meta.env.BASE_URL}${path}`);
+  };
+  const atHome = () => window.location.pathname === import.meta.env.BASE_URL;
+  const three = () =>
+    feedOf([group(12, "منى", [story(1)]), group(13, "حسن", [story(3)]), group(14, "سعاد", [story(5)])]);
+
+  it("stays mounted across authors", () => {
+    start("stories/13");
     preset();
     render(<App />);
     shows(3);
@@ -452,5 +538,35 @@ describe("StoryViewer in the app", () => {
     shows(2);
     expect(window.location.pathname).toMatch(/stories\/12$/);
     expect(button(S.storyPlay)).toBeInTheDocument();
+  });
+
+  const fromHome = async () => {
+    start("");
+    preset(three());
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: S.storyOfNew("منى") }));
+    shows(1);
+    key("ArrowDown");
+    key("ArrowDown");
+    shows(5);
+    expect(window.history.state.idx).toBe(1);
+  };
+  // Back on the Home entry the app opened with: no second Home was added.
+  const backOnFirstEntry = () =>
+    waitFor(() => {
+      expect(atHome()).toBe(true);
+      expect(window.history.state.idx).toBe(0);
+    });
+
+  it("goes back to Home after the last story", async () => {
+    await fromHome();
+    key("ArrowLeft");
+    await backOnFirstEntry();
+  });
+
+  it("goes back to Home with the close button", async () => {
+    await fromHome();
+    fireEvent.click(button(S.storyClose));
+    await backOnFirstEntry();
   });
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Home from "@/features/home/Home.jsx";
 import { Api } from "@/api/endpoints";
@@ -235,6 +235,17 @@ describe("Home stories", () => {
     await waitFor(() => expect(calledUrls(spy).some((u) => u.pathname.endsWith("/stories"))).toBe(true));
     expect(screen.queryByText("القصص واقعة")).toBeNull();
     expect(screen.queryByRole("button", { name: S.retry })).toBeNull();
+  });
+
+  it("reloads the stories when another user signs in", async () => {
+    const spy = mockHomeFetch(withCategories(), { stories });
+    open();
+    await circle();
+    const count = () => calledUrls(spy).filter((u) => u.pathname.endsWith("/stories")).length;
+    const before = count();
+    act(() => session.signIn({ token: "t", user: testUser() }));
+    await waitFor(() => expect(count()).toBe(before + 1));
+    expect(await circle()).toBeInTheDocument();
   });
 
   it("reloads the stories on pull to refresh", async () => {

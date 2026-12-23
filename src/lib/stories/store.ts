@@ -8,9 +8,11 @@ import { onUserChange } from "../session";
 interface State {
   feed: StoriesFeed | null;
   loading: boolean;
+  /** A load has ended, well or not. Kept across accounts: it is about this visit to the app. */
+  loadedOnce: boolean;
 }
 
-const EMPTY: State = { feed: null, loading: false };
+const EMPTY: State = { feed: null, loading: false, loadedOnce: false };
 
 let state = EMPTY;
 let inFlight: Promise<void> | null = null;
@@ -49,7 +51,7 @@ function reload(): Promise<void> {
     .finally(() => {
       if (asked !== generation) return;
       inFlight = null;
-      set({ loading: false });
+      set({ loading: false, loadedOnce: true });
     });
   return inFlight;
 }
@@ -66,8 +68,8 @@ export function reloadFresh(): Promise<void> {
 }
 
 export function useStories() {
-  const { feed, loading } = useSyncExternalStore(subscribe, () => state);
-  return { feed, loading, reload };
+  const { feed, loading, loadedOnce } = useSyncExternalStore(subscribe, () => state);
+  return { feed, loading, loadedOnce, reload };
 }
 
 /** Drops a deleted or vanished story at once, and its author with the last one. */
@@ -84,7 +86,7 @@ export function removeStoryLocally(id: number) {
 export function resetStories() {
   generation += 1;
   inFlight = null;
-  set(EMPTY);
+  set({ ...EMPTY, loadedOnce: state.loadedOnce });
 }
 
 onUserChange(() => resetStories());
@@ -92,5 +94,5 @@ onUserChange(() => resetStories());
 /** Test helper: show `feed` without asking the server. */
 export function __setStoriesForTest(feed: StoriesFeed | null) {
   resetStories();
-  set({ feed });
+  set({ feed, loadedOnce: false });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
@@ -10,17 +10,6 @@ import { useStories } from "../../lib/stories/store";
 import { S } from "../../lib/strings";
 
 const ROW = "flex gap-3 overflow-x-auto no-scrollbar px-4 mt-3.5";
-
-/** True until the first load has ended, so later reloads of a missing feed draw no skeleton. */
-function useFirstLoad(loading: boolean) {
-  const started = useRef(false);
-  const [ended, setEnded] = useState(false);
-  useEffect(() => {
-    if (loading) started.current = true;
-    else if (started.current) setEnded(true);
-  }, [loading]);
-  return loading && !ended;
-}
 
 function Circle({ label, name, onClick, children }: CircleProps) {
   return (
@@ -51,12 +40,11 @@ export default function StoriesRow() {
   const nav = useNavigate();
   const { user } = useSession();
   const requireUser = useRequireUser();
-  const { feed, loading } = useStories();
+  const { feed, loading, loadedOnce } = useStories();
   const seen = useSeenStories();
-  const firstLoad = useFirstLoad(loading);
 
   if (!feed) {
-    if (!firstLoad) return null;
+    if (!loading || loadedOnce) return null;
     return (
       <div className={ROW} aria-label={S.loading}>
         {Array.from({ length: 4 }, (_, i) => (

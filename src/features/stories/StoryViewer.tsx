@@ -20,6 +20,7 @@ import {
   previousPosition,
   startIndex,
   storyDurationMs,
+  storyRow,
   tapAction,
   type Position,
 } from "../../lib/stories/logic";
@@ -48,12 +49,24 @@ interface View {
   feed: StoriesFeed;
   groups: StoryGroup[];
   pos: Position;
+  /** The authors in the Home row's order as it was on opening; newer ones are added at the end. */
+  order: number[];
 }
+
+type Layer = { name: "menu" | "delete" | "report" };
 
 type Sample = { time: number; x: number; y: number };
 type Gesture = { id: number; start: Sample; axis: "x" | "y" | null; trail: Sample[] };
 
 const alive = (story: Story, now: number) => Date.parse(story.expires_at) > now;
+
+function inOrder(groups: StoryGroup[], order: number[]) {
+  const rank = (g: StoryGroup) => {
+    const at = order.indexOf(g.author.id);
+    return at < 0 ? order.length : at;
+  };
+  return [...groups].sort((a, b) => rank(a) - rank(b));
+}
 
 function useDocumentVisible() {
   const [visible, setVisible] = useState(() => !document.hidden);
@@ -81,7 +94,8 @@ export default function StoryViewer() {
   const [view, setView] = useState<View | null>(null);
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
-  const [layer, setLayer] = useState<"menu" | "delete" | "report" | null>(null);
+  // A new object each time one opens, so a late answer can tell its own layer from a newer one.
+  const [layer, setLayer] = useState<Layer | null>(null);
   const [deleting, setDeleting] = useState(false);
   /** The story whose picture has loaded or failed. */
   const [settled, setSettled] = useState<number | null>(null);
@@ -92,12 +106,14 @@ export default function StoryViewer() {
   const opened = useRef(false);
   const gesture = useRef<Gesture | null>(null);
   const menuTitle = useId();
+  const stage = useRef<HTMLDivElement>(null);
+  const hadLayer = useRef(false);
 
   const group = view?.groups[view.pos.group];
   const story = group?.stories[view!.pos.story];
   const userId = user?.id ?? null;
 
-  /** Nothing left to show. */
+  /** No story to open: an unknown author, or a feed that did not load. */
   const goHome = () => {
     left.current = true;
     nav("/", { replace: true });
@@ -139,15 +155,19 @@ export default function StoryViewer() {
   // Take the feed in: the author from the URL at first, then the same story in each newer feed.
   useLayoutEffect(() => {
     if (!feed || feed === view?.feed || left.current) return;
-    const groups = activeGroups(feed.data, Date.now());
-    let pos: Position | null = null;
-    if (view) pos = positionAfterReload(view.groups, groups, view.pos);
-    else {
+    if (view) {
+      const groups = inOrder(activeGroups(feed.data, Date.now()), view.order);
+      const pos = positionAfterReload(view.groups, groups, view.pos);
+      if (!pos) return close();
+      const added = groups.map((g) => g.author.id).filter((id) => !view.order.includes(id));
+      setView({ feed, groups, pos, order: [...view.order, ...added] });
+    } else {
+      const groups = storyRow(feed, userId, seen, Date.now()).flatMap((i) => (i.kind === "group" ? [i.group] : []));
       const at = groups.findIndex((g) => g.author.id === Number(authorId));
-      if (at >= 0) pos = { group: at, story: startIndex(groups[at], seen) };
+      if (at < 0) return goHome();
+      const pos = { group: at, story: startIndex(groups[at], seen) };
+      setView({ feed, groups, pos, order: groups.map((g) => g.author.id) });
     }
-    if (!pos) return goHome();
-    setView({ feed, groups, pos });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feed, view]);
 
@@ -163,6 +183,12 @@ export default function StoryViewer() {
     // The menu, confirm and report sheet belong to the story they were opened on.
     setLayer(null);
   }, [story?.id]);
+
+  // A closed layer hands focus back to the button that opened it, where Space would open it again.
+  useEffect(() => {
+    if (hadLayer.current && !layer) stage.current?.focus();
+    hadLayer.current = !!layer;
+  }, [layer]);
 
   useEffect(() => {
     if (story) markSeen(story.id, story.expires_at);
@@ -186,7 +212,7 @@ export default function StoryViewer() {
     for (;;) {
       const to = forward ? nextPosition(view.groups, at) : previousPosition(view.groups, at);
       if (!to) {
-        goHome();
+        close();
         break;
       }
       if (to.group === at.group && to.story === at.story) break; // the very first one stays
@@ -215,14 +241,14 @@ export default function StoryViewer() {
       const first = live[startIndex({ ...view.groups[at], stories: live }, seen)];
       return show({ group: at, story: stories.indexOf(first) });
     }
-    if (forward) goHome();
+    if (forward) close();
   };
 
   /** A story that was deleted or is gone: on to the one after it. */
   const drop = (id: number) => {
     if (view && story?.id === id && mounted.current && !left.current) {
       const pos = afterRemoval(view.groups, view.pos, id);
-      if (!pos) goHome();
+      if (!pos) close();
       else {
         const groups = view.groups
           .map((g) => ({ ...g, stories: g.stories.filter((s) => s.id !== id) }))
@@ -236,8 +262,11 @@ export default function StoryViewer() {
   const latestDrop = useRef(drop);
   latestDrop.current = drop;
 
-  const gone = (id: number) => {
-    setLayer(null);
+  /** Closes the layer a request came from, unless another has opened since. */
+  const dismiss = (sender: Layer | null) => setLayer((now) => (now === sender ? null : now));
+
+  const gone = (id: number, sender: Layer | null) => {
+    dismiss(sender);
     latestDrop.current(id);
     void reloadFresh();
   };
@@ -245,16 +274,17 @@ export default function StoryViewer() {
   const remove = async () => {
     if (!story || deleting) return;
     setDeleting(true);
+    const sender = layer;
     try {
       await Api.deleteStory(story.id);
       toast(S.storyDeleted);
       latestDrop.current(story.id);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) gone(story.id);
+      if (e instanceof ApiError && e.status === 404) gone(story.id, sender);
       else toast(e instanceof ApiError && e.message ? e.message : S.genericError);
     } finally {
       setDeleting(false);
-      setLayer(null);
+      dismiss(sender);
     }
   };
 
@@ -416,7 +446,12 @@ export default function StoryViewer() {
                     <Icon name={playLabel === S.storyPlay ? "playArrow" : "pause"} />
                   </button>
                   {(canDelete || canReport) && (
-                    <button type="button" onClick={() => setLayer("menu")} aria-label={S.more} className={ICON_BUTTON}>
+                    <button
+                      type="button"
+                      onClick={() => setLayer({ name: "menu" })}
+                      aria-label={S.more}
+                      className={ICON_BUTTON}
+                    >
                       <Icon name="moreVert" />
                     </button>
                   )}
@@ -426,8 +461,10 @@ export default function StoryViewer() {
                 </div>
               </div>
               <div
+                ref={stage}
+                tabIndex={-1}
                 data-testid="story-stage"
-                className="touch-none [-webkit-touch-callout:none]"
+                className="outline-hidden touch-none [-webkit-touch-callout:none]"
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
@@ -458,20 +495,20 @@ export default function StoryViewer() {
       </div>
 
       {/* Outside the white-on-black page, so the sheets keep the theme's colours. */}
-      {story && layer === "menu" && (
+      {story && layer?.name === "menu" && (
         <Modal sheet labelledBy={menuTitle} onClose={() => setLayer(null)}>
           <h2 id={menuTitle} className="sr-only">
             {S.storyOf(name)}
           </h2>
           <div className="px-3 pb-4">
             {canDelete && (
-              <button type="button" onClick={() => setLayer("delete")} className={`${MENU_ITEM} text-bad`}>
+              <button type="button" onClick={() => setLayer({ name: "delete" })} className={`${MENU_ITEM} text-bad`}>
                 <Icon name="deleteForever" />
                 {S.storyDelete}
               </button>
             )}
             {canReport && (
-              <button type="button" onClick={() => setLayer("report")} className={MENU_ITEM}>
+              <button type="button" onClick={() => setLayer({ name: "report" })} className={MENU_ITEM}>
                 <Icon name="flag" />
                 {S.storyReport}
               </button>
@@ -479,7 +516,7 @@ export default function StoryViewer() {
           </div>
         </Modal>
       )}
-      {story && layer === "delete" && (
+      {story && layer?.name === "delete" && (
         <Dialog
           title={S.storyDeleteTitle}
           body={S.storyDeleteBody}
@@ -490,12 +527,12 @@ export default function StoryViewer() {
           onCancel={() => setLayer(null)}
         />
       )}
-      {story && layer === "report" && (
+      {story && layer?.name === "report" && (
         <StoryReportSheet
           key={story.id}
           storyId={story.id}
-          onClose={() => setLayer(null)}
-          onGone={() => gone(story.id)}
+          onClose={() => dismiss(layer)}
+          onGone={() => gone(story.id, layer)}
         />
       )}
     </div>
