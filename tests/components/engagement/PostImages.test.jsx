@@ -25,6 +25,28 @@ describe("PostImages", () => {
     fireEvent.click(cells[2]);
     expect(onOpen).toHaveBeenCalledWith(2);
   });
+
+  it("gives a single photo its own shape, and 4:3 without a size", () => {
+    const shape = () => screen.getByRole("button", { name: S.viewPhoto }).style.aspectRatio;
+    const { rerender } = render(
+      <PostImages attachments={[{ url: "/p/a.jpg", width: 1080, height: 1350 }]} onOpen={() => {}} />,
+    );
+    expect(shape()).toBe("0.8 / 1");
+    expect(document.querySelector('img[src$="/p/a.jpg"]')).toHaveClass("object-cover");
+    rerender(<PostImages attachments={photos(1)} onOpen={() => {}} />);
+    expect(parseFloat(shape())).toBeCloseTo(4 / 3, 4); // jsdom writes "1.33333 / 1"
+  });
+
+  it("keeps the fixed shapes for two and three photos, whatever their sizes", () => {
+    const sized = (n) => photos(n).map((p) => ({ ...p, width: 100, height: 900 }));
+    const { rerender } = render(<PostImages attachments={sized(2)} onOpen={() => {}} />);
+    expect(screen.getByTestId("post-images")).toHaveClass("aspect-[2/1]");
+    rerender(<PostImages attachments={sized(3)} onOpen={() => {}} />);
+    const [wide, ...below] = screen.getAllByRole("button", { name: S.viewPhoto });
+    expect(wide).toHaveClass("aspect-video");
+    expect(wide.style.aspectRatio).toBe("");
+    expect(below[0].parentElement).toHaveClass("aspect-[2.4/1]");
+  });
 });
 
 describe("ExpandableText", () => {

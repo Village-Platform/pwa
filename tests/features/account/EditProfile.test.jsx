@@ -105,6 +105,9 @@ describe("EditProfile picture", () => {
     expect(screen.queryByRole("button", { name: S.removePhoto })).not.toBeInTheDocument();
     pick();
     const dialog = await screen.findByRole("dialog", { name: S.cropPhoto });
+    // A round frame only: no other shapes to choose.
+    expect(screen.queryByRole("group", { name: S.cropShape })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: S.confirm })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: S.rotate }));
     fireEvent.click(screen.getByRole("button", { name: S.confirm }));
 
@@ -119,16 +122,18 @@ describe("EditProfile picture", () => {
     // The new picture shows, and can be opened full screen or removed.
     fireEvent.click(screen.getByRole("button", { name: S.viewPhoto }));
     expect(screen.getByRole("dialog", { name: S.viewPhoto })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.close }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("does not upload when the crop is closed", async () => {
+  it("does not upload when the editor is cancelled", async () => {
     stubImages();
     const spy = vi.spyOn(globalThis, "fetch");
     open();
     pick();
     await screen.findByRole("dialog", { name: S.cropPhoto });
-    fireEvent.click(screen.getByRole("button", { name: S.close }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -163,6 +168,7 @@ describe("EditProfile picture", () => {
     open();
     pick();
     await screen.findByRole("dialog", { name: S.cropPhoto });
+    await waitFor(() => expect(screen.getByRole("button", { name: S.confirm })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: S.confirm }));
     expect(await screen.findByText("الصورة أكبر من 2MB")).toBeInTheDocument();
     expect(session.get().user.avatar_url).toBeUndefined();

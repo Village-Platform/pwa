@@ -8,7 +8,7 @@ import { track } from "../../lib/analytics";
 import { recordPositive } from "../../lib/supportPrompt";
 import { useForm } from "../../lib/useForm";
 import { S } from "../../lib/strings";
-import AttachmentsEditor from "../../components/AttachmentsEditor.jsx";
+import AttachmentsEditor from "../../components/AttachmentsEditor";
 import { toast } from "../../components/Toast.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
 import { AlertBox, FieldLabel, FormField, FormPage, Segmented, TextArea } from "../../components/ui.jsx";

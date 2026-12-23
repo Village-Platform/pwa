@@ -1,10 +1,14 @@
 // Picture handling before upload (Android Attachments.kt): decode upright, rotate, crop, scale down and
 // re-encode on a canvas. Re-encoding also drops EXIF (GPS) metadata. No library: canvas does it all.
 
+import type { Point, Size } from "./viewerGeometry";
+
 /** Long side of an uploaded profile picture (Android AvatarCropDialog: 512px). */
 export const AVATAR_PX = 512;
 /** Long side of a marketplace listing photo (used by feat/marketplace-sell). */
 export const LISTING_PHOTO_PX = 1280;
+/** Long side of the editor's working bitmap: keeps a 48 MP photo under Safari's canvas limit (~16.7 MP). */
+export const WORKING_PX = 4096;
 
 /** Anything a canvas can draw that knows its own size (an ImageBitmap in the app). */
 export type DrawableImage = CanvasImageSource & { width: number; height: number };
@@ -26,11 +30,21 @@ export interface EncodeOptions {
   crop?: Rect;
 }
 
-/** The picture in `file`, turned upright from its EXIF orientation. Null when the browser can't read it. */
-export async function loadImage(file: Blob): Promise<ImageBitmap | null> {
+/**
+ * The picture in `file`, turned upright from its EXIF orientation. With `maxPx`, a picture with a longer
+ * side is reduced to it (never up). Null when the browser can't read it.
+ */
+export async function loadImage(file: Blob, maxPx?: number): Promise<ImageBitmap | null> {
   if (typeof createImageBitmap !== "function") return null;
+  const upright: ImageBitmapOptions = { imageOrientation: "from-image" };
   try {
-    return await createImageBitmap(file, { imageOrientation: "from-image" });
+    const full = await createImageBitmap(file, upright);
+    if (!maxPx || Math.max(full.width, full.height) <= maxPx) return full;
+    // Which side is the long one is only known after a first decode. With only the width given, the
+    // browser keeps the ratio itself.
+    const { width } = fitSize(full.width, full.height, maxPx);
+    full.close();
+    return await createImageBitmap(file, { ...upright, resizeWidth: width, resizeQuality: "high" });
   } catch {
     return null;
   }
@@ -69,58 +83,129 @@ export function drawImage(canvas: HTMLCanvasElement, src: DrawableImage, { maxPx
   return true;
 }
 
-const toBlob = (canvas: HTMLCanvasElement, type: string) =>
-  new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85));
+const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
+  new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+
+/** The qualities tried, best first, before the picture is made smaller. */
+const QUALITIES = [0.85, 0.75, 0.65];
+const SHRINK = 0.85;
+/** A picture is not shrunk below this long side to meet a byte limit. */
+const MIN_SHRUNK_PX = 320;
 
 /**
  * The picture as an upload-ready WebP, or JPEG where the browser can't encode WebP (older Safari
- * answers a WebP request with a PNG). Rejects when the canvas can't draw.
+ * answers a WebP request with a PNG). With `maxBytes`, lowers the quality and then the size until the
+ * result fits. Rejects when the canvas can't draw, or nothing of 320px or more fits.
  */
-export async function encodeImage(src: DrawableImage, options: EncodeOptions): Promise<Blob> {
+export async function encodeImage(
+  src: DrawableImage,
+  { maxBytes = Infinity, ...options }: EncodeOptions & { maxBytes?: number },
+): Promise<Blob> {
   const canvas = document.createElement("canvas");
-  if (!drawImage(canvas, src, options)) throw new Error("canvas unavailable");
-  const webp = await toBlob(canvas, "image/webp");
-  if (webp?.type === "image/webp") return webp;
-  const jpeg = await toBlob(canvas, "image/jpeg");
-  if (!jpeg) throw new Error("encode failed");
-  return jpeg;
+  const area = options.crop ?? rotatedSize(src, options.rotate);
+  // Start from the result's real long side, so that every shrink step makes it smaller.
+  let maxPx = Math.min(options.maxPx, Math.max(area.width, area.height));
+  let qualities = QUALITIES;
+  let webpWorks = true;
+  for (;;) {
+    if (!drawImage(canvas, src, { ...options, maxPx })) throw new Error("canvas unavailable");
+    for (const quality of qualities) {
+      let blob = webpWorks ? await toBlob(canvas, "image/webp", quality) : null;
+      if (blob?.type !== "image/webp") {
+        webpWorks = false;
+        blob = await toBlob(canvas, "image/jpeg", quality);
+      }
+      if (!blob) throw new Error("encode failed");
+      if (blob.size <= maxBytes) return blob;
+    }
+    maxPx *= SHRINK;
+    if (maxPx < MIN_SHRUNK_PX) throw new Error("image too large");
+    qualities = QUALITIES.slice(-1);
+  }
 }
 
 /** File name for an encoded picture, so the multipart part has a matching extension. */
 export const imageFileName = (blob: Blob, base: string) => `${base}.${blob.type === "image/webp" ? "webp" : "jpg"}`;
 
+export type CropShape = "free" | "original" | "square" | "portrait" | "wide" | "story" | "circle";
+
+/** Width over height of each crop shape; null where the shape has none of its own. */
+export const SHAPE_RATIO: Record<CropShape, number | null> = {
+  free: null,
+  original: null,
+  square: 1,
+  portrait: 4 / 5,
+  wide: 16 / 9,
+  story: 9 / 16,
+  circle: 1,
+};
+
 /**
- * The crop dialog's geometry (Android AvatarCropDialog). The picture (already rotated, `width` ×
- * `height`) is shown to cover a square `frame` px wide at `zoom` (1–4), moved by `offset` px from centered.
+ * The crop editor's geometry. The picture (already rotated, `width` × `height`) is shown to cover `frame`
+ * (screen px) at `zoom` (1–4), moved by `offset` px from centred.
  */
 export interface CropView {
   width: number;
   height: number;
-  frame: number;
+  frame: Size;
   zoom: number;
-  offset: { x: number; y: number };
+  offset: Point;
+}
+
+/** The largest frame of `shape` inside `bounds`. "free" and "original" take the photo's own ratio. */
+export function frameFor(shape: CropShape, photo: Size, bounds: Size): Size {
+  const ratio = SHAPE_RATIO[shape] ?? photo.width / photo.height;
+  return bounds.width / bounds.height > ratio
+    ? { width: bounds.height * ratio, height: bounds.height }
+    : { width: bounds.width, height: bounds.width / ratio };
 }
 
 /** Display scale of the picture: covers the frame at zoom 1. */
-export const cropScale = ({ width, height, frame, zoom }: CropView) => Math.max(frame / width, frame / height) * zoom;
+export const cropScale = ({ width, height, frame, zoom }: CropView) =>
+  Math.max(frame.width / width, frame.height / height) * zoom;
 
 /** `offset` held so the picture always covers the frame. */
-export function clampOffset(view: CropView) {
+export function clampOffset(view: CropView): Point {
   const scale = cropScale(view);
-  const maxX = Math.max(0, (view.width * scale - view.frame) / 2);
-  const maxY = Math.max(0, (view.height * scale - view.frame) / 2);
+  const maxX = Math.max(0, (view.width * scale - view.frame.width) / 2);
+  const maxY = Math.max(0, (view.height * scale - view.frame.height) / 2);
   const clamp = (v: number, m: number) => Math.min(m, Math.max(-m, v));
   return { x: clamp(view.offset.x, maxX), y: clamp(view.offset.y, maxY) };
 }
 
-/** The square of the picture inside the frame, in picture pixels. */
-export function cropSquare(view: CropView): Rect {
+/** The part of the picture inside the frame, in picture pixels. */
+export function cropRect(view: CropView): Rect {
   const scale = cropScale(view);
   const offset = clampOffset(view);
-  const size = Math.min(view.frame / scale, view.width, view.height);
+  const width = Math.min(view.frame.width / scale, view.width);
+  const height = Math.min(view.frame.height / scale, view.height);
   const cx = view.width / 2 - offset.x / scale;
   const cy = view.height / 2 - offset.y / scale;
-  const x = Math.min(Math.max(0, cx - size / 2), view.width - size);
-  const y = Math.min(Math.max(0, cy - size / 2), view.height - size);
-  return { x, y, width: size, height: size };
+  const x = Math.min(Math.max(0, cx - width / 2), view.width - width);
+  const y = Math.min(Math.max(0, cy - height / 2), view.height - height);
+  return { x, y, width, height };
+}
+
+/** A free-form frame's sides are at least this long. */
+const MIN_FRAME_PX = 64;
+
+/** One axis of `resizeFrame`: the edge at `start` (or the far one) moves by `delta`, within `lo`..`hi`. */
+function resizeSide(start: number, length: number, delta: number, far: boolean, lo: number, hi: number) {
+  const fixed = far ? start : start + length;
+  const room = far ? hi - fixed : fixed - lo;
+  // The bounds win over the minimum: a very wide photo can be shown less than 64px high.
+  const next = Math.min(Math.max(length + (far ? delta : -delta), MIN_FRAME_PX), room);
+  return { start: far ? fixed : fixed - next, length: next };
+}
+
+/**
+ * `frame` with `corner` moved by `drag` (px from where `frame` had it); the opposite corner stays put.
+ * `frame` must start inside `bounds`; the result then stays inside them.
+ */
+export function resizeFrame(frame: Rect, corner: "nw" | "ne" | "sw" | "se", drag: Point, bounds: Rect): Rect {
+  const east = corner === "ne" || corner === "se";
+  const south = corner === "sw" || corner === "se";
+  const h = resizeSide(frame.x, frame.width, drag.x, east, bounds.x, bounds.x + bounds.width);
+  const v = resizeSide(frame.y, frame.height, drag.y, south, bounds.y, bounds.y + bounds.height);
+  return { x: h.start, y: v.start, width: h.length, height: v.length };
 }

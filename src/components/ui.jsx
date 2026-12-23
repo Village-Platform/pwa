@@ -269,20 +269,27 @@ export function CategoryImage({ url, size, className = "" }) {
  * A photo slot (Android PhotoOrMark): the app mark on `surface2` when there is no photo, while it
  * loads and when it fails, so a firm without photos still looks finished. `url` may be relative to
  * the API host. Fills its parent; `markFraction` is the mark's share of the shorter side.
+ * `fit="contain"` shows the whole photo, and then drops the mark once it has loaded so it doesn't
+ * show around the photo.
  */
-export function PhotoOrMark({ url, markFraction = 0.42, className = "", onClick, label }) {
+export function PhotoOrMark({ url, markFraction = 0.42, className = "", onClick, label, fit = "cover" }) {
   const src = assetUrl(url);
   const [failedSrc, setFailedSrc] = useState(null);
+  const [loadedSrc, setLoadedSrc] = useState(null);
+  const whole = fit === "contain";
   const pct = `${Math.round(markFraction * 100)}%`;
   const body = (
     <>
-      <BrandMark className="object-contain" style={{ width: pct, height: pct }} />
+      {!(whole && src && loadedSrc === src && failedSrc !== src) && (
+        <BrandMark className="object-contain" style={{ width: pct, height: pct }} />
+      )}
       {src && failedSrc !== src && (
         <img
           src={src}
           alt=""
           loading="lazy"
-          className="absolute inset-0 w-full h-full object-cover"
+          className={`absolute inset-0 w-full h-full ${whole ? "object-contain" : "object-cover"}`}
+          onLoad={() => setLoadedSrc(src)}
           onError={() => setFailedSrc(src)}
         />
       )}

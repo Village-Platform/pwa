@@ -28,7 +28,7 @@ import {
   VerifiedBadge,
 } from "../../components/ui.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import { WHATSAPP_GREEN } from "../../components/FirmCard.jsx";
 import MapPreview from "../../components/map/MapPreview";
 import { FirmStatusLine, FirmWeekHours } from "../../components/FirmHours.jsx";
@@ -126,8 +126,11 @@ export default function Firm() {
     <div className="pb-10">
       {/* Gallery header (Android FirmDetailScreen): the firm's photos, swiped, or the app mark on a soft
           surface when it has none; back, share, heart and the owner's ⋮ on top. */}
-      <div className="relative h-[300px]">
-        <Gallery photos={photos} page={page} onPage={setPage} onOpen={setViewerStart} />
+      <div className="relative h-[300px] bg-surface2">
+        {/* Stops short of the content card, which overlaps the bottom 20px, so no photo is hidden. */}
+        <div className="absolute inset-x-0 top-0 bottom-5">
+          <Gallery photos={photos} page={page} onPage={setPage} onOpen={setViewerStart} />
+        </div>
         <div className="absolute inset-x-0 top-0 flex items-center gap-2 p-3 pt-safe">
           <Overlay onClick={back} label={S.back} icon="back" />
           <div className="flex-1" />
@@ -145,13 +148,15 @@ export default function Firm() {
         </div>
         {photos.length > 1 && (
           <>
-            <div className="absolute bottom-8 inset-x-0 flex justify-center gap-[5px] pointer-events-none">
-              {photos.map((p, i) => (
-                <span
-                  key={p.id}
-                  className={`h-1.5 rounded-full bg-white ${i === page ? "w-[18px]" : "w-1.5 opacity-55"}`}
-                />
-              ))}
+            <div className="absolute bottom-7 inset-x-0 flex justify-center pointer-events-none">
+              <div className="flex gap-[5px] rounded-full bg-black/55 px-2 py-1.5">
+                {photos.map((p, i) => (
+                  <span
+                    key={p.id}
+                    className={`h-1.5 rounded-full bg-white ${i === page ? "w-[18px]" : "w-1.5 opacity-55"}`}
+                  />
+                ))}
+              </div>
             </div>
             <span className="absolute bottom-7 start-3.5 rounded-[10px] bg-black/55 px-[9px] py-0.5 text-xs text-white pointer-events-none">
               {S.imageCounter(page + 1, photos.length)}
@@ -370,6 +375,7 @@ function Gallery({ photos, page, onPage, onOpen }) {
           url={p.url}
           onClick={() => onOpen(i)}
           label={S.viewPhoto}
+          fit="contain"
           className="w-full h-full shrink-0 snap-center"
         />
       ))}

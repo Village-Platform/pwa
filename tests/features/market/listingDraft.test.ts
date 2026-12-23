@@ -11,13 +11,15 @@ import {
   parsePrice,
   photoParts,
   photosChanged,
+  replacePhoto,
   toInput,
   type FormPhoto,
   type ListingDraft,
 } from "@/features/market/listingDraft";
 
 const blob = new Blob(["x"], { type: "image/webp" });
-const picked = (key: string): FormPhoto => ({ kind: "new", key, blob, preview: `blob:${key}` });
+const source = new File(["original"], "a.jpg", { type: "image/jpeg" });
+const picked = (key: string): FormPhoto => ({ kind: "new", key, blob, preview: `blob:${key}`, source });
 const kept = (id: number): FormPhoto => ({ kind: "existing", id, url: `/rails/${id}.webp` });
 
 const complete: ListingDraft = {
@@ -142,5 +144,18 @@ describe("listing draft", () => {
     expect(movePhoto([a, b, c], 2, 1)).toEqual([a, c, b]);
     expect(movePhoto([a, b, c], 0, 1)).toEqual([b, a, c]);
     expect(movePhoto([a, b, c], 0, -1)).toEqual([a, b, c]);
+  });
+
+  it("replaces an edited photo in its place, which is not a change of the photo list", () => {
+    const photos = [kept(1), picked("a"), picked("b")];
+    const edited = new Blob(["edited"], { type: "image/webp" });
+    const next = replacePhoto(photos, "a", edited, "blob:edited");
+    expect(next).toHaveLength(3);
+    expect(next[0]).toBe(photos[0]);
+    expect(next[1]).toMatchObject({ kind: "new", key: "a", preview: "blob:edited" });
+    expect(next[2]).toBe(photos[2]);
+    expect(photoParts(next)[1]).toBe(edited);
+    expect(photos[1]).toMatchObject({ preview: "blob:a" });
+    expect(photosChanged(next, photos)).toBe(false);
   });
 });

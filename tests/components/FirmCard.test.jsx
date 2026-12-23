@@ -77,6 +77,7 @@ describe("FirmCard", () => {
     const imgs = [...document.querySelectorAll("img")].map((i) => i.getAttribute("src"));
     expect(imgs.some((s) => s?.endsWith("/rails/one.jpg"))).toBe(true);
     expect(imgs.some((s) => s?.endsWith("/rails/two.jpg"))).toBe(false);
+    expect(document.querySelector('img[src$="/rails/one.jpg"]')).toHaveClass("object-cover");
     expect(screen.getByRole("img", { name: S.photosCount(2) })).toBeInTheDocument();
     unmount();
     show(FIRM);

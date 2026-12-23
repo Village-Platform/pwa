@@ -13,7 +13,7 @@ import { S } from "../../lib/strings";
 import LocationPicker from "./LocationPicker";
 import HoursEditor from "./HoursEditor.jsx";
 import { draftFromFirm, emptyHoursDraft, hoursBody } from "../../lib/firmHours";
-import AttachmentsEditor from "../../components/AttachmentsEditor.jsx";
+import AttachmentsEditor from "../../components/AttachmentsEditor";
 import { toast } from "../../components/Toast.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
 import {

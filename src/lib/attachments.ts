@@ -8,11 +8,15 @@ export const MAX_ATTACHMENTS = 5;
 /** Long side of an uploaded image (Android PHOTO_MAX_PX). The server takes up to 4 MB. */
 export const ATTACHMENT_PX = 1920;
 
-/** A picked picture, encoded and waiting for Save. `preview` is an object URL for its thumbnail. */
+/**
+ * A picked picture, encoded and waiting for Save. `preview` is an object URL for its thumbnail; `source`
+ * is the file as it was picked, which every edit starts from.
+ */
 export interface AddedImage {
   key: string;
   blob: Blob;
   preview: string;
+  source: File;
 }
 
 export interface AttachmentsDraft {
@@ -38,6 +42,11 @@ export const removeExisting = (d: AttachmentsDraft, id: number): AttachmentsDraf
 export const removeAdded = (d: AttachmentsDraft, key: string): AttachmentsDraft => ({
   ...d,
   added: d.added.filter((a) => a.key !== key),
+});
+/** Puts an edited picture and its preview in place of the one with `key`. The caller revokes the old preview. */
+export const replaceAdded = (d: AttachmentsDraft, key: string, blob: Blob, preview: string): AttachmentsDraft => ({
+  ...d,
+  added: d.added.map((a) => (a.key === key ? { ...a, blob, preview } : a)),
 });
 
 /** Where applyAttachments stopped: `draft` holds what is left to do, `error` the failure. */
@@ -74,7 +83,11 @@ export async function applyAttachments<T>(
     } catch (error) {
       return { draft: left, last, error };
     }
-    left = { ...left, existing: attachmentsOf(last) ?? left.existing, added: left.added.filter((a) => a !== image) };
+    left = {
+      ...left,
+      existing: attachmentsOf(last) ?? left.existing,
+      added: left.added.filter((a) => a.key !== image.key),
+    };
   }
   return { draft: left, last, error: null };
 }

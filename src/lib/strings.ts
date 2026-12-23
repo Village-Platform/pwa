@@ -432,6 +432,7 @@ export const S = {
   listingFormFromCamera: "صوّر بالكاميرا",
   listingFormCover: "غلاف",
   listingFormRemovePhoto: (n: string) => `شيل الصورة ${n}`,
+  listingFormEditPhoto: (n: string) => `عدّل الصورة ${n}`,
   listingFormPhotoLabel: (n: string) => `الصورة ${n}`,
   listingFormMoveEarlier: "قدّم الصورة",
   listingFormMoveLater: "أخّر الصورة",
@@ -625,6 +626,7 @@ export const S = {
   attachmentsLabel: (n: number, max: number) => `الصور (${n} من ${max})`,
   addImages: "ضيف صور",
   removeImage: "شيل الصورة",
+  editImage: "عدّل الصورة",
   articleSentForReview: "اتحفظ. الخبر اتبعت للمراجعة وهيظهر للكل أول ما الإدارة توافق.",
 
   // Copy to clipboard, and the action on a "too many pending firms" error
@@ -681,6 +683,27 @@ export const S = {
   zoom: "تكبير",
   confirm: "تأكيد",
   errorImageUnreadable: "معرفناش نقرا الصورة. اختار صورة تانية.",
+  // Image editor (components/ImageEditor.tsx)
+  cropStage: "الصورة. حرّكها بالأسهم، وكبّرها وصغّرها بـ + و -، ولفّها بـ R",
+  cropShape: "شكل القص",
+  cropShapes: {
+    free: "حر",
+    original: "الأصلي",
+    square: "مربع",
+    portrait: "بالطول",
+    wide: "بالعرض",
+    story: "ستوري",
+    circle: "دايرة",
+  },
+  cropCorners: {
+    nw: "الركن الشمال اللي فوق",
+    ne: "الركن اليمين اللي فوق",
+    sw: "الركن الشمال اللي تحت",
+    se: "الركن اليمين اللي تحت",
+  },
+  resetCrop: "من الأول",
+  errorEditorLoad: "معرفناش نفتح التعديل. اتأكد من النت وجرّب تاني.",
+  errorImageSave: "معرفناش نحفظ الصورة. جرّب تاني أو اختار صورة تانية.",
   // social-profile (حسابي: cover, stats, tabs and shortcuts) and /settings
   settings: "الإعدادات",
   addNew: "ضيف جديد",

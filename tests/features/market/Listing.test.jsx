@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Listing from "@/features/market/Listing.jsx";
 import ToastHost from "@/components/Toast.jsx";
@@ -78,12 +78,22 @@ describe("Listing", () => {
     expect(screen.getByRole("button", { name: S.listingPhoto("١", "٢") })).toBeInTheDocument();
   });
 
-  it("opens the photo viewer", async () => {
+  it("shows each gallery photo whole", async () => {
+    mockApi();
+    open();
+    const slide = await screen.findByRole("button", { name: S.listingPhoto("١", "٢") });
+    expect(slide.querySelector("img")).toHaveClass("object-contain");
+    expect(slide.querySelector("img")).not.toHaveClass("object-cover");
+  });
+
+  it("opens and closes the photo viewer", async () => {
     mockApi();
     open();
     fireEvent.click(await screen.findByRole("button", { name: S.listingPhoto("٢", "٢") }));
     expect(screen.getByRole("dialog", { name: S.viewPhoto })).toBeInTheDocument();
     expect(screen.getByText(S.imageCounter(2, 2))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.close }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("gives a signed-in user the seller's phone and WhatsApp with a greeting", async () => {

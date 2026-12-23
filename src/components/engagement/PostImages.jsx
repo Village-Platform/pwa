@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { assetUrl } from "../../api/client";
+import { postPhotoRatio } from "../../lib/photoRatio";
 import { S } from "../../lib/strings";
 import { BrandMark } from "../ui.jsx";
 
 /**
- * A post's photos full width (Android `PostImages`): one at 4:3, two side by side, three or more as
- * one wide on top and two below, the last with «+N» for the rest. A tap calls `onOpen(index)`.
- * `attachments` are `{ url }` with URLs relative to the API host.
+ * A post's photos full width (Android `PostImages`): one in its own shape (see `postPhotoRatio`), two
+ * side by side, three or more as one wide on top and two below, the last with «+N» for the rest.
+ * A tap calls `onOpen(index)`. `attachments` are `{ url, width?, height? }` with URLs relative to the
+ * API host.
  */
 export default function PostImages({ attachments, onOpen }) {
   const list = attachments ?? [];
-  const cell = (index, className, extra = 0) => (
+  const cell = (index, className, extra = 0, style) => (
     <button
       key={index}
       type="button"
@@ -20,6 +22,7 @@ export default function PostImages({ attachments, onOpen }) {
       }}
       aria-label={S.viewPhoto}
       className={`relative block overflow-hidden ${className}`}
+      style={style}
     >
       <PhotoOrMark url={list[index].url} />
       {extra > 0 && (
@@ -31,7 +34,10 @@ export default function PostImages({ attachments, onOpen }) {
   );
 
   if (list.length === 0) return null;
-  if (list.length === 1) return <div data-testid="post-images">{cell(0, "w-full aspect-[4/3]")}</div>;
+  if (list.length === 1) {
+    const aspectRatio = postPhotoRatio(list[0].width, list[0].height);
+    return <div data-testid="post-images">{cell(0, "w-full", 0, { aspectRatio })}</div>;
+  }
   if (list.length === 2) {
     return (
       <div data-testid="post-images" className="flex w-full aspect-[2/1] gap-0.5">

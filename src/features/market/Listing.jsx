@@ -22,7 +22,7 @@ import { S } from "../../lib/strings";
 import { recordPositive } from "../../lib/supportPrompt";
 import FavoriteButton from "../../components/FavoriteButton";
 import Icon from "../../components/Icon.jsx";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import LinkifiedText from "../../components/LinkifiedText";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import { toast } from "../../components/Toast.jsx";
@@ -242,7 +242,7 @@ function PhotoHeader({ images, onBack, actions }) {
               aria-label={S.listingPhoto(arabicNumber(i + 1), arabicNumber(n))}
               className="w-full h-full shrink-0 snap-center"
             >
-              <img src={assetUrl(img.url) ?? undefined} alt="" className="w-full h-full object-cover" />
+              <img src={assetUrl(img.url) ?? undefined} alt="" className="w-full h-full object-contain" />
             </button>
           ))}
         </div>
@@ -258,13 +258,19 @@ function PhotoHeader({ images, onBack, actions }) {
         <div className="flex gap-2">{actions}</div>
       </div>
       {n > 1 && (
-        <div dir="ltr" className="absolute bottom-3 inset-x-0 flex justify-center gap-1.5" aria-hidden="true">
-          {images.map((img, i) => (
-            <span
-              key={img.id ?? i}
-              className={`h-1.5 rounded-full bg-white transition-all ${i === index ? "w-[18px]" : "w-1.5 opacity-40"}`}
-            />
-          ))}
+        <div
+          dir="ltr"
+          className="absolute bottom-3 inset-x-0 flex justify-center pointer-events-none"
+          aria-hidden="true"
+        >
+          <div className="flex gap-1.5 rounded-full bg-black/55 px-2 py-1.5">
+            {images.map((img, i) => (
+              <span
+                key={img.id ?? i}
+                className={`h-1.5 rounded-full bg-white transition-all ${i === index ? "w-[18px]" : "w-1.5 opacity-40"}`}
+              />
+            ))}
+          </div>
         </div>
       )}
       {viewing != null && (

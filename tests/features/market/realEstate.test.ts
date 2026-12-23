@@ -68,7 +68,13 @@ const flatForm: CategoryForm = {
   listing_days: 60,
 };
 
-const photo: FormPhoto = { kind: "new", key: "a", blob: new Blob(["x"]), preview: "blob:a" };
+const photo: FormPhoto = {
+  kind: "new",
+  key: "a",
+  blob: new Blob(["x"]),
+  preview: "blob:a",
+  source: new File(["x"], "a.jpg"),
+};
 
 const flat: ListingDraft = {
   ...EMPTY_DRAFT,

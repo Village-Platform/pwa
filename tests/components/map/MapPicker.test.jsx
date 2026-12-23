@@ -25,7 +25,7 @@ describe("MapPickerDialog", () => {
     const onDismiss = vi.fn();
     history.replaceState(null, ""); // a page entry, as when the picker opens from the form
     render(<MapPickerDialog initial={null} onConfirm={() => {}} onDismiss={onDismiss} />);
-    await waitFor(() => expect(history.state?.mapPicker).toBe(true));
+    await waitFor(() => expect(history.state?.mapPicker).toEqual(expect.any(String)));
     fireEvent.click(screen.getByRole("button", { name: S.close }));
     await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(1));
   });

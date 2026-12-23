@@ -14,7 +14,7 @@ import { S } from "../../lib/strings";
 import { openAddSheet } from "../../components/AddSheet.jsx";
 import FirmTile from "../../components/FirmTile.jsx";
 import Icon from "../../components/Icon.jsx";
-import ImageViewer from "../../components/ImageViewer.jsx";
+import ImageViewer from "../../components/ImageViewer";
 import InstallBanner from "../../components/InstallBanner.jsx";
 import MenuRow from "../../components/MenuRow.jsx";
 import { isReviewer } from "../../components/RequireReviewer.jsx";

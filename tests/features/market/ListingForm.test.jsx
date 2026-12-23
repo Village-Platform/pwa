@@ -15,6 +15,33 @@ vi.mock("@/lib/images", async (importOriginal) => ({
   encodeImage: vi.fn(async () => new Blob(["webp"], { type: "image/webp" })),
 }));
 
+// The editor itself is tested on its own; here it only shows what it was given and answers.
+vi.mock("@/components/ImageEditorDialog", async () => {
+  const { useState } = await import("react");
+  const edited = () => new Blob(["edited"], { type: "image/webp" });
+  return {
+    EDITOR_SHAPES: ["free", "square"],
+    ImageEditorDialog: function Editor({ file, shapes, maxPx, maxBytes, onConfirm, onCancel }) {
+      // The callback from the render that opened the editor: it knows nothing of what came later.
+      const [asOpened] = useState(() => onConfirm);
+      return (
+        <div role="dialog" aria-label="editor">
+          <p>{[file.name, shapes.join("+"), maxPx, maxBytes].join(" ")}</p>
+          <button type="button" onClick={() => onConfirm(edited())}>
+            confirm edit
+          </button>
+          <button type="button" onClick={() => asOpened(edited())}>
+            confirm as opened
+          </button>
+          <button type="button" onClick={onCancel}>
+            cancel edit
+          </button>
+        </div>
+      );
+    },
+  };
+});
+
 const CATEGORIES = [
   { id: 1, name: "موبايلات", icon: "phones", position: 1 },
   { id: 2, name: "أجهزة", icon: "appliances", position: 2 },
@@ -67,8 +94,10 @@ const open = (path = "/market/new") =>
 
 const photo = () => new File(["jpg"], "a.jpg", { type: "image/jpeg" });
 
-async function fillNew() {
-  fireEvent.change(screen.getByTestId("listing-photos-gallery"), { target: { files: [photo()] } });
+async function fillNew(photos = 1) {
+  fireEvent.change(screen.getByTestId("listing-photos-gallery"), {
+    target: { files: Array.from({ length: photos }, photo) },
+  });
   expect(await screen.findByText(S.listingFormCover)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(S.listingFormTitle), { target: { value: "غسالة توشيبا" } });
   fireEvent.click(screen.getByRole("radio", { name: "أجهزة" }));
@@ -83,7 +112,8 @@ beforeEach(() => {
   __resetListingCategoriesForTest();
   session.signIn({ token: "t", user: testUser() });
   FakeXhr.install();
-  URL.createObjectURL = vi.fn(() => "blob:preview");
+  let previews = 0;
+  URL.createObjectURL = vi.fn(() => `blob:${++previews}`);
   URL.revokeObjectURL = vi.fn();
 });
 
@@ -245,6 +275,62 @@ describe("ListingForm", () => {
     await waitFor(() => expect(FakeXhr.last).toBeDefined());
     // Photo 13 moved first, then the second (12) was removed.
     expect(FakeXhr.last.body.getAll("images[]")).toEqual(["13"]);
+  });
+
+  it("uploads the picked photos as they are when the editor is never opened", async () => {
+    mockApi();
+    open();
+    await screen.findByRole("radio", { name: "أجهزة" });
+    await fillNew(2);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(submitButton());
+    await waitFor(() => expect(FakeXhr.last).toBeDefined());
+    expect(FakeXhr.last.body.getAll("images[]").map((b) => b.size)).toEqual(["webp".length, "webp".length]);
+  });
+
+  it("edits a new photo from its original file, and only new ones", async () => {
+    mockApi();
+    open("/market/7/edit");
+    await screen.findByText(S.listingFormCover);
+    fireEvent.change(screen.getByTestId("listing-photos-gallery"), { target: { files: [photo(), photo()] } });
+    const edit = await screen.findByRole("button", { name: S.listingFormEditPhoto("٢") });
+    // Photo 1 is already on the server.
+    expect(screen.queryByRole("button", { name: S.listingFormEditPhoto("١") })).not.toBeInTheDocument();
+
+    fireEvent.click(edit);
+    expect(screen.getByRole("dialog")).toHaveTextContent("a.jpg free+square 1280 5000000");
+    fireEvent.click(screen.getByRole("button", { name: "confirm edit" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(edit.querySelector("img")).toHaveAttribute("src", "blob:3");
+    expect(URL.revokeObjectURL.mock.calls).toEqual([["blob:1"]]);
+
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormEditPhoto("٣") }));
+    fireEvent.click(screen.getByRole("button", { name: "cancel edit" }));
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: S.listingFormSave }));
+    fireEvent.click(await screen.findByRole("button", { name: S.listingFormReviewConfirm }));
+    await waitFor(() => expect(FakeXhr.last).toBeDefined());
+    const [kept, edited, untouched] = FakeXhr.last.body.getAll("images[]");
+    expect(kept).toBe("12");
+    expect([edited.size, untouched.size]).toEqual(["edited".length, "webp".length]);
+    // Too late to edit: these photos are on their way.
+    expect(edit).toBeDisabled();
+  });
+
+  it("keeps a photo picked while the editor was open", async () => {
+    mockApi();
+    open("/market/7/edit");
+    await screen.findByText(S.listingFormCover);
+    const pick = () => fireEvent.change(screen.getByTestId("listing-photos-gallery"), { target: { files: [photo()] } });
+    pick();
+    const edit = await screen.findByRole("button", { name: S.listingFormEditPhoto("٢") });
+    fireEvent.click(edit);
+    pick();
+    await screen.findByRole("button", { name: S.listingFormEditPhoto("٣") });
+    fireEvent.click(screen.getByRole("button", { name: "confirm as opened" }));
+    expect(screen.getByRole("button", { name: S.listingFormEditPhoto("٣") })).toBeInTheDocument();
+    expect(edit.querySelector("img")).toHaveAttribute("src", "blob:3");
   });
 
   it("says when a picked file is not a picture", async () => {
