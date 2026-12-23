@@ -11,6 +11,8 @@ import { S } from "./lib/strings";
 import { MessageBox, ScreenTitle } from "./components/ui.jsx";
 import { routes, guarded, TAB_PATHS } from "./routes.jsx";
 import Welcome, { welcomeDone } from "./features/welcome/Welcome.jsx";
+import Guide from "./features/guide/Guide";
+import { guideSeen } from "./lib/guide";
 import { SupportPromptHost } from "./features/support/SupportPromptSheet.jsx";
 
 function Shell() {
@@ -20,6 +22,11 @@ function Shell() {
   const online = useOnline();
   // Welcome once, on the first visit to the start page only: a shared deep link opens directly.
   const [showWelcome, setShowWelcome] = useState(() => !welcomeDone() && pathname === "/");
+  // The user guide once, after Welcome, by the same rule. «عندي حساب» on Welcome waits for it.
+  const [showGuide, setShowGuide] = useState(() => !guideSeen() && pathname === "/");
+  const [loginNext, setLoginNext] = useState(false);
+  // A notification opened another screen meanwhile: that comes first, the guide waits for the next start.
+  if (showGuide && pathname !== "/") setShowGuide(false);
   const showTabs = TAB_PATHS.includes(pathname);
   // The story viewer replaces its URL as it moves between authors: that is one screen, kept mounted.
   const screenKey = pathname.startsWith("/stories/") ? "/stories" : pathname;
@@ -35,7 +42,20 @@ function Shell() {
       <Welcome
         onDone={(login) => {
           setShowWelcome(false);
-          if (login) nav("/login", { state: { from: "/" } });
+          if (login && showGuide) setLoginNext(true);
+          else if (login) nav("/login", { state: { from: "/" } });
+        }}
+      />
+    );
+  }
+
+  if (showGuide) {
+    return (
+      <Guide
+        source="start"
+        onDone={() => {
+          setShowGuide(false);
+          if (loginNext) nav("/login", { state: { from: "/" } });
         }}
       />
     );

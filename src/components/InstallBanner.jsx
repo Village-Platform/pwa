@@ -95,7 +95,8 @@ export default function InstallBanner({ force = false, userAgent = ua }) {
   );
 }
 
-function IosInstall({ browser }) {
+/** The steps for this iPhone browser. `url`: what «copy link» copies, when it is not this page. */
+export function IosInstall({ browser, url }) {
   const steps = IOS_STEPS[browser];
   if (!steps) {
     // In-app browsers and old iOS: only Safari can install, so hand the link over.
@@ -103,7 +104,7 @@ function IosInstall({ browser }) {
       <>
         <p className="text-sm mt-2">{browser === "inapp" ? S.installInApp : S.installOldIos}</p>
         {browser === "inapp" && <p className="text-xs text-muted mt-1">{S.installInAppTip}</p>}
-        <GoldButton className="mt-3 w-full flex items-center justify-center gap-2" onClick={copyLink}>
+        <GoldButton className="mt-3 w-full flex items-center justify-center gap-2" onClick={() => copyLink(url)}>
           <Icon name="copy" size={18} /> {S.copyLink}
         </GoldButton>
       </>
@@ -130,8 +131,7 @@ function IosInstall({ browser }) {
   );
 }
 
-async function copyLink() {
-  const url = location.href;
+async function copyLink(url = location.href) {
   try {
     await navigator.clipboard.writeText(url);
     toast(S.linkCopied);

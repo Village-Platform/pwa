@@ -36,6 +36,8 @@ export type AnalyticsEvent =
   | "story_posted"
   /** The story viewer opened, once per visit; `own`: on the user's own story. */
   | "story_opened"
+  /** The user guide closed; `result`: finished | skipped, `page`: the page it closed on, `source`: start | settings. */
+  | "guide_closed"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;

@@ -54,6 +54,7 @@ export default function Settings() {
           <MenuRow icon="palette" label={S.appearanceMenu} onClick={() => setThemeOpen(true)} />
           {/* Stands in for Android's «قيّم التطبيق» on the web. */}
           <MenuRow icon="android" label={S.androidApp} href={PLAY_URL} />
+          <MenuRow icon="article" label={S.guideTitle} onClick={() => nav("/guide")} />
           <MenuRow icon="info" label={S.aboutApp} onClick={() => setAbout(true)} />
         </Group>
         {hasReachUs && (

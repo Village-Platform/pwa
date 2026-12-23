@@ -529,6 +529,7 @@ describe("StoryViewer", () => {
 describe("StoryViewer in the app", () => {
   const start = (path: string) => {
     localStorage.setItem("aghour.welcomeDone", "1");
+    localStorage.setItem("aghour.guideSeen", "1");
     session.signIn({ token: "t", user: testUser() });
     vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
     window.scrollTo = () => {};

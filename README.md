@@ -192,8 +192,8 @@ own chunks.
 create a key pair under Cloud Messaging → Web Push certificates for `VITE_FIREBASE_VAPID_KEY`.
 
 **Analytics** (`src/lib/analytics.ts`): screen views, login, sign-up, search, share, contacting a firm
-(call, WhatsApp, map), opening a notification, submitting a firm or article and
-turning push on. Users are tagged by numeric id and role only. Errors (uncaught errors, unhandled promise
+(call, WhatsApp, map), opening a notification, submitting a firm or article,
+turning push on, and finishing or skipping the user guide. Users are tagged by numeric id and role only. Errors (uncaught errors, unhandled promise
 rejections and crashes caught by the error boundary) go to Analytics as `exception` events, because
 Crashlytics has no web SDK.
 
