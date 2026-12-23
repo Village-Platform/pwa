@@ -154,7 +154,8 @@ describe("timing and text", () => {
 
   it("shrinks down to the floor", () => {
     expect(shrunkFraction(0.044)).toBeCloseTo(0.0396);
-    expect(shrunkFraction(0.036)).toBeNull();
+    expect(shrunkFraction(0.036)).toBe(0.034);
+    expect(shrunkFraction(0.034)).toBeNull();
   });
 
   it("counts trimmed code points", () => {

@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoriesFeed, Story } from "@/api/types";
 import { session } from "@/lib/session";
-import { __setStoriesForTest, removeStoryLocally, resetStories, useStories } from "@/lib/stories/store";
+import { __setStoriesForTest, reloadFresh, removeStoryLocally, resetStories, useStories } from "@/lib/stories/store";
 import { json, testUser } from "../../helpers";
 
 const story = (id: number): Story => ({
@@ -87,5 +87,69 @@ describe("stories store", () => {
     const { result } = renderHook(() => useStories());
     act(() => session.signIn({ token: "other", user: testUser({ id: 9 }) }));
     expect(result.current.feed).toBeNull();
+  });
+
+  /** Each request stays open until the test answers it. */
+  function heldRequests() {
+    const answers: ((r: Response) => void)[] = [];
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const answer = async (index: number, body: StoriesFeed) => {
+      await vi.waitFor(() => expect(answers.length).toBeGreaterThan(index));
+      answers[index](json(200, body));
+    };
+    return { spy, answer };
+  }
+  const ids = (f: StoriesFeed | null) => f?.data.flatMap((g) => g.stories.map((s) => s.id));
+  const without1: StoriesFeed = { ...feed, data: [{ ...feed.data[0], stories: [story(2)] }, feed.data[1]] };
+
+  it("does not let an older answer bring a removed story back", async () => {
+    __setStoriesForTest(feed);
+    const { spy, answer } = heldRequests();
+    const { result } = renderHook(() => useStories());
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.reload();
+    });
+    act(() => removeStoryLocally(1));
+    await act(() => answer(0, feed));
+    expect(ids(result.current.feed)).toEqual([2, 3]);
+    expect(result.current.loading).toBe(true);
+    await act(async () => {
+      await answer(1, without1);
+      await pending;
+    });
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(ids(result.current.feed)).toEqual([2, 3]);
+    expect(result.current.loading).toBe(false);
+  });
+
+  it("asks again for a fresh reload while a request is on its way, once for all callers", async () => {
+    const { spy, answer } = heldRequests();
+    const { result } = renderHook(() => useStories());
+    let done = 0;
+    let fresh!: Promise<unknown>;
+    act(() => {
+      result.current.reload();
+      fresh = Promise.all([reloadFresh().then(() => done++), reloadFresh().then(() => done++)]);
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+    await act(() => answer(0, feed));
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    expect(done).toBe(0);
+    await act(async () => {
+      await answer(1, without1);
+      await fresh;
+    });
+    expect(done).toBe(2);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(ids(result.current.feed)).toEqual([2, 3]);
+  });
+
+  it("asks at once for a fresh reload when nothing is on its way", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, feed));
+    const { result } = renderHook(() => useStories());
+    await act(() => reloadFresh());
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(result.current.feed).toEqual(feed);
   });
 });

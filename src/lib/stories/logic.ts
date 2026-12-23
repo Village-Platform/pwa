@@ -111,11 +111,9 @@ export function storyTextFraction(length: number, hasImage: boolean) {
   return hasImage ? Math.min(fraction, 0.06) : fraction;
 }
 
-/** The next size to try when the text does not fit, or null when it may not get smaller. */
-export function shrunkFraction(fraction: number): number | null {
-  const next = fraction * 0.9;
-  return next >= MIN_FRACTION ? next : null;
-}
+/** The next size to try when the text does not fit, never under the floor; null when already there. */
+export const shrunkFraction = (fraction: number): number | null =>
+  fraction > MIN_FRACTION ? Math.max(fraction * 0.9, MIN_FRACTION) : null;
 
 /** Code points after trimming, as Android counts them. */
 export const storyLength = (text: string) => [...text.trim()].length;

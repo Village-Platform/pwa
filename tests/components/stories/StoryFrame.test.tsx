@@ -65,7 +65,7 @@ describe("StoryFrame", () => {
     let width = 400;
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
     vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
-    // The text is as tall as ten of its lines' font size: it fits 100px only at 10px or less.
+    // The text is as tall as ten of its lines' font size: it fits 100px only at 25px or less.
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
       return parseFloat(this.style.fontSize) * 4;
     });
@@ -76,5 +76,13 @@ describe("StoryFrame", () => {
     width = 200;
     act(() => resize());
     expect(parseFloat(text.style.fontSize)).toBeCloseTo(15);
+  });
+
+  it("stops at the floor size when the text never fits", () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(1000);
+    render(<StoryFrame text="x" background="green" />);
+    expect(parseFloat(screen.getByText("x").style.fontSize)).toBeCloseTo(0.034 * 400);
   });
 });
