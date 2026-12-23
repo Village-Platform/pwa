@@ -24,3 +24,13 @@ const height = () => {
 export function useVisualViewportHeight(): number {
   return useSyncExternalStore(subscribe, height);
 }
+
+/** More than a browser's own toolbars take when they slide in, less than any on-screen keyboard. */
+const KEYBOARD_MIN_PX = 150;
+
+const keyboardOpen = () => (document.documentElement.clientHeight || window.innerHeight) - height() > KEYBOARD_MIN_PX;
+
+/** The on-screen keyboard covers part of the page: what is left to see is clearly less than its height. */
+export function useKeyboardOpen(): boolean {
+  return useSyncExternalStore(subscribe, keyboardOpen);
+}

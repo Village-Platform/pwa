@@ -9,6 +9,7 @@ import { toast } from "../../components/Toast.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
 import { Dialog, Modal } from "../../components/ui.jsx";
 import { track } from "../../lib/analytics";
+import { backOr } from "../../lib/backOr";
 import { relativeTime } from "../../lib/format";
 import { prefersReducedMotion } from "../../lib/motion";
 import { useSession } from "../../lib/session";
@@ -113,18 +114,16 @@ export default function StoryViewer() {
   const story = group?.stories[view!.pos.story];
   const userId = user?.id ?? null;
 
-  /** No story to open: an unknown author, or a feed that did not load. */
+  /** A feed that did not load. */
   const goHome = () => {
     left.current = true;
     nav("/", { replace: true });
   };
-  /** The user closes the viewer. Opened directly, there is no page of ours to go back to. */
+  /** Leaves the viewer: the user closed it, or there is nothing (more) to show. */
   const close = () => {
     if (left.current) return;
-    if (window.history.state?.idx > 0) {
-      left.current = true;
-      nav(-1);
-    } else goHome();
+    left.current = true;
+    backOr(nav);
   };
 
   const mounted = useRef(true);
@@ -164,7 +163,7 @@ export default function StoryViewer() {
     } else {
       const groups = storyRow(feed, userId, seen, Date.now()).flatMap((i) => (i.kind === "group" ? [i.group] : []));
       const at = groups.findIndex((g) => g.author.id === Number(authorId));
-      if (at < 0) return goHome();
+      if (at < 0) return close();
       const pos = { group: at, story: startIndex(groups[at], seen) };
       setView({ feed, groups, pos, order: groups.map((g) => g.author.id) });
     }
@@ -325,9 +324,13 @@ export default function StoryViewer() {
   }, []);
 
   const sample = (e: ReactPointerEvent): Sample => ({ time: e.timeStamp, x: e.clientX, y: e.clientY });
-  const release = () => {
+  const endGesture = () => {
     gesture.current = null;
     setHeld(false);
+  };
+  /** The press ended without closing: the page goes back into place. */
+  const release = () => {
+    endGesture();
     setDragY(0);
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -348,7 +351,7 @@ export default function StoryViewer() {
   const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
-    release();
+    endGesture();
     const at = sample(e);
     const box = e.currentTarget.getBoundingClientRect();
     const dx = at.x - g.start.x;
@@ -356,6 +359,9 @@ export default function StoryViewer() {
     const from = g.trail.find((s) => at.time - s.time <= VELOCITY_WINDOW_MS) ?? at;
     const ms = at.time - from.time;
     const velocity = ms > 0 ? { x: (at.x - from.x) / ms, y: (at.y - from.y) / ms } : { x: 0, y: 0 };
+    // Closing takes a moment: the page stays where it was dragged to instead of springing back.
+    if (g.axis === "y" && dy > 0 && shouldDismiss(dy, velocity.y, box.height)) return close();
+    setDragY(0);
     if (!g.axis) {
       if (at.time - g.start.time >= TAP_MS) return;
       const action = tapAction(at.x - box.left, box.width);
@@ -364,7 +370,7 @@ export default function StoryViewer() {
       const flung = Math.abs(velocity.x) > SWIPE_VELOCITY && Math.sign(velocity.x) === Math.sign(dx);
       // As the photo viewer pages: the finger moving right brings the next one, from the left.
       if (flung || Math.abs(dx) > SWIPE_DISTANCE * box.width) goAuthor(dx > 0);
-    } else if (dy > 0 && shouldDismiss(dy, velocity.y, box.height)) close();
+    }
   };
 
   const canDelete = !!story?.can?.destroy;

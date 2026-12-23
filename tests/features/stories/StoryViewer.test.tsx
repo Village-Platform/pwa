@@ -480,6 +480,16 @@ describe("StoryViewer", () => {
     await waitFor(() => shows(1));
   });
 
+  it("asks for the feed on arrival, and again for another account", async () => {
+    const load = vi.spyOn(Api, "stories").mockResolvedValue(feed());
+    open();
+    await waitFor(() => shows(1));
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(async () => session.signIn({ token: "t", user: testUser() }));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    shows(1);
+  });
+
   it("goes Home when the feed does not load", async () => {
     vi.spyOn(Api, "stories").mockRejectedValue(new Error("offline"));
     open();
@@ -561,6 +571,25 @@ describe("StoryViewer in the app", () => {
   it("goes back to Home after the last story", async () => {
     await fromHome();
     key("ArrowLeft");
+    await backOnFirstEntry();
+  });
+
+  it("goes back, adding no second Home, for an author who has gone", async () => {
+    start("");
+    preset(three());
+    render(<App />);
+    await screen.findByRole("button", { name: S.storyOfNew("منى") });
+    act(() => {
+      window.history.pushState({ idx: 1, key: "stale", usr: null }, "", `${import.meta.env.BASE_URL}stories/99`);
+      window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+    });
+    await backOnFirstEntry();
+  });
+
+  it("stays where it was swiped to while closing", async () => {
+    await fromHome();
+    drag(0, 300);
+    expect(stage().closest<HTMLElement>("[style*='translateY']")?.style.transform).toBe("translateY(300px)");
     await backOnFirstEntry();
   });
 

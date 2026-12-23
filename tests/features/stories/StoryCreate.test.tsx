@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import App from "@/App.jsx";
 import type { StoriesMeta } from "@/api/types";
 import ToastHost from "@/components/Toast.jsx";
 import StoryCreate from "@/features/stories/StoryCreate";
@@ -12,7 +13,7 @@ import { __setStoriesForTest } from "@/lib/stories/store";
 import { S } from "@/lib/strings";
 import { FakeXhr, json, testUser } from "../../helpers";
 
-vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({ track: vi.fn(), trackScreen: vi.fn() }));
 
 const picture = new Blob(["x"], { type: "image/jpeg" });
 const editor = vi.fn();
@@ -322,20 +323,88 @@ describe("StoryCreate", () => {
     expect(leaveDialog()).toBeNull();
   });
 
-  it("closes the leave dialog when the daily limit arrives", async () => {
+  const dailyLimit = {
+    error: { code: "story_daily_limit", message: "x", details: { next_post_at: "2099-01-01T00:00:00Z" } },
+  };
+
+  it("shows the upload's progress and ignores the close button while posting", async () => {
+    await open();
+    await type("أهلا");
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    await click(S.storyPost);
+    act(() => FakeXhr.last!.progress(1, 2));
+    expect(screen.getByRole("progressbar", { name: S.storyUploading })).toHaveAttribute("aria-valuenow", "50");
+    await click(S.storyClose);
+    expect(leaveDialog()).toBeNull();
+    expect(box().value).toBe("أهلا");
+    act(() => FakeXhr.last!.respond(403, dailyLimit));
+    await tick();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    await back();
+    expect(onHome()).toBe(true);
+  });
+
+  it("stays on the page on Back while posting, and still finishes", async () => {
     await open();
     await type("أهلا");
     await click(S.storyPost);
-    await click(S.storyClose);
-    expect(leaveDialog()).toBeInTheDocument();
-    const at = new Date(Date.now() + 3_600_000).toISOString();
-    act(() =>
-      FakeXhr.last!.respond(403, { error: { code: "story_daily_limit", message: "x", details: { next_post_at: at } } }),
-    );
+    for (let i = 0; i < 2; i++) {
+      await back();
+      expect(leaveDialog()).toBeNull();
+      expect(box().value).toBe("أهلا");
+    }
+    act(() => FakeXhr.last!.respond(201, { data: { id: 5 } }));
+    await waitFor(() => expect(onHome()).toBe(true));
+    expect(screen.getByRole("status")).toHaveTextContent(S.storyPosted);
+  });
+
+  it("makes room for the keyboard and keeps the frame readable", async () => {
+    vi.stubGlobal("innerHeight", 800);
+    const viewport = Object.assign(new EventTarget(), { height: 800, scale: 1 });
+    vi.stubGlobal("visualViewport", viewport);
+    await open();
+    await type("a".repeat(250));
+    const rows = () => [
+      screen.queryByRole("radiogroup"),
+      screen.queryByRole("button", { name: S.listingFormAddPhoto }),
+      screen.queryByText(S.storyNotice),
+    ];
+    const preview = () => screen.getByTestId("story-preview");
+    for (const row of rows()) expect(row).toBeInTheDocument();
+    expect(preview().style.minWidth).toBe("");
+
+    viewport.height = 420;
+    act(() => void viewport.dispatchEvent(new Event("resize")));
+    for (const row of rows()) expect(row).toBeNull();
+    expect(preview().style.minWidth).toBe("200px");
+    expect(screen.getByTestId("story-counter")).toBeInTheDocument();
+    expect(postButton()).toBeEnabled();
+
+    viewport.height = 800;
+    act(() => void viewport.dispatchEvent(new Event("resize")));
+    for (const row of rows()) expect(row).toBeInTheDocument();
+    expect(preview().style.minWidth).toBe("");
+    vi.unstubAllGlobals();
+  });
+
+  it("goes back to the Home it came from after posting, adding no second one", async () => {
+    localStorage.setItem("aghour.welcomeDone", "1");
+    fetchSpy.mockImplementation(() => new Promise(() => {}));
+    window.scrollTo = () => {};
+    window.history.replaceState(null, "", import.meta.env.BASE_URL);
+    __setStoriesForTest({ data: [], meta });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: S.storyYours }));
     await tick();
-    expect(leaveDialog()).toBeNull();
-    await back();
-    expect(onHome()).toBe(true);
+    expect(window.history.state.idx).toBe(1);
+    await type("أهلا");
+    created();
+    await click(S.storyPost);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(import.meta.env.BASE_URL);
+      expect(window.history.state.idx).toBe(0);
+    });
+    expect(window.history.state.storyDraft).toBeUndefined();
   });
 
   it("goes Home when the page was opened directly", async () => {

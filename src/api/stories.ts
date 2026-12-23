@@ -10,12 +10,15 @@ export const stories = {
     return { data, meta: meta ?? { can_post: false, next_post_at: null } };
   },
   /** Today's story: text (1 to 280 characters) over a background, optionally with a picture up to 2 MB. */
-  createStory: async ({ text, background, image }: { text: string; background: string; image?: Blob }) => {
+  createStory: async (
+    { text, background, image }: { text: string; background: string; image?: Blob },
+    onProgress?: (fraction: number) => void,
+  ) => {
     const form = new FormData();
     form.append("story[text]", text.trim());
     form.append("story[background]", background);
     if (image) form.append("story[image]", image, imageFileName(image, "story"));
-    return (await upload<Envelope<Story>>("stories", { form })).data;
+    return (await upload<Envelope<Story>>("stories", { form, onProgress })).data;
   },
   deleteStory: (id: number) => api<null>(`stories/${id}`, { method: "DELETE" }),
   reportStory: (id: number, reason: StoryReportReason, note?: string | null) =>

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { progressOf } from "../../lib/stories/logic";
 
+/** The most one frame counts for: a gap without frames (a blocking dialog, a covered window) is not watching. */
+const MAX_FRAME_MS = 100;
+
 interface Options {
   durationMs: number;
   /** False keeps the elapsed time until it is true again. */
@@ -29,7 +32,7 @@ export function useStoryTimer({ durationMs, playing, key, onDone }: Options): nu
     let last = performance.now();
     const count = () => {
       const now = performance.now();
-      current.elapsed += now - last;
+      current.elapsed += Math.min(now - last, MAX_FRAME_MS);
       last = now;
     };
     let frame = requestAnimationFrame(function tick() {

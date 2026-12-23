@@ -8,6 +8,7 @@ import { StoryFrame } from "../../components/stories/StoryFrame";
 import { toast } from "../../components/Toast.jsx";
 import { Dialog, GoldButton } from "../../components/ui.jsx";
 import { track } from "../../lib/analytics";
+import { backOr } from "../../lib/backOr";
 import { arabicNumber, clockTime } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { STORY_BACKGROUNDS, storyGradient } from "../../lib/stories/backgrounds";
@@ -15,9 +16,11 @@ import { clampStoryText, counterText, nextPostAtOf, storyLength, storyTextFracti
 import { reloadFresh, useStories } from "../../lib/stories/store";
 import { S } from "../../lib/strings";
 import { useBackToClose } from "../../lib/useBackToClose";
-import { useVisualViewportHeight } from "../../lib/useVisualViewportHeight";
+import { useKeyboardOpen, useVisualViewportHeight } from "../../lib/useVisualViewportHeight";
 
 const PHOTO_PX = 1920;
+/** The narrowest the frame gets above the keyboard, so the text stays readable. */
+const MIN_TYPING_WIDTH = 200;
 /** The server refuses a bigger story picture. */
 const PHOTO_MAX_BYTES = 2_000_000;
 
@@ -27,11 +30,14 @@ export default function StoryCreate() {
   const { user } = useSession();
   const { feed, reload } = useStories();
   const height = useVisualViewportHeight();
+  const typing = useKeyboardOpen();
   const [text, setText] = useState("");
   const [background, setBackground] = useState(STORY_BACKGROUNDS[0]);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [picked, setPicked] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  /** 0..1 of the upload. */
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<unknown>(null);
   const [limitAt, setLimitAt] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -94,11 +100,9 @@ export default function StoryCreate() {
     afterDrop.current = action;
     dropEntry.current();
   };
-  // Opened directly, there is no page of ours to go back to.
   const goBack = () => {
     left.current = true;
-    if (window.history.state?.idx > 0) nav(-1);
-    else nav("/", { replace: true });
+    backOr(nav);
   };
   const leave = () => withoutEntry(goBack);
   const close = () => (dirty ? setAsking(true) : leave());
@@ -113,9 +117,12 @@ export default function StoryCreate() {
     afterDrop.current = null;
     if (action) return action();
     if (left.current) return;
-    if (!asking && !dirty) return goBack();
-    // Back asks about the draft; with the question already up, it means staying.
-    setAsking(!asking);
+    // A story on its way cannot be discarded: stay, without asking.
+    if (!sending.current) {
+      if (!asking && !dirty) return goBack();
+      // Back asks about the draft; with the question already up, it means staying.
+      setAsking(!asking);
+    }
     setArming((n) => n + 1);
   };
 
@@ -130,16 +137,16 @@ export default function StoryCreate() {
     if (sending.current || !text.trim()) return;
     sending.current = true;
     setBusy(true);
+    setProgress(0);
     setError(null);
     try {
-      await Api.createStory({ text, background, image: photo ?? undefined });
+      await Api.createStory({ text, background, image: photo ?? undefined }, setProgress);
       track("story_posted", { has_image: !!photo });
       toast(S.storyPosted);
       // Reload after leaving: the new feed says today's story is used, which this page would show.
       if (mounted.current) {
         withoutEntry(() => {
-          left.current = true;
-          nav("/", { replace: true });
+          goBack();
           void reloadFresh();
         });
       } else void reloadFresh();
@@ -147,7 +154,6 @@ export default function StoryCreate() {
       const at = nextPostAtOf(e);
       if (at) {
         setLimitAt(at);
-        setAsking(false);
         void reloadFresh();
       } else setError(e);
       sending.current = false;
@@ -163,7 +169,13 @@ export default function StoryCreate() {
     <div className="fixed inset-x-0 top-0 z-30 mx-auto flex max-w-xl flex-col bg-page pt-safe" style={{ height }}>
       {held && ready && !picked && <DraftEntry key={arming} drop={dropEntry} onGone={onEntryGone} />}
       <header className="flex h-[60px] shrink-0 items-center gap-2 px-2">
-        <button type="button" onClick={close} aria-label={S.storyClose} className="rounded-full p-2 active:bg-surface2">
+        <button
+          type="button"
+          onClick={close}
+          disabled={busy}
+          aria-label={S.storyClose}
+          className="rounded-full p-2 active:bg-surface2 disabled:opacity-50"
+        >
           <Icon name="close" />
         </button>
         <h1 className="min-w-0 flex-1 truncate text-[22px] font-black">{S.storyCreateTitle}</h1>
@@ -173,6 +185,18 @@ export default function StoryCreate() {
           </GoldButton>
         )}
       </header>
+      {busy && (
+        <div
+          role="progressbar"
+          aria-label={S.storyUploading}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+          className="h-1 shrink-0 bg-surface2"
+        >
+          <div className="h-full bg-primary transition-[width]" style={{ width: `${progress * 100}%` }} />
+        </div>
+      )}
 
       {usedUntil ? (
         <p className="grid flex-1 place-items-center px-8 text-center text-muted">
@@ -185,6 +209,7 @@ export default function StoryCreate() {
             background={background}
             photo={photo}
             readOnly={busy}
+            typing={typing}
             onChange={(value) => {
               setText(clampStoryText(value));
               setError(null);
@@ -201,58 +226,53 @@ export default function StoryCreate() {
                 )}
               </div>
             )}
-            <div className="flex min-h-9 items-center gap-2">
-              {!photo && (
-                <div
-                  role="radiogroup"
-                  aria-label={S.storyBackgroundLabel}
-                  className="no-scrollbar flex flex-1 gap-2 overflow-x-auto p-1"
-                >
-                  {STORY_BACKGROUNDS.map((name, i) => (
-                    <button
-                      key={name}
-                      type="button"
-                      role="radio"
-                      aria-checked={name === background}
-                      aria-label={S.storyColor(arabicNumber(i + 1))}
-                      disabled={busy}
-                      onClick={() => setBackground(name)}
-                      className={`size-7 shrink-0 rounded-full ${name === background ? "ring-2 ring-ink ring-offset-2 ring-offset-page" : ""}`}
-                      style={{ background: `linear-gradient(${storyGradient(name).join(", ")})` }}
-                    />
-                  ))}
-                </div>
-              )}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => input.current?.click()}
-                className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-surface2 px-3 py-2 text-sm font-bold"
-              >
-                <Icon name="addPhoto" size={18} />
-                {photo ? S.changePhoto : S.listingFormAddPhoto}
-              </button>
-              {photo && (
+            {!typing && (
+              <div className="flex min-h-9 items-center gap-2">
+                {!photo && (
+                  <div
+                    role="radiogroup"
+                    aria-label={S.storyBackgroundLabel}
+                    className="no-scrollbar flex flex-1 gap-2 overflow-x-auto p-1"
+                  >
+                    {STORY_BACKGROUNDS.map((name, i) => (
+                      <button
+                        key={name}
+                        type="button"
+                        role="radio"
+                        aria-checked={name === background}
+                        aria-label={S.storyColor(arabicNumber(i + 1))}
+                        disabled={busy}
+                        onClick={() => setBackground(name)}
+                        className={`size-7 shrink-0 rounded-full ${name === background ? "ring-2 ring-ink ring-offset-2 ring-offset-page" : ""}`}
+                        style={{ background: `linear-gradient(${storyGradient(name).join(", ")})` }}
+                      />
+                    ))}
+                  </div>
+                )}
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => setPhoto(null)}
-                  className="px-3 py-2 text-sm font-bold text-bad"
+                  onClick={() => input.current?.click()}
+                  className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-surface2 px-3 py-2 text-sm font-bold"
                 >
-                  {S.removePhoto}
+                  <Icon name="addPhoto" size={18} />
+                  {photo ? S.changePhoto : S.listingFormAddPhoto}
                 </button>
-              )}
-              <input
-                ref={input}
-                type="file"
-                accept="image/*"
-                hidden
-                data-testid="story-photo-input"
-                onChange={onFile}
-              />
-            </div>
+                {photo && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPhoto(null)}
+                    className="px-3 py-2 text-sm font-bold text-bad"
+                  >
+                    {S.removePhoto}
+                  </button>
+                )}
+              </div>
+            )}
+            <input ref={input} type="file" accept="image/*" hidden data-testid="story-photo-input" onChange={onFile} />
             <div className="flex items-start gap-2 text-xs text-muted">
-              <p className="flex-1">{S.storyNotice}</p>
+              <p className="flex-1">{!typing && S.storyNotice}</p>
               {counter && <span data-testid="story-counter">{counter}</span>}
             </div>
           </div>
@@ -288,6 +308,23 @@ export default function StoryCreate() {
   );
 }
 
+/** Scrolls the preview so the line being typed shows: a copy of the text up to the caret finds it. */
+function keepCaretInView(scroller: HTMLElement, field: HTMLTextAreaElement) {
+  const copy = document.createElement("div");
+  copy.className = field.className;
+  copy.style.cssText = `position:absolute;visibility:hidden;white-space:pre-wrap;width:${field.clientWidth}px;font-size:${field.style.fontSize}`;
+  copy.dir = field.dir;
+  // The zero-width space gives an empty last line its height.
+  copy.textContent = `${field.value.slice(0, field.selectionEnd)}\u200b`;
+  field.parentElement!.append(copy);
+  const bottom =
+    field.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop + copy.offsetHeight;
+  copy.remove();
+  const line = parseFloat(field.style.fontSize) * 1.5 || 0;
+  if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight;
+  else if (bottom - line < scroller.scrollTop) scroller.scrollTop = bottom - line;
+}
+
 /** The extra history entry held for a draft, so the phone's Back asks before leaving. */
 function DraftEntry({ drop, onGone }: { drop: RefObject<(() => void) | null>; onGone: () => void }) {
   const close = useBackToClose("storyDraft", onGone);
@@ -305,6 +342,8 @@ interface PreviewProps {
   background: string;
   photo: Blob | null;
   readOnly: boolean;
+  /** The keyboard is open: the frame stays readable and the area around it scrolls. */
+  typing: boolean;
   onChange: (value: string) => void;
 }
 
@@ -312,7 +351,8 @@ interface PreviewProps {
  * The story as it will look, with an unseen textarea laid over the drawn text so the user types in
  * place: only its caret and placeholder show. It takes the frame's font size, so the caret lines up.
  */
-function Preview({ text, background, photo, readOnly, onChange }: PreviewProps) {
+function Preview({ text, background, photo, readOnly, typing, onChange }: PreviewProps) {
+  const scroller = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [width, setWidth] = useState(0);
@@ -335,11 +375,18 @@ function Preview({ text, background, photo, readOnly, onChange }: PreviewProps) 
     el.style.fontSize = drawn || `${storyTextFraction(0, !!photo) * width}px`;
     el.style.height = "0px";
     el.style.height = `${el.scrollHeight}px`;
+    if (typing) keepCaretInView(scroller.current!, el);
   });
 
   return (
-    <div className="grid min-h-0 flex-1 place-items-center bg-black [container-type:size]">
-      <div ref={ref} className="relative w-[min(100cqw,calc(100cqh*9/16))]" data-testid="story-preview">
+    // The auto margin centres the frame, and unlike centring leaves all of a taller one scrollable.
+    <div ref={scroller} className="flex min-h-0 flex-1 overflow-y-auto bg-black [container-type:size]">
+      <div
+        ref={ref}
+        className="relative m-auto w-[min(100cqw,calc(100cqh*9/16))] shrink-0"
+        style={{ minWidth: typing ? MIN_TYPING_WIDTH : undefined }}
+        data-testid="story-preview"
+      >
         <StoryFrame text={text} background={background} image={photo} className="w-full" />
         {/* The frame's padding: 0.08 of its width around, 0.12 under text on a photo. */}
         <label
@@ -352,6 +399,7 @@ function Preview({ text, background, photo, readOnly, onChange }: PreviewProps) 
             value={text}
             readOnly={readOnly}
             onChange={(e) => onChange(e.target.value)}
+            onSelect={(e) => typing && keepCaretInView(scroller.current!, e.currentTarget)}
             aria-label={S.storyPlaceholder}
             placeholder={S.storyPlaceholder}
             className="block max-h-full w-full resize-none overflow-hidden bg-transparent text-center font-bold leading-[1.5] text-transparent caret-white outline-hidden wrap-anywhere placeholder:text-white/70"

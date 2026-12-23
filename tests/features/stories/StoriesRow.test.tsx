@@ -74,7 +74,7 @@ describe("StoriesRow", () => {
     );
     const view = render(tree(true));
     fireEvent.click(screen.getByText("load"));
-    expect(screen.getByLabelText(S.loading)).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: S.loading })).toBeInTheDocument();
     await waitFor(() => expect(fetchSpy).toHaveBeenCalled());
     await act(async () => fail());
     await waitFor(() => expect(screen.queryByLabelText(S.loading)).toBeNull());

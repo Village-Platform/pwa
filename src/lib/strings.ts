@@ -935,6 +935,7 @@ export const S = {
   storyPostFailed: "القصة ماتنشرتش. جرّب تاني.",
   storyColor: (n: string) => `لون ${n}`,
   storyBackgroundLabel: "لون الخلفية",
+  storyUploading: "بنرفع القصة",
   storyLeaveTitle: "تسيب القصة؟",
   storyLeaveBody: "اللي كتبته هيتمسح.",
   storyLeaveDiscard: "اسيبها",

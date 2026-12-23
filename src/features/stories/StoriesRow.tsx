@@ -46,7 +46,7 @@ export default function StoriesRow() {
   if (!feed) {
     if (!loading || loadedOnce) return null;
     return (
-      <div className={ROW} aria-label={S.loading}>
+      <div className={ROW} role="status" aria-label={S.loading}>
         {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className="size-16 shrink-0 animate-pulse rounded-full bg-surface2" />
         ))}

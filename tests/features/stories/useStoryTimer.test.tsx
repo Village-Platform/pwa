@@ -54,6 +54,22 @@ describe("useStoryTimer", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it("counts a gap without frames as at most 100ms", () => {
+    vi.useRealTimers();
+    let now = 0;
+    let frame: FrameRequestCallback = () => {};
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => ((frame = callback), 1));
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+    const { result, onDone } = start();
+    now = 60_000;
+    act(() => frame(now));
+    expect(result.current).toBeCloseTo(0.02);
+    expect(onDone).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
   it("never finishes while not playing", () => {
     const { result, onDone } = start(false);
     run(60_000);
