@@ -87,7 +87,7 @@ afterEach(() => {
   setConfig(null);
 });
 
-describe("Home food delivery", () => {
+describe("Home food ordering", () => {
   it("is not on Home while food is off", async () => {
     setConfig({ features: {}, dorfsys_api_url: URL });
     open();

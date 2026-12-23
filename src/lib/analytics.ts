@@ -30,7 +30,7 @@ export type AnalyticsEvent =
   | "listing_contact"
   | "listing_created"
   | "listing_sold"
-  /** Food delivery opened; `entry`: home_card | home_order | home_cart | explore | firm. */
+  /** Food ordering opened; `entry`: home_card | home_order | home_cart | explore | firm. */
   | "food_opened"
   | "exception";
 

@@ -124,6 +124,12 @@ export const cartStore = {
     return "added";
   },
 
+  /** The cart becomes exactly `lines` from `restaurant` (ordering a past order again), whatever it held. */
+  replace(restaurant: FoodRestaurant, lines: CartLine[]) {
+    flagged = new Set();
+    write(withRestaurant(restaurant, lines));
+  },
+
   /** New fees or name from the restaurant just opened, if it is the cart's. */
   updateRestaurant(restaurant: FoodRestaurant) {
     if (!cart || cart.restaurantSlug !== restaurant.slug) return;

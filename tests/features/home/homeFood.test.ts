@@ -63,4 +63,23 @@ describe("foodStrip", () => {
     expect(foodStrip({ ordering: true, signedIn: true, order: null, cart: null })).toBeNull();
     expect(foodStrip({ ordering: true, signedIn: false, order: null, cart: null })).toBeNull();
   });
+
+  it("keeps a way into food on screen when asked, under the order and the cart", () => {
+    const o = order();
+    const entry = { kind: "entry" };
+    expect(foodStrip({ ordering: true, signedIn: true, order: null, cart: null, standingEntry: true })).toEqual(entry);
+    // Browsing only: no cart or order to show, the way in still is.
+    expect(foodStrip({ ordering: false, signedIn: false, order: null, cart: cart(1), standingEntry: true })).toEqual(
+      entry,
+    );
+    expect(foodStrip({ ordering: true, signedIn: true, order: o, cart: null, standingEntry: true })).toEqual({
+      kind: "order",
+      order: o,
+    });
+    expect(
+      foodStrip({ ordering: true, signedIn: false, order: null, cart: cart(2), standingEntry: true }),
+    ).toMatchObject({
+      kind: "cart",
+    });
+  });
 });

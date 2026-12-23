@@ -104,7 +104,7 @@ describe("HomeBanners", () => {
     expect(screen.getByTestId("where").textContent).toBe("/");
   });
 
-  it("shows a food banner untappable while food delivery is off or unknown", () => {
+  it("shows a food banner untappable while food ordering is off or unknown", () => {
     show([banner({ destination: "food" })]);
     expect(screen.getByRole("img", { name: "عرض" })).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
