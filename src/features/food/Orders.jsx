@@ -83,9 +83,12 @@ function OrderRow({ order, onClick, onReorder, reordering, reorderDisabled }) {
         <div className="flex-1 min-w-0 space-y-1">
           <p className="font-bold text-[15px] truncate">{order.restaurant_name}</p>
           <p className="text-[13px] text-muted">{relativeTime(order.created_at)}</p>
-          <p className="text-sm">{egp(order.total_cents)}</p>
+          <p className="text-sm">
+            {egp(order.total_cents)}
+            {order.order_type && <span className="text-muted"> · {S.foodOrderType[order.order_type]}</span>}
+          </p>
         </div>
-        <Badge tone={statusTone(order.status)}>{statusLabel(order.status)}</Badge>
+        <Badge tone={statusTone(order.status)}>{statusLabel(order.status, order.order_type)}</Badge>
         <Icon name="chevron" size={20} className="text-muted" />
       </button>
       {isFinal(order.status) && (

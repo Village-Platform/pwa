@@ -9,7 +9,7 @@ import {
   tracking,
 } from "../../lib/food/dorfsys";
 import { onFoodOrderUpdate } from "../../lib/food/orderUpdates";
-import { OUT_FOR_DELIVERY, isFinal } from "../../lib/food/status";
+import { hasDriver, isFinal } from "../../lib/food/status";
 import { S } from "../../lib/strings";
 
 /** How often the order is asked for while the screen is visible, and the driver while on the way. */
@@ -140,7 +140,7 @@ export function useOrderWatch(token: string) {
   }, [token, refresh]);
 
   // The driver, while out for delivery and visible. Leaving that status forgets the driver.
-  const out = state.order?.status === OUT_FOR_DELIVERY;
+  const out = state.order != null && hasDriver(state.order);
   const visible = usePageVisible();
   useEffect(() => {
     if (!out) {

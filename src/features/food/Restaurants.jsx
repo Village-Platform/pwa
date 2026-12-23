@@ -5,7 +5,8 @@ import { toast } from "../../components/Toast.jsx";
 import { FilterChipsRow, MessageBox, SearchPill, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { itemCount, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
-import { deliveryFeeText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
+import { orderTypeTexts, restaurantName, restaurantOpen } from "../../lib/food/model";
+import { PICKUP } from "../../lib/food/orderType";
 import { foodSearchKey, restaurantMatches } from "../../lib/food/search";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
@@ -22,11 +23,12 @@ export default function Restaurants() {
   const orderingOn = useFoodFlags().mayOrder === true;
   const cart = useCart();
   const restaurants = list.data ?? [];
+  const offersPickup = restaurants.some((r) => r.order_types?.includes(PICKUP));
   const [query, setQuery] = useState("");
   const [openOnly, setOpenOnly] = useState(false);
   // Narrowed on the device: the list is tens of rows, already loaded.
   const key = foodSearchKey(query);
-  const shown = restaurants.filter((r) => (!openOnly || restaurantCanOrder(r)) && restaurantMatches(r, key));
+  const shown = restaurants.filter((r) => (!openOnly || restaurantOpen(r)) && restaurantMatches(r, key));
 
   // A failed pull to refresh keeps the list on screen and says why.
   const { error, data } = list;
@@ -48,7 +50,7 @@ export default function Restaurants() {
           </button>
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl font-extrabold">{S.foodTitle}</h1>
-            <p className="text-[13px] text-muted mt-0.5">{S.foodSubtitle}</p>
+            <p className="text-[13px] text-muted mt-0.5">{offersPickup ? S.foodSubtitlePickup : S.foodSubtitle}</p>
           </div>
           {orderingOn && <CartButton count={itemCount(cart)} onClick={() => nav("/food/cart")} />}
         </div>
@@ -115,7 +117,7 @@ function RestaurantRow({ restaurant, onClick }) {
           )}
           <div className="flex items-center gap-2">
             <OpenBadge restaurant={restaurant} />
-            <span className="text-xs text-muted">{deliveryFeeText(restaurant.delivery_fee_cents)}</span>
+            <span className="text-xs text-muted">{orderTypeTexts(restaurant).join(" · ")}</span>
           </div>
         </div>
       </SurfaceCard>

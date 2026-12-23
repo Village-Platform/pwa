@@ -1,6 +1,7 @@
 import type { FoodItem, FoodRestaurant, FoodVariant } from "../../api/types";
 import { egp } from "../format";
 import { S } from "../strings";
+import { PICKUP, offered } from "./orderType";
 
 // The derived values Android keeps on its DTOs (data/food/FoodDtos.kt).
 
@@ -8,8 +9,12 @@ import { S } from "../strings";
 export const restaurantName = (r: Pick<FoodRestaurant, "name" | "name_ar">) => r.name_ar?.trim() || r.name;
 
 /** Open now and taking online orders: anything else shows "مقفول دلوقتي" and a read-only menu. */
-export const restaurantCanOrder = (r: Pick<FoodRestaurant, "open_now" | "accepting_orders">) =>
+export const restaurantOpen = (r: Pick<FoodRestaurant, "open_now" | "accepting_orders">) =>
   r.open_now && r.accepting_orders;
+
+/** Open, and offers a way to order this version knows. */
+export const restaurantCanOrder = (r: Pick<FoodRestaurant, "open_now" | "accepting_orders" | "order_types">) =>
+  restaurantOpen(r) && offered(r.order_types).length > 0;
 
 export const variantName = (v: Pick<FoodVariant, "name" | "name_ar">) => v.name_ar?.trim() || v.name;
 
@@ -21,5 +26,9 @@ export function itemPriceText(item: FoodItem) {
   const prices = new Set(item.variants.map((v) => v.price_cents));
   return prices.size > 1 ? S.foodFromPrice(egp(item.price_cents)) : egp(item.price_cents);
 }
+
+/** What a restaurant offers, on its row and its menu: the delivery fee, pickup, or both. */
+export const orderTypeTexts = (r: Pick<FoodRestaurant, "order_types" | "delivery_fee_cents">): string[] =>
+  offered(r.order_types).map((t) => (t === PICKUP ? S.foodOrderType.pickup : deliveryFeeText(r.delivery_fee_cents)));
 
 export const deliveryFeeText = (cents: number) => (cents === 0 ? S.foodFreeDelivery : S.foodDeliveryFee(egp(cents)));

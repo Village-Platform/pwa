@@ -11,6 +11,7 @@ const order = (over: Partial<FoodOrderSummary> = {}): FoodOrderSummary => ({
   cancel_reason: null,
   total_cents: 5000,
   created_at: null,
+  order_type: null,
   ...over,
 });
 
