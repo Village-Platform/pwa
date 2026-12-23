@@ -13,8 +13,8 @@ export interface FoodFlags {
   tab: boolean | null;
   ordering: boolean | null;
   /**
-   * Guests may order without an account (`food_guest_ordering`, backend#372), and in turn see only
-   * food and stories: every other screen asks them to sign in. A guest gets it with `ordering` false.
+   * Guests may order without an account (`food_guest_ordering`, backend#372). A guest gets it with
+   * `ordering` false. It changes ordering only: guests view the whole app either way.
    */
   guestOrdering: boolean | null;
   /** The caller may order: an account by `ordering`, a guest by `guestOrdering`. */
