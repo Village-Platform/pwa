@@ -12,6 +12,7 @@ import { routes as support } from "./features/support/routes.jsx";
 import { routes as favorites } from "./features/favorites/routes.jsx";
 import { routes as market } from "./features/market/routes.jsx";
 import { routes as food } from "./features/food/routes.jsx";
+import { routes as stories } from "./features/stories/routes.jsx";
 import FoodGate from "./features/food/FoodGate.jsx";
 
 /**
@@ -48,6 +49,7 @@ export const routes = [
   ...favorites,
   ...market,
   ...food,
+  ...stories,
 ];
 
 const GUARDS = {

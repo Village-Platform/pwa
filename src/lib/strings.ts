@@ -18,6 +18,8 @@ export const S = {
   addOptionDeathsHint: "نعي أو خبر وفاة من البلد",
   addOptionSell: "اعرض حاجة للبيع",
   addOptionSellHint: "جديد أو مستعمل في سوق أجهور",
+  addOptionStory: "قصة",
+  addOptionStoryHint: "بتظهر على طول وبتفضل ٢٤ ساعة",
   /** The avatar button that opens حسابي, read with the signed-in user's name. */
   homeProfileDescription: (n: string) => `حسابي: ${n}`,
   heyGuest: "أهلاً بيك",
@@ -931,6 +933,7 @@ export const S = {
   storyUsedToday: (time: string) => `نشرت قصة النهارده. تقدر تنشر واحدة جديدة ${time}`,
   storyPosted: "قصتك اتنشرت",
   storyPostFailed: "القصة ماتنشرتش. جرّب تاني.",
+  storyColor: (n: string) => `لون ${n}`,
   storyLeaveTitle: "تسيب القصة؟",
   storyLeaveBody: "اللي كتبته هيتمسح.",
   storyLeaveDiscard: "اسيبها",

@@ -2,6 +2,9 @@ import { useEffect, useId, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Icon from "./Icon.jsx";
 import { Modal } from "./ui.jsx";
+import { useSession } from "../lib/session";
+import { showAddStoryEntry } from "../lib/stories/logic";
+import { useStories } from "../lib/stories/store";
 import { S } from "../lib/strings";
 
 // "What do you want to add?" (Android AddSheet), opened by the tab bar's + from anywhere: openAddSheet().
@@ -10,7 +13,7 @@ export const openAddSheet = () => push(true);
 
 /**
  * Each option opens its form. Every form needs an account: the `user` route guard sends a guest to
- * Login first, then on to the form they picked. Everything added goes to review.
+ * Login first, then on to the form they picked. Everything added here goes to review.
  */
 export const ADD_OPTIONS = [
   { to: "/firms/new", icon: "storefront", title: S.addFirm, hint: S.addOptionFirmHint },
@@ -18,6 +21,9 @@ export const ADD_OPTIONS = [
   { to: "/articles/new?kind=deaths", icon: "campaign", title: S.addOptionDeaths, hint: S.addOptionDeathsHint },
   { to: "/market/new", icon: "shoppingBag", title: S.addOptionSell, hint: S.addOptionSellHint },
 ];
+
+/** Not reviewed, one a day: offered only when the stories feed says this user can post one. */
+const STORY_OPTION = { to: "/stories/new", icon: "addCircle", title: S.addOptionStory, hint: S.addOptionStoryHint };
 
 export default function AddSheetHost() {
   const [open, setOpen] = useState(false);
@@ -42,6 +48,9 @@ export default function AddSheetHost() {
 function AddSheet({ onClose }) {
   const nav = useNavigate();
   const titleId = useId();
+  const { user } = useSession();
+  const { feed } = useStories();
+  const options = showAddStoryEntry(feed, !!user) ? [...ADD_OPTIONS, STORY_OPTION] : ADD_OPTIONS;
   return (
     <Modal sheet labelledBy={titleId} onClose={onClose}>
       <div className="overflow-y-auto px-4 pb-7 space-y-3">
@@ -61,7 +70,7 @@ function AddSheet({ onClose }) {
             <Icon name="close" size={20} />
           </button>
         </div>
-        {ADD_OPTIONS.map((o) => (
+        {options.map((o) => (
           <button
             key={o.to}
             type="button"
