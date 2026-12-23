@@ -75,6 +75,29 @@ describe("route registry", () => {
     expect(routes.find((r) => r.path === "/settings").guards).toEqual(["user"]);
   });
 
+  it("sends a guest opening the story page to login, and hides the tab bar there", () => {
+    session.clear();
+    const route = routes.find((r) => r.path === "/stories/new");
+    expect(route.guards).toEqual(["user"]);
+    expect(TAB_PATHS).not.toContain("/stories/new");
+    render(
+      <MemoryRouter initialEntries={["/stories/new"]}>
+        <Routes>
+          <Route path="/login" element={<p>login page</p>} />
+          <Route path={route.path} element={guarded(route)} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("login page")).toBeInTheDocument();
+  });
+
+  it("routes the story viewer, public and without the tab bar", () => {
+    const r = routes.find((x) => x.path === "/stories/:authorId");
+    expect(r).toBeDefined();
+    expect(r.guards).toBeUndefined();
+    expect(TAB_PATHS).not.toContain("/stories/:authorId");
+  });
+
   it("keeps favorites for signed-in users", () => {
     expect(routes.find((r) => r.path === "/favorites").guards).toEqual(["user"]);
   });

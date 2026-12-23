@@ -32,6 +32,10 @@ export type AnalyticsEvent =
   | "listing_sold"
   /** Food ordering opened; `entry`: home_card | home_order | home_cart | explore | firm. */
   | "food_opened"
+  /** A story went up; `has_image`: with a photo. */
+  | "story_posted"
+  /** The story viewer opened, once per visit; `own`: on the user's own story. */
+  | "story_opened"
   | "exception";
 
 export type EventParams = Record<string, string | number | boolean | undefined>;

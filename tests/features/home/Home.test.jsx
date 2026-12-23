@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import Home from "@/features/home/Home.jsx";
 import { Api } from "@/api/endpoints";
 import { __resetEmergencyForTest } from "@/features/emergency/store";
 import { session } from "@/lib/session";
+import { __setStoriesForTest } from "@/lib/stories/store";
 import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
 import { calledUrls, homeDto, mockHomeFetch } from "./mockHome";
@@ -41,6 +42,7 @@ beforeEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
   __resetEmergencyForTest();
+  __setStoriesForTest(null);
   vi.spyOn(Api, "emergencyNumbers").mockRejectedValue(new Error("offline"));
 });
 
@@ -200,5 +202,61 @@ describe("Home banners", () => {
     expect(await screen.findByText("صيدليات")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: S.homeBanners })).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("Home stories", () => {
+  const GROUP = {
+    author: { id: 12, name: "منى", verified: false, avatar_url: null },
+    stories: [{ id: 1, text: "أهلاً", background: "green", image_url: null, expires_at: "2999-01-01T00:00:00Z" }],
+  };
+  const stories = () => json(200, { data: [GROUP], meta: { can_post: false, next_post_at: null } });
+  const banner = { id: 1, title: "عرض", image_url: "/i.jpg", video_url: null, destination: null };
+  const circle = () => screen.findByRole("button", { name: S.storyOfNew("منى") });
+
+  it("shows the row before the banners", async () => {
+    mockHomeFetch(withCategories(), { stories, home_banners: () => json(200, { data: [banner] }) });
+    open();
+    const row = await circle();
+    const image = await waitFor(() => {
+      const img = document.querySelector('img[src$="/i.jpg"]');
+      expect(img).not.toBeNull();
+      return img;
+    });
+    expect(row.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no error when the stories fail", async () => {
+    const spy = mockHomeFetch(withCategories(), {
+      stories: () => json(500, { error: { message: "القصص واقعة" } }),
+    });
+    open();
+    expect(await screen.findByText("صيدليات")).toBeInTheDocument();
+    await waitFor(() => expect(calledUrls(spy).some((u) => u.pathname.endsWith("/stories"))).toBe(true));
+    expect(screen.queryByText("القصص واقعة")).toBeNull();
+    expect(screen.queryByRole("button", { name: S.retry })).toBeNull();
+  });
+
+  it("reloads the stories when another user signs in", async () => {
+    const spy = mockHomeFetch(withCategories(), { stories });
+    open();
+    await circle();
+    const count = () => calledUrls(spy).filter((u) => u.pathname.endsWith("/stories")).length;
+    const before = count();
+    act(() => session.signIn({ token: "t", user: testUser() }));
+    await waitFor(() => expect(count()).toBe(before + 1));
+    expect(await circle()).toBeInTheDocument();
+  });
+
+  it("reloads the stories on pull to refresh", async () => {
+    const spy = mockHomeFetch(withCategories(), { stories });
+    open();
+    const row = await circle();
+    const count = () => calledUrls(spy).filter((u) => u.pathname.endsWith("/stories")).length;
+    const before = count();
+    fireEvent.touchStart(row, { touches: [{ clientY: 0 }] });
+    fireEvent.touchMove(row, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(row);
+    await waitFor(() => expect(count()).toBe(before + 1));
   });
 });

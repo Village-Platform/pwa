@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Api } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
@@ -13,6 +13,8 @@ import EmergencyHomeCard from "../emergency/EmergencyHomeCard";
 import { refreshEmergency } from "../emergency/store";
 import HomeBanners from "./HomeBanners";
 import NewInMarket from "./NewInMarket.jsx";
+import StoriesRow from "../stories/StoriesRow";
+import { reloadFresh, useStories } from "../../lib/stories/store";
 import { loadHome, savedHome } from "./homeData";
 import {
   AddFirmCard,
@@ -36,8 +38,8 @@ import { foodStrip, useActiveFoodOrder } from "./homeFood";
 
 /**
  * Home, as Android's HomeScreen + HomeViewModel: every section from one call, GET /home, with the copy
- * saved on this device shown until it answers. Order: header, search, banners (food ordering's slide
- * first) with the food strip, categories, add-firm card, «جديد في السوق», featured firms, latest news,
+ * saved on this device shown until it answers. Order: header, search, stories, banners (food
+ * ordering's slide first) with the food strip, categories, add-firm card, «جديد في السوق», featured firms, latest news,
  * support card, emergency numbers.
  *
  * Food has no tab: while the dashboard has it on, it opens from the carousel's first slide, and the
@@ -74,7 +76,14 @@ export default function Home() {
   // each time Home is shown; GET /home's user.unread_notifications_count fills in until it answers.
   const unread = useLoad(() => Api.notifications({ perPage: 1 }).then((r) => r.meta?.unread_count ?? 0), [user?.id]);
 
-  const refreshAll = () => Promise.all([feed.reload(), banners.reload(), unread.reload(), refreshEmergency(true)]);
+  // The stories store does not load by itself; its feed belongs to one account. A failure shows nothing.
+  const { reload: reloadStories } = useStories();
+  useEffect(() => {
+    void reloadStories();
+  }, [user?.id, reloadStories]);
+
+  const refreshAll = () =>
+    Promise.all([feed.reload(), banners.reload(), unread.reload(), reloadFresh(), refreshEmergency(true)]);
 
   const explore = () => nav("/explore");
   // Everyone goes to the new-firm form; RequireUser sends a guest to login first, then back here.
@@ -95,6 +104,8 @@ export default function Home() {
           />
           <HomeSearchPill onClick={() => nav("/explore?focus=1")} />
         </div>
+
+        <StoriesRow />
 
         <HomeBanners
           banners={banners.data ?? []}

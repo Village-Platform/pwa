@@ -1,0 +1,26 @@
+import { api, upload } from "./client";
+import { imageFileName } from "../lib/images";
+import type { Envelope, StoriesFeed, StoriesMeta, Story, StoryGroup, StoryReportReason } from "./types";
+
+// Stories (docs/stories-api.md). Everything the apps show follows from the list: there is no flag to read.
+export const stories = {
+  /** Active stories by author. Not paginated. */
+  stories: async (): Promise<StoriesFeed> => {
+    const { data, meta } = await api<{ data: StoryGroup[]; meta?: StoriesMeta }>("stories");
+    return { data, meta: meta ?? { can_post: false, next_post_at: null } };
+  },
+  /** Today's story: text (1 to 280 characters) over a background, optionally with a picture up to 2 MB. */
+  createStory: async (
+    { text, background, image }: { text: string; background: string; image?: Blob },
+    onProgress?: (fraction: number) => void,
+  ) => {
+    const form = new FormData();
+    form.append("story[text]", text.trim());
+    form.append("story[background]", background);
+    if (image) form.append("story[image]", image, imageFileName(image, "story"));
+    return (await upload<Envelope<Story>>("stories", { form, onProgress })).data;
+  },
+  deleteStory: (id: number) => api<null>(`stories/${id}`, { method: "DELETE" }),
+  reportStory: (id: number, reason: StoryReportReason, note?: string | null) =>
+    api<null>(`stories/${id}/report`, { method: "POST", body: { reason, note: note?.trim() || undefined } }),
+};
