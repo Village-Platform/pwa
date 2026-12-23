@@ -9,7 +9,6 @@ import { useLoad } from "../../lib/hooks";
 import { firmStatusLabel, firmStatusTone, relativeTime } from "../../lib/format";
 import { session, useSession } from "../../lib/session";
 import { useFoodFlags } from "../../lib/food/flags";
-import { useGuestFoodOnly } from "../../components/GuestGate.jsx";
 import { MY_LISTINGS_PATH } from "../../lib/market";
 import { S } from "../../lib/strings";
 import { openAddSheet } from "../../components/AddSheet.jsx";
@@ -50,8 +49,6 @@ export default function Account() {
 /** What a guest sees: why to sign in, and the settings that work without an account. */
 function GuestProfile() {
   const nav = useNavigate();
-  // Guests who may order see only food (backend#372): browsing is not free of an account any more.
-  const foodOnly = useGuestFoodOnly();
   const [about, setAbout] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   return (
@@ -67,7 +64,7 @@ function GuestProfile() {
         <div className="space-y-2">
           <CheckLine>{S.benefitFirms}</CheckLine>
           <CheckLine>{S.benefitNotifications}</CheckLine>
-          <CheckLine>{foodOnly ? S.benefitFoodOnly : S.benefitFree}</CheckLine>
+          <CheckLine>{S.benefitFree}</CheckLine>
         </div>
         <GoldButton className="w-full" onClick={() => nav("/login", { state: { from: "/account" } })}>
           {S.login}

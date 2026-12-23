@@ -15,14 +15,14 @@ import { routes as food } from "./features/food/routes.jsx";
 import { routes as stories } from "./features/stories/routes.jsx";
 import { routes as guide } from "./features/guide/routes.jsx";
 import FoodGate from "./features/food/FoodGate.jsx";
-import { MemberOnly, RequireOrderer } from "./components/GuestGate.jsx";
+import RequireOrderer from "./components/RequireOrderer.jsx";
 
 /**
  * Every screen, composed from the features. Each feature owns its screens and its `routes.jsx`
  * (src/features/<name>/). To add a feature: create its folder, export `routes` from it, add one
  * import and one spread here.
  *
- * A route entry is { path, element, guards?, tab?, guest? }:
+ * A route entry is { path, element, guards?, tab? }:
  *   path    React Router path. URL paths double as deep links: a shared /firms/12 opens the firm.
  *   element the screen
  *   guards  wrappers, outermost first (see GUARDS below):
@@ -32,9 +32,9 @@ import { MemberOnly, RequireOrderer } from "./components/GuestGate.jsx";
  *           "foodOrdering" the caller may order (food_ordering, or food_guest_ordering for a guest); tab off → Home, else → /food
  *           "orderer" signed in, or a guest while guests may order (food_guest_ordering); else Login
  *   tab     true: shown with the bottom tab bar (an exact path match, so only top-level screens)
- *   guest   true: open to guests while guests may order food (backend#372). Every other screen asks
- *           such a guest to sign in (GuestGate.jsx), as our backend refuses them there. Only food,
- *           the story viewer, Home, حسابي and signing in are open.
+ *
+ * Guests view everything: a screen without the "user" guard is open to them, and an action on it
+ * (react, comment, save, report…) asks them to sign in itself (lib/requireUser.ts).
  *
  * Order does not matter: React Router ranks routes by specificity (/firms/new beats /firms/:id).
  * Tab order in the bar is set by components/TabBar.jsx, not here.
@@ -65,13 +65,12 @@ const GUARDS = {
   foodTab: ({ children }) => <FoodGate>{children}</FoodGate>,
   foodOrdering: ({ children }) => <FoodGate ordering>{children}</FoodGate>,
   orderer: ({ children }) => <RequireOrderer>{children}</RequireOrderer>,
-  member: ({ children }) => <MemberOnly>{children}</MemberOnly>,
   // A new flag-gated screen: add `name: ({ children }) => <FeatureGate flag="name">{children}</FeatureGate>`.
 };
 
-/** Wraps a route's element in its guards, outermost first; "member" first unless the route is `guest`. */
-export function guarded({ element, guards = [], guest = false }) {
-  return (guest ? guards : ["member", ...guards]).reduceRight((el, name) => {
+/** Wraps a route's element in its guards, outermost first. */
+export function guarded({ element, guards = [] }) {
+  return guards.reduceRight((el, name) => {
     const Guard = GUARDS[name];
     if (!Guard) throw new Error(`Unknown route guard: ${name}`);
     return <Guard>{el}</Guard>;
