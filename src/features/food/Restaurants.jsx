@@ -12,12 +12,14 @@ import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import { CartButton, OfflineBanner, OpenBadge, RestaurantLogo, errorText } from "./parts.jsx";
 import { useRestaurants } from "./useFood";
+import { useQrEntry } from "./useQrEntry";
 
 /**
  * The restaurants: the DorfSys restaurants listed in Aghour, open ones first (Android FoodScreen).
  * Not a tab (it opens from Home and Explore), so it has a back button.
  */
 export default function Restaurants() {
+  useQrEntry();
   const nav = useNavigate();
   const list = useRestaurants();
   const orderingOn = useFoodFlags().mayOrder === true;
