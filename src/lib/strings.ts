@@ -858,6 +858,17 @@ export const S = {
   foodPendingTimeLeft: (clock: string) => `المطعم قدامه ${clock} عشان يرد`,
   foodPendingTimeLeftSpoken: (minutes: number) => `المطعم قدامه حوالي ${minutes} دقيقة عشان يرد`,
   foodPendingChecking: "بنتأكد من رد المطعم…",
+  // Delivery or pickup: shown only where the restaurant offers pickup
+  foodSubtitlePickup: "اطلب من مطاعم أجهور، توصيل أو استلام",
+  foodOrderType: { delivery: "توصيل", pickup: "استلام من المطعم" },
+  foodOrderTypeTitle: "هتستلم طلبك إزاي؟",
+  foodOrderTypeOnly: "المطعم ده استلام بس، من غير توصيل.",
+  foodDeliveryIf: (fee: string) => `${fee} لو توصيل`,
+  foodPickupFrom: "تستلم طلبك من",
+  foodConfirmType: { delivery: "أكّد طلب التوصيل", pickup: "أكّد طلب الاستلام" },
+  foodReadyAt: (time: string) => `هيجهز حوالي ${time}`,
+  foodReadyAnyMinute: "قرّب يجهز",
+  foodNoKnownType: "الطلب من المطعم ده محتاج نسخة أحدث من التطبيق. تقدر تتفرج على المنيو.",
   // Food cart and checkout
   foodCart: "السلة",
   foodCartEmpty: "السلة فاضية. اختار مطعم وضيف اللي نفسك فيه.",
@@ -926,6 +937,9 @@ export const S = {
     delivered: "اتسلّم",
     cancelled: "اتلغى",
   } as Record<string, string>,
+  // A pickup order's own words; the other steps read the same.
+  foodStatusPickup: { ready: "جاهز للاستلام", delivered: "اتستلم" } as Record<string, string>,
+  foodHintPickup: { ready: "طلبك مستنيك في المطعم، عدّي استلمه." } as Record<string, string>,
   foodStatusUnknown: "حالة الطلب",
   foodHint: {
     pending: "مستنيين المطعم يأكد الطلب. تقدر تلغيه لحد ما يتأكد.",

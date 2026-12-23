@@ -24,6 +24,8 @@ const anOrder = (status: string, over: Partial<FoodOrder> = {}): FoodOrder => ({
   delivery_address: null,
   delivery_lat: null,
   delivery_lng: null,
+  order_type: null,
+  estimated_ready_at: null,
   ...over,
 });
 const fix = (lat: number): FoodTracking => ({

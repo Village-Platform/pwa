@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  STEPS,
   cancelReasonText,
+  hasDriver,
   isFinal,
   orderHint,
   statusHint,
   statusIcon,
   statusLabel,
   statusTone,
+  timelineSteps,
 } from "@/lib/food/status";
 import { S } from "@/lib/strings";
 
@@ -49,7 +50,14 @@ describe("order status", () => {
     expect(isFinal("cancelled")).toBe(true);
     expect(isFinal("ready")).toBe(false);
     expect(isFinal("teleported")).toBe(false);
-    expect(STEPS).toEqual(["pending", "received", "preparing", "ready", "out_for_delivery", "delivered"]);
+    expect(timelineSteps({ steps: {}, order_type: null })).toEqual([
+      "pending",
+      "received",
+      "preparing",
+      "ready",
+      "out_for_delivery",
+      "delivered",
+    ]);
   });
 
   it("picks the status card's icon", () => {
@@ -58,5 +66,29 @@ describe("order status", () => {
     expect(statusIcon("delivered").icon).toBe("checkCircleOutline");
     expect(statusIcon("cancelled")).toEqual({ icon: "cancel", className: "text-muted" });
     expect(statusIcon("preparing").icon).toBe("restaurant");
+  });
+
+  it("draws the steps DorfSys sends, in order, and never sends a pickup order out for delivery", () => {
+    const steps = { delivered: null, cancelled: null, ready: null, pending: "2026-12-18T10:00:00Z", preparing: null };
+    expect(timelineSteps({ steps, order_type: "delivery" })).toEqual(["pending", "preparing", "ready", "delivered"]);
+    const all = ["pending", "received", "preparing", "ready", "delivered"];
+    expect(timelineSteps({ steps: {}, order_type: "pickup" })).toEqual(all);
+    const withDriver = { ...Object.fromEntries(all.map((x) => [x, null])), out_for_delivery: null };
+    expect(timelineSteps({ steps: withDriver, order_type: "pickup" })).toEqual(all);
+  });
+
+  it("has a pickup order's own words for its last steps", () => {
+    expect(statusLabel("ready", "pickup")).toBe("جاهز للاستلام");
+    expect(statusLabel("delivered", "pickup")).toBe("اتستلم");
+    expect(statusLabel("preparing", "pickup")).toBe(S.foodStatus.preparing);
+    expect(statusLabel("ready", "delivery")).toBe("جاهز");
+    expect(orderHint({ status: "ready", cancel_reason: null, order_type: "pickup" })).not.toContain("الطيار");
+    expect(orderHint({ status: "delivered", cancel_reason: null, order_type: "pickup" })).toBe("بالهنا والشفا!");
+  });
+
+  it("only a delivery on its way has a driver to follow", () => {
+    expect(hasDriver({ status: "out_for_delivery", order_type: null })).toBe(true);
+    expect(hasDriver({ status: "out_for_delivery", order_type: "pickup" })).toBe(false);
+    expect(hasDriver({ status: "ready", order_type: "delivery" })).toBe(false);
   });
 });

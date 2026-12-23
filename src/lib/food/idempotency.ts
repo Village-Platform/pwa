@@ -1,4 +1,5 @@
 import type { FoodOrderRequest } from "../../api/types";
+import { PICKUP } from "./orderType";
 
 /**
  * A new Idempotency-Key: DorfSys takes 16–128 letters, digits, dashes or underscores. A UUID (36) where
@@ -15,9 +16,13 @@ export function newIdempotencyKey(): string {
  * it and to compare it with the pending one: the same order must look the same to DorfSys every time.
  */
 export const canonicalBody = (b: FoodOrderRequest): FoodOrderRequest => ({
-  delivery_address: b.delivery_address,
-  delivery_lat: b.delivery_lat ?? null,
-  delivery_lng: b.delivery_lng ?? null,
+  // Left out, not null, without one: the body from before pickup.
+  ...(b.order_type && { order_type: b.order_type }),
+  ...(b.order_type !== PICKUP && {
+    delivery_address: b.delivery_address,
+    delivery_lat: b.delivery_lat ?? null,
+    delivery_lng: b.delivery_lng ?? null,
+  }),
   notes: b.notes,
   items: b.items.map((i) => ({
     menu_item_id: i.menu_item_id,

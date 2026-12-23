@@ -18,6 +18,7 @@ import { appConfigValue } from "../appConfig";
 import { fieldErrors } from "../errors";
 import { S } from "../strings";
 import { canonicalBody } from "./idempotency";
+import { toOrderType, toOrderTypes } from "./orderType";
 import { restaurantCanOrder } from "./model";
 import { dorfsysToken, invalidateDorfsysToken } from "./token";
 
@@ -216,6 +217,7 @@ export const toRestaurant = (r: Raw): FoodRestaurant => ({
     r.opening_hours && typeof r.opening_hours === "object" && !Array.isArray(r.opening_hours)
       ? (r.opening_hours as FoodOpeningHours)
       : null,
+  order_types: toOrderTypes(r.order_types),
 });
 
 const toVariant = (v: Raw): FoodVariant => ({
@@ -420,6 +422,7 @@ export const toSummary = (o: Raw): FoodOrderSummary => ({
   cancel_reason: text(o.cancel_reason),
   total_cents: int(o.total_cents),
   created_at: text(o.created_at),
+  order_type: toOrderType(o.order_type),
 });
 
 export const toOrder = (o: Raw): FoodOrder => {
@@ -460,6 +463,8 @@ export const toOrder = (o: Raw): FoodOrder => {
     delivery_address: text(o.delivery_address),
     delivery_lat: num(o.delivery_lat),
     delivery_lng: num(o.delivery_lng),
+    order_type: toOrderType(o.order_type),
+    estimated_ready_at: text(o.estimated_ready_at),
   };
 };
 

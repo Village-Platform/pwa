@@ -1,4 +1,4 @@
-import type { FoodOrderRequest } from "../../api/types";
+import type { FoodOrderRequest, FoodOrderType } from "../../api/types";
 import { onUserChange } from "../session";
 
 /*
@@ -31,11 +31,12 @@ export interface PendingOrder {
 
 const K = {
   last: "aghour.food.lastAddress",
+  type: "aghour.food.lastOrderType",
   pending: "aghour.food.pendingOrder",
   guest: "aghour.food.guestContact",
 };
 
-/** The user id a guest's address and pending order are saved under (no account has it). */
+/** The user id a guest's address, order type and pending order are saved under (no account has it). */
 export const GUEST_ID = -1;
 
 /** What a guest typed at checkout, as sent (lib/food/guestContact.ts normalizes it). */
@@ -66,6 +67,10 @@ export const checkoutStore = {
   lastAddress: (userId: number): DeliveryAddress | null =>
     read<{ userId: number; address: DeliveryAddress }>(K.last, userId)?.address ?? null,
   saveAddress: (userId: number, address: DeliveryAddress) => write(K.last, { userId, address }),
+  /** Delivery or pickup, as the last order was. */
+  lastType: (userId: number): FoodOrderType | null =>
+    read<{ userId: number; type: FoodOrderType }>(K.type, userId)?.type ?? null,
+  saveType: (userId: number, type: FoodOrderType) => write(K.type, { userId, type }),
   /** The order still waiting for a clear answer, if it is this user's. */
   pending: (userId: number): PendingOrder | null => read<PendingOrder>(K.pending, userId),
   savePending: (order: PendingOrder) => write(K.pending, order),
@@ -81,6 +86,7 @@ export const checkoutStore = {
   saveGuestContact: (contact: GuestContact) => write(K.guest, contact),
   clearAll() {
     write(K.last, null);
+    write(K.type, null);
     write(K.pending, null);
     write(K.guest, null);
   },

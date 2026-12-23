@@ -709,6 +709,9 @@ export interface FoodTimeRange {
 /** A weekday (sat, sun, mon, tue, wed, thu, fri) to its periods. A missing or empty day is closed. */
 export type FoodOpeningHours = Record<string, FoodTimeRange[] | null | undefined>;
 
+/** How the customer gets the order. DorfSys may add more later: lib/food/orderType.ts drops those. */
+export type FoodOrderType = "delivery" | "pickup";
+
 /** GET aghour/restaurants (each item). */
 export interface FoodRestaurant {
   slug: string;
@@ -722,6 +725,8 @@ export interface FoodRestaurant {
   service_fee_cents: number;
   /** Null when DorfSys does not know the hours. */
   opening_hours: FoodOpeningHours | null;
+  /** The ways to order, only those this version knows. Null when DorfSys sends none: delivery only. */
+  order_types: FoodOrderType[] | null;
 }
 
 /** GET aghour/restaurants/{slug}/menu: only what can be ordered right now is listed. */
@@ -783,9 +788,12 @@ export interface FoodOrderItemRequest {
  * `variant_id` are sent as null, as Android does (kotlinx explicitNulls).
  */
 export interface FoodOrderRequest {
-  delivery_address: string;
-  delivery_lat: number | null;
-  delivery_lng: number | null;
+  /** Only for a restaurant that sends `order_types`; without it DorfSys takes the order as delivery. */
+  order_type?: FoodOrderType;
+  /** The address and pin go up for delivery only. */
+  delivery_address?: string;
+  delivery_lat?: number | null;
+  delivery_lng?: number | null;
   notes: string;
   items: FoodOrderItemRequest[];
 }
@@ -811,6 +819,8 @@ export interface FoodOrderSummary {
   cancel_reason: string | null;
   total_cents: number;
   created_at: string | null;
+  /** Null from a DorfSys without pickup: a delivery order. */
+  order_type: FoodOrderType | null;
 }
 
 /** GET aghour/me/orders: 20 a page, newest first; `next_before` is the next page's cursor, null at the end. */
@@ -850,6 +860,10 @@ export interface FoodOrder {
   delivery_address: string | null;
   delivery_lat: number | null;
   delivery_lng: number | null;
+  /** Null from a DorfSys without pickup: a delivery order. */
+  order_type: FoodOrderType | null;
+  /** When the restaurant expects a pickup order it is preparing to be ready. It can change. */
+  estimated_ready_at: string | null;
 }
 
 /** GET aghour/orders/{token}/tracking (inside `data`): only while the order is out for delivery. */

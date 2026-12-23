@@ -3,11 +3,12 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import { FormField, GoldButton, MessageBox, ScreenTitle, SurfaceCard, TextArea } from "../../components/ui.jsx";
 import { itemCount, lineDetails, lineKey, lineTotalCents, totalCents } from "../../lib/food/cart";
+import { PICKUP } from "../../lib/food/orderType";
 import { retryAfterText } from "../../lib/food/format";
 import { arabicNumber, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
 import DeliveryPin from "./DeliveryPin.jsx";
-import { AlertText, BarTotal, Totals } from "./parts.jsx";
+import { AlertText, BarTotal, ORDER_TYPE_ICON, Totals } from "./parts.jsx";
 import { useCheckout } from "./useCheckout";
 
 /** The order screen of a tracking token (Order.jsx). */
@@ -29,7 +30,9 @@ export default function Checkout() {
     onBackToCart: () => nav("/food/cart", { replace: true }),
     onEditPhone: () => nav("/edit-profile"),
   });
-  const { state, user, guest, cart } = co;
+  const { state, user, guest, cart, orderType } = co;
+  // Without pickup there is nothing to choose, and checkout is as it always was.
+  const offersPickup = !!cart?.orderTypes?.includes(PICKUP);
   const [hadUser] = useState(!!user);
 
   if (!user && (hadUser || !guest)) {
@@ -51,18 +54,43 @@ export default function Checkout() {
       ) : (
         <>
           <div className="px-4 pt-2 space-y-3.5">
-            <CheckoutSection icon="place" title={S.foodWhereTo} />
-            <TextArea
-              label={S.foodAddress}
-              placeholder={S.foodAddressHint}
-              rows={3}
-              style={FIELD_LINE}
-              value={state.address}
-              readOnly={!editable}
-              onChange={(e) => co.setAddress(e.target.value)}
-              error={state.addressError}
-            />
-            <DeliveryPin lat={state.lat} lng={state.lng} enabled={editable} onPin={co.setPin} onClear={co.clearPin} />
+            {offersPickup && (
+              <OrderTypeChoice cart={cart} value={orderType} enabled={editable} onChange={co.setOrderType} />
+            )}
+            {orderType === PICKUP ? (
+              <>
+                <CheckoutSection icon="place" title={S.foodPickupFrom} />
+                <SurfaceCard className="p-3.5 space-y-0.5">
+                  <p className="font-bold text-[15px]">{cart.restaurantName}</p>
+                  {cart.restaurantAddress?.trim() && (
+                    <p dir="auto" className="text-sm text-muted">
+                      {cart.restaurantAddress}
+                    </p>
+                  )}
+                </SurfaceCard>
+              </>
+            ) : (
+              <>
+                <CheckoutSection icon="place" title={S.foodWhereTo} />
+                <TextArea
+                  label={S.foodAddress}
+                  placeholder={S.foodAddressHint}
+                  rows={3}
+                  style={FIELD_LINE}
+                  value={state.address}
+                  readOnly={!editable}
+                  onChange={(e) => co.setAddress(e.target.value)}
+                  error={state.addressError}
+                />
+                <DeliveryPin
+                  lat={state.lat}
+                  lng={state.lng}
+                  enabled={editable}
+                  onPin={co.setPin}
+                  onClear={co.clearPin}
+                />
+              </>
+            )}
 
             <CheckoutSection icon="person" title={S.foodYourDetails} />
             {!user ? (
@@ -109,6 +137,12 @@ export default function Checkout() {
               title={S.foodOrderSummary(arabicNumber(itemCount(cart)), cart.restaurantName)}
             />
             <SurfaceCard className="p-3.5 space-y-2">
+              {offersPickup && (
+                <p className="flex items-center gap-1.5 text-sm font-bold">
+                  <Icon name={ORDER_TYPE_ICON[orderType]} size={18} className="text-brand" />
+                  {S.foodOrderType[orderType]}
+                </p>
+              )}
               {cart.lines.map((line) => (
                 <div key={lineKey(line)} className="flex gap-1 text-sm">
                   <span className="w-8 shrink-0 font-bold text-brand">{arabicNumber(line.quantity)}×</span>
@@ -120,7 +154,7 @@ export default function Checkout() {
                 </div>
               ))}
             </SurfaceCard>
-            <Totals cart={cart} />
+            <Totals cart={cart} orderType={orderType} />
           </div>
 
           <div className="fixed inset-x-0 bottom-0 z-30 bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
@@ -128,7 +162,7 @@ export default function Checkout() {
               {message && <AlertText>{message}</AlertText>}
               {state.locked && <p className="text-xs text-muted">{S.foodLockedNote}</p>}
               <div className="flex items-center gap-3.5">
-                <BarTotal cents={totalCents(cart)} />
+                <BarTotal cents={totalCents(cart, orderType)} />
                 <GoldButton
                   className="flex-1 inline-flex items-center justify-center gap-2"
                   onClick={co.placeOrder}
@@ -141,7 +175,7 @@ export default function Checkout() {
                       className="h-4 w-4 animate-spin rounded-full border-2 border-onPrimary border-t-transparent"
                     />
                   )}
-                  {state.locked ? S.foodRetryOrder : S.foodConfirmOrder}
+                  {state.locked ? S.foodRetryOrder : offersPickup ? S.foodConfirmType[orderType] : S.foodConfirmOrder}
                 </GoldButton>
               </div>
             </div>
@@ -194,6 +228,39 @@ function GuestDetails({ co, editable, onSignIn }) {
 
 /** Android's multi-line FormField: three lines in a 105dp box. */
 const FIELD_LINE = { lineHeight: "24.3px" };
+
+/** Delivery or pickup, or only the one the restaurant offers, shown as chosen. */
+function OrderTypeChoice({ cart, value, enabled, onChange }) {
+  const only = cart.orderTypes.length === 1;
+  return (
+    <fieldset className="space-y-3.5">
+      <legend className="contents">
+        <CheckoutSection icon="cart" title={S.foodOrderTypeTitle} />
+      </legend>
+      <div className="grid grid-cols-2 gap-2.5">
+        {cart.orderTypes.map((type) => (
+          <label
+            key={type}
+            className={`flex min-h-[52px] items-center gap-2 rounded-[14px] border bg-surface px-3 py-2 text-sm font-bold has-focus-visible:ring-2 has-focus-visible:ring-primary ${
+              value === type ? "border-primary bg-primary/12" : "border-line"
+            } ${only ? "col-span-2" : ""}`}
+          >
+            <input
+              type="radio"
+              name="order-type"
+              className="size-4 shrink-0 accent-primary"
+              checked={value === type}
+              disabled={!enabled || only}
+              onChange={() => onChange(type)}
+            />
+            {S.foodOrderType[type]}
+          </label>
+        ))}
+      </div>
+      {only && <p className="text-xs text-muted">{S.foodOrderTypeOnly}</p>}
+    </fieldset>
+  );
+}
 
 /** A checkout part's title: an icon in a soft green circle, then the words. */
 function CheckoutSection({ icon, title }) {

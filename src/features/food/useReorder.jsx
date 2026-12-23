@@ -4,6 +4,7 @@ import { AlertBox, Dialog } from "../../components/ui.jsx";
 import { cartStore } from "../../lib/food/cart";
 import * as dorfsys from "../../lib/food/dorfsys";
 import { restaurantCanOrder } from "../../lib/food/model";
+import { offered } from "../../lib/food/orderType";
 import { reorderLines } from "../../lib/food/reorder";
 import { S } from "../../lib/strings";
 import { errorText } from "./parts.jsx";
@@ -46,6 +47,7 @@ export function useReorder() {
           dorfsys.menu(order.restaurant_slug, true),
         ]);
         if (restaurant.offline || menu.offline) return setNotice({ text: S.foodReorderOffline });
+        if (offered(restaurant.data.order_types).length === 0) return setNotice({ text: S.foodNoKnownType });
         if (!restaurantCanOrder(restaurant.data)) return setNotice({ text: S.foodReorderClosed });
         const result = reorderLines(order, menu.data);
         if (result.lines.length === 0) return setNotice({ text: S.foodReorderNone });
