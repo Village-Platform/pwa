@@ -426,6 +426,7 @@ export function FilterChipsRow({ items, selected, onSelect, scrollToSelected = f
  * The design system's search field (Android SearchField / SearchPill): a 50-high pill on `surface`
  * with a line border (primary while focused), a search icon, and a clear button once there is text.
  * `aria-label` names the field for screen readers when the placeholder is only an example.
+ * Text fields are never under 16px (text-base): iOS zooms the page in on a tap on a smaller one.
  * @param {{ value?: string, onChange?: (v: string) => void, placeholder?: string, autoFocus?: boolean,
  *   onClick?: () => void, readOnly?: boolean, "aria-label"?: string }} props
  */
@@ -446,7 +447,7 @@ export function SearchPill({ value, onChange, placeholder, autoFocus, onClick, r
         autoFocus={autoFocus}
         readOnly={readOnly}
         enterKeyHint="search"
-        className="flex-1 min-w-0 bg-transparent outline-hidden text-ink placeholder:text-muted text-[15px] [&::-webkit-search-cancel-button]:appearance-none"
+        className="flex-1 min-w-0 bg-transparent outline-hidden text-ink placeholder:text-muted text-base [&::-webkit-search-cancel-button]:appearance-none"
       />
       {canClear && (
         <button

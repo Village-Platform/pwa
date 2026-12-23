@@ -58,10 +58,12 @@ export default function ListingCard({ listing, onClick, hideCondition = false })
   const pill = realEstate ? dealLabel(listing.deal_type) : !hideCondition && S.condition[listing.condition];
   const facts = realEstate ? (listing.facts ?? []).slice(0, 3).join(" · ") : "";
   return (
+    // relative: holds the sr-only price (position: absolute). Without it a card in a sideways-scrolling
+    // row escapes the row's clipping and makes the page wider than the phone (#57).
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col w-full h-full min-w-0 text-start rounded-2xl bg-surface border border-line overflow-hidden active:bg-surface2"
+      className="relative flex flex-col w-full h-full min-w-0 text-start rounded-2xl bg-surface border border-line overflow-hidden active:bg-surface2"
     >
       <div className="relative w-full">
         <Cover url={listing.cover_thumb_url} />
