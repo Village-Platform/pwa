@@ -91,6 +91,13 @@ describe("route registry", () => {
     expect(screen.getByText("login page")).toBeInTheDocument();
   });
 
+  it("routes the story viewer, public and without the tab bar", () => {
+    const r = routes.find((x) => x.path === "/stories/:authorId");
+    expect(r).toBeDefined();
+    expect(r.guards).toBeUndefined();
+    expect(TAB_PATHS).not.toContain("/stories/:authorId");
+  });
+
   it("keeps favorites for signed-in users", () => {
     expect(routes.find((r) => r.path === "/favorites").guards).toEqual(["user"]);
   });

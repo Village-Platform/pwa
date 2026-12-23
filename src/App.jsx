@@ -21,6 +21,8 @@ function Shell() {
   // Welcome once, on the first visit to the start page only: a shared deep link opens directly.
   const [showWelcome, setShowWelcome] = useState(() => !welcomeDone() && pathname === "/");
   const showTabs = TAB_PATHS.includes(pathname);
+  // The story viewer replaces its URL as it moves between authors: that is one screen, kept mounted.
+  const screenKey = pathname.startsWith("/stories/") ? "/stories" : pathname;
   // A new screen starts at the top; Back/Forward (POP) leaves the scroll alone so the list is where the
   // user left it. Block body: newer Chrome returns a Promise from scrollTo, which React would take as a cleanup.
   useEffect(() => {
@@ -45,7 +47,7 @@ function Shell() {
         <div className="sticky top-0 z-40 bg-ink text-page text-center text-sm py-1.5 pt-safe">{S.offline}</div>
       )}
       {/* key: navigating to another screen clears a previous crash */}
-      <ErrorBoundary key={pathname}>
+      <ErrorBoundary key={screenKey}>
         <Routes>
           {routes.map((r) => (
             <Route key={r.path} path={r.path} element={guarded(r)} />
