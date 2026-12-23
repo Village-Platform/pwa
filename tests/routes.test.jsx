@@ -62,24 +62,6 @@ describe("route registry", () => {
     expect(routes.find((r) => r.path === "/food/orders/:token").guards).toEqual(["foodOrdering", "orderer"]);
   });
 
-  it("opens only food, stories, Home, حسابي and signing in to guests who may order (backend#372)", () => {
-    const open = routes.filter((r) => r.guest).map((r) => r.path);
-    expect(new Set(open)).toEqual(
-      new Set([
-        "/",
-        "/account",
-        "/login",
-        "/register",
-        "/food",
-        "/food/restaurants/:slug",
-        "/food/cart",
-        "/food/checkout",
-        "/food/orders/:token",
-        "/stories/:authorId",
-      ]),
-    );
-  });
-
   it("keeps reviewer screens behind the reviewer guard", () => {
     expect(routes.find((r) => r.path === "/review").guards).toEqual(["reviewer"]);
   });

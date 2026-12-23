@@ -226,7 +226,7 @@ export default function Firm() {
                 nav(menuPath(firm.food_restaurant_slug));
               }}
             >
-              {food.ordering === true ? S.firmOrderFood : S.firmSeeMenu}
+              {food.mayOrder === true ? S.firmOrderFood : S.firmSeeMenu}
             </GoldButton>
           )}
 
