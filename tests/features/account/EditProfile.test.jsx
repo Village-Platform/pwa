@@ -144,6 +144,9 @@ describe("EditProfile picture", () => {
     pick();
     expect(await screen.findByText(S.errorImageUnreadable)).toBeInTheDocument();
     expect(spy).not.toHaveBeenCalled();
+    // Left open, its history.back() would land in a later test and close the editor there.
+    fireEvent.click(screen.getByRole("button", { name: S.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("removes the picture with DELETE me/avatar", async () => {

@@ -142,6 +142,20 @@ export const S = {
   copyLink: "انسخ اللينك",
   linkCopied: "اتنسخ اللينك",
   installButton: "نزّل التطبيق",
+  // The short user guide (Android guide_*)
+  guideTitle: "دليل الاستخدام",
+  guideSkip: "تخطي",
+  guideNext: "التالي",
+  /** Both already in Arabic digits (arabicNumber). */
+  guidePageOf: (page: string, count: string) => `صفحة ${page} من ${count}`,
+  guidePages: {
+    firms: "دوّر على أي محل أو خدمة في البلد وكلّمهم على طول",
+    news: "تابع أخبار البلد، واتفاعل وعلّق على اللي يهمّك",
+    market: "بيع واشتري من أهل البلد في سوق أجهور",
+    food: "شوف منيو مطاعم أجهور واطلب اللي نفسك فيه",
+    add: "ضيف محلك أو خبر أو قصة من زرار +",
+    install: "ضيف التطبيق على شاشة الآيفون الرئيسية",
+  },
   installLater: "بعدين",
   // sw-update-prompt
   updateReady: "نزّلنا نسخة جديدة من التطبيق",

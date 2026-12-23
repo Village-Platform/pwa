@@ -389,6 +389,7 @@ describe("StoryCreate", () => {
 
   it("goes back to the Home it came from after posting, adding no second one", async () => {
     localStorage.setItem("aghour.welcomeDone", "1");
+    localStorage.setItem("aghour.guideSeen", "1");
     fetchSpy.mockImplementation(() => new Promise(() => {}));
     window.scrollTo = () => {};
     window.history.replaceState(null, "", import.meta.env.BASE_URL);

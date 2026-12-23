@@ -80,6 +80,7 @@ function GuestProfile() {
             <MenuRow icon="bell" label={S.notifications} onClick={() => nav("/notifications")} />
             <MenuRow icon="palette" label={S.appearanceMenu} onClick={() => setThemeOpen(true)} />
             <MenuRow icon="android" label={S.androidApp} href={PLAY_URL} />
+            <MenuRow icon="article" label={S.guideTitle} onClick={() => nav("/guide")} />
             <MenuRow icon="info" label={S.aboutApp} onClick={() => setAbout(true)} />
           </SurfaceCard>
         </section>
