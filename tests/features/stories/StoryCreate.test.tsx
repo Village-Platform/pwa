@@ -170,6 +170,22 @@ describe("StoryCreate", () => {
     await waitFor(() => expect(onHome()).toBe(true));
   });
 
+  it("posts a photo without text, and needs one of the two", async () => {
+    await open();
+    expect(box()).toHaveAttribute("placeholder", S.storyPlaceholder);
+    await addPhoto();
+    expect(box()).toHaveAttribute("placeholder", S.storyPhotoPlaceholder);
+    expect(postButton()).toBeEnabled();
+    await click(S.removePhoto);
+    expect(postButton()).toBeDisabled();
+    await addPhoto();
+    created();
+    await click(S.storyPost);
+    expect(FakeXhr.last!.body!.get("story[text]")).toBe("");
+    expect(FakeXhr.last!.body!.get("story[image]")).toBeInstanceOf(Blob);
+    await waitFor(() => expect(onHome()).toBe(true));
+  });
+
   it("keeps the draft after a failed upload and sends it again", async () => {
     await open();
     await type("أهلا");

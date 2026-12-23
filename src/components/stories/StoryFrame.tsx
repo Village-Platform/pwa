@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { assetUrl } from "../../api/client";
 import { storyGradient } from "../../lib/stories/backgrounds";
+import { S } from "../../lib/strings";
 import { shrunkFraction, storyLength, storyTextFraction } from "../../lib/stories/logic";
 
 // Sizes as fractions of the frame's width, so a story scales as one picture (same on Android).
@@ -97,7 +98,7 @@ export function StoryFrame({ text, background, image, className = "", onImageSet
         <img
           key={src}
           src={src}
-          alt=""
+          alt={shown ? "" : S.storyPhotoOnly}
           draggable={false}
           className={`absolute inset-0 size-full object-cover ${failed === src ? "invisible" : ""}`}
           onLoad={() => settled.current?.()}
@@ -107,7 +108,9 @@ export function StoryFrame({ text, background, image, className = "", onImageSet
           }}
         />
       )}
-      {hasImage && <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-b from-transparent to-black/70" />}
+      {hasImage && shown && (
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-b from-transparent to-black/70" />
+      )}
       <div
         ref={boxRef}
         className={`absolute flex flex-col ${hasImage ? "justify-end" : "justify-center"}`}

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StoryFrame } from "@/components/stories/StoryFrame";
+import { S } from "../../../src/lib/strings";
 import { assetUrl } from "@/api/client";
 
 // jsdom has no layout and no ResizeObserver: the sizes are driven by hand here.
@@ -49,6 +50,15 @@ describe("StoryFrame", () => {
     expect(settled).not.toHaveBeenCalled();
     fireEvent[event](img);
     expect(settled).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws a picture without text bare, and names it for screen readers", () => {
+    const { container, rerender } = render(<StoryFrame text=" " background="green" image="/files/a.jpg" />);
+    expect(screen.getByRole("img", { name: S.storyPhotoOnly })).toBeInTheDocument();
+    expect(container.querySelector(".bg-linear-to-b")).toBeNull();
+    rerender(<StoryFrame text="x" background="green" image="/files/a.jpg" />);
+    expect(container.querySelector("img")).toHaveAttribute("alt", "");
+    expect(container.querySelector(".bg-linear-to-b")).not.toBeNull();
   });
 
   it("shows a picked Blob and frees its URL", () => {

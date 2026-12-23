@@ -982,6 +982,8 @@ export const S = {
   storySignIn: "سجّل دخولك عشان تنشر قصة",
   storyCreateTitle: "قصة جديدة",
   storyPlaceholder: "اكتب قصتك…",
+  storyPhotoPlaceholder: "ضيف كلام (اختياري)",
+  storyPhotoOnly: "صورة من غير كلام",
   storyPost: "انشر",
   storyNotice: "القصة بتظهر لكل الناس وبتفضل ٢٤ ساعة.",
   storyUsedToday: (time: string) => `نشرت قصة النهارده. تقدر تنشر واحدة جديدة ${time}`,
