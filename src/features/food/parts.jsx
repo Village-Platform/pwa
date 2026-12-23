@@ -3,6 +3,8 @@ import Icon from "../../components/Icon.jsx";
 import { ApiError } from "../../api/client";
 import { Badge, BrandMark, SurfaceCard } from "../../components/ui.jsx";
 import { subtotalCents, totalCents } from "../../lib/food/cart";
+import { restaurantCanOrder } from "../../lib/food/model";
+import { nextOpening, nextOpeningText } from "../../lib/food/openingHours";
 import { prefersReducedMotion } from "../../lib/bannerTarget";
 import { arabicNumber, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
@@ -14,8 +16,15 @@ export function errorText(error) {
   return error instanceof ApiError && error.message ? error.message : S.genericError;
 }
 
-export function OpenBadge({ open }) {
-  return open ? <Badge tone="green">{S.foodOpen}</Badge> : <Badge tone="gray">{S.foodClosed}</Badge>;
+/**
+ * «مفتوح», or for a closed restaurant when it opens next («يفتح 5:00 م», «يفتح بكرة 12:00 م»), from its
+ * opening hours. One that is inside its hours but has stopped taking orders, or whose hours are
+ * unknown, says only «مقفول دلوقتي»: the hours cannot say when it will take orders again.
+ */
+export function OpenBadge({ restaurant }) {
+  if (restaurantCanOrder(restaurant)) return <Badge tone="green">{S.foodOpen}</Badge>;
+  const next = restaurant.open_now ? null : nextOpening(restaurant.opening_hours);
+  return <Badge tone="gray">{next ? nextOpeningText(next) : S.foodClosed}</Badge>;
 }
 
 /** The restaurant's logo from DorfSys (an absolute URL), or the app's mark when it has none or it fails. */

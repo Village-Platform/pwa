@@ -1,11 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { toast } from "../../components/Toast.jsx";
-import { MessageBox, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
+import { FilterChipsRow, MessageBox, SearchPill, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { itemCount, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
 import { deliveryFeeText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
+import { foodSearchKey, restaurantMatches } from "../../lib/food/search";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
 import { CartButton, OfflineBanner, OpenBadge, RestaurantLogo, errorText } from "./parts.jsx";
@@ -21,6 +22,11 @@ export default function Restaurants() {
   const orderingOn = useFoodFlags().ordering === true;
   const cart = useCart();
   const restaurants = list.data ?? [];
+  const [query, setQuery] = useState("");
+  const [openOnly, setOpenOnly] = useState(false);
+  // Narrowed on the device: the list is tens of rows, already loaded.
+  const key = foodSearchKey(query);
+  const shown = restaurants.filter((r) => (!openOnly || restaurantCanOrder(r)) && restaurantMatches(r, key));
 
   // A failed pull to refresh keeps the list on screen and says why.
   const { error, data } = list;
@@ -46,6 +52,27 @@ export default function Restaurants() {
           </div>
           {orderingOn && <CartButton count={itemCount(cart)} onClick={() => nav("/food/cart")} />}
         </div>
+        {restaurants.length > 0 && (
+          <>
+            <div className="px-4 pb-2">
+              <SearchPill
+                value={query}
+                onChange={setQuery}
+                placeholder={S.foodSearchHint}
+                aria-label={S.foodSearchHint}
+              />
+            </div>
+            <FilterChipsRow
+              items={[
+                { value: false, label: S.foodFilterAll },
+                { value: true, label: S.foodOpenNow },
+              ]}
+              selected={openOnly}
+              onSelect={setOpenOnly}
+              minTouchTarget
+            />
+          </>
+        )}
       </header>
       <PullToRefresh onRefresh={list.refresh}>
         {list.loading && !list.data ? (
@@ -54,10 +81,13 @@ export default function Restaurants() {
           <MessageBox text={errorText(list.error)} onRetry={list.reload} />
         ) : restaurants.length === 0 ? (
           <MessageBox text={S.foodEmpty} />
+        ) : shown.length === 0 ? (
+          // Nothing typed: the filter alone emptied the list, so say that, not "no match for the search".
+          <MessageBox text={key === "" ? S.foodNoneOpen : S.foodNoMatch} />
         ) : (
           <div className="px-4 pt-1 space-y-2.5">
             {list.offline && <OfflineBanner />}
-            {restaurants.map((r) => (
+            {shown.map((r) => (
               <RestaurantRow
                 key={r.slug}
                 restaurant={r}
@@ -84,7 +114,7 @@ function RestaurantRow({ restaurant, onClick }) {
             </p>
           )}
           <div className="flex items-center gap-2">
-            <OpenBadge open={restaurantCanOrder(restaurant)} />
+            <OpenBadge restaurant={restaurant} />
             <span className="text-xs text-muted">{deliveryFeeText(restaurant.delivery_fee_cents)}</span>
           </div>
         </div>

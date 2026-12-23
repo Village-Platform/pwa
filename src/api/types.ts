@@ -649,6 +649,15 @@ export type ListingPhotoPart = number | Blob;
 // DorfSys is another company's server: no { data } envelope, each route answers its own object.
 // Money is in piasters (cents). lib/food/dorfsys.ts fills the defaults Android's DTOs have.
 
+/** One opening period of a day, in Cairo time ("HH:MM"). A close earlier than the open runs past midnight. */
+export interface FoodTimeRange {
+  open: string;
+  close: string;
+}
+
+/** A weekday (sat, sun, mon, tue, wed, thu, fri) to its periods. A missing or empty day is closed. */
+export type FoodOpeningHours = Record<string, FoodTimeRange[] | null | undefined>;
+
 /** GET aghour/restaurants (each item). */
 export interface FoodRestaurant {
   slug: string;
@@ -660,6 +669,8 @@ export interface FoodRestaurant {
   accepting_orders: boolean;
   delivery_fee_cents: number;
   service_fee_cents: number;
+  /** Null when DorfSys does not know the hours. */
+  opening_hours: FoodOpeningHours | null;
 }
 
 /** GET aghour/restaurants/{slug}/menu: only what can be ordered right now is listed. */
@@ -757,12 +768,14 @@ export interface FoodMyOrders {
   next_before: string | null;
 }
 
+/** The ids are what ordering the same again needs: null once the item, size or extra left the menu. */
 export interface FoodOrderLine {
+  menu_item_id: number | null;
   name: string;
   quantity: number;
   unit_price_cents: number;
-  variant: { name: string; name_ar: string } | null;
-  options: { group_name: string; name: string; price_delta_cents: number }[];
+  variant: { id: number | null; name: string; name_ar: string } | null;
+  options: { menu_option_id: number | null; group_name: string; name: string; price_delta_cents: number }[];
 }
 
 /**

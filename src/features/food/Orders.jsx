@@ -3,13 +3,14 @@ import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { Badge, MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { ApiError } from "../../api/client";
-import { statusLabel, statusTone } from "../../lib/food/status";
+import { isFinal, statusLabel, statusTone } from "../../lib/food/status";
 import { egp, relativeTime } from "../../lib/format";
 import { useOnVisible } from "../../lib/hooks";
 import { S } from "../../lib/strings";
 import { orderPath } from "./Checkout.jsx";
 import { errorText } from "./parts.jsx";
 import { useMyOrders } from "./useMyOrders";
+import { useReorder } from "./useReorder.jsx";
 
 /**
  * "طلباتي" (Android FoodOrdersScreen): every food order of the account, newest first, each with its
@@ -19,6 +20,7 @@ import { useMyOrders } from "./useMyOrders";
 export default function Orders() {
   const nav = useNavigate();
   const list = useMyOrders();
+  const reorder = useReorder();
   // Re-check after every page: on a tall screen the end of the list can still be visible.
   const sentinel = useOnVisible(() => list.canLoadMore && list.loadMore(), [list.orders.length, list.canLoadMore]);
 
@@ -40,6 +42,9 @@ export default function Orders() {
                   key={o.tracking_token}
                   order={o}
                   onClick={() => nav(orderPath(o.tracking_token), { state: { restaurantName: o.restaurant_name } })}
+                  onReorder={() => reorder.start(o.tracking_token)}
+                  reordering={reorder.busyToken === o.tracking_token}
+                  reorderDisabled={reorder.busyToken != null}
                 />
               ))}
             </div>
@@ -58,14 +63,23 @@ export default function Orders() {
           </>
         )}
       </PullToRefresh>
+      {reorder.dialogs}
     </div>
   );
 }
 
-function OrderRow({ order, onClick }) {
+/**
+ * The row opens the order. A finished one also has «اطلب تاني» under it: a second button, so it sits
+ * beside the row's button in the card, not inside it.
+ */
+function OrderRow({ order, onClick, onReorder, reordering, reorderDisabled }) {
   return (
-    <button type="button" onClick={onClick} className="w-full text-start">
-      <SurfaceCard className="flex items-center gap-2 p-3.5 active:bg-surface2">
+    <SurfaceCard className="overflow-hidden">
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full flex items-center gap-2 p-3.5 text-start active:bg-surface2"
+      >
         <div className="flex-1 min-w-0 space-y-1">
           <p className="font-bold text-[15px] truncate">{order.restaurant_name}</p>
           <p className="text-[13px] text-muted">{relativeTime(order.created_at)}</p>
@@ -73,7 +87,26 @@ function OrderRow({ order, onClick }) {
         </div>
         <Badge tone={statusTone(order.status)}>{statusLabel(order.status)}</Badge>
         <Icon name="chevron" size={20} className="text-muted" />
-      </SurfaceCard>
-    </button>
+      </button>
+      {isFinal(order.status) && (
+        <div className="flex justify-end border-t border-line px-2">
+          <button
+            type="button"
+            onClick={onReorder}
+            disabled={reorderDisabled}
+            aria-busy={reordering || undefined}
+            className="flex h-11 items-center gap-2 px-3 text-sm font-bold text-brand disabled:opacity-60"
+          >
+            {reordering && (
+              <span
+                aria-hidden="true"
+                className="h-4 w-4 animate-spin rounded-full border-2 border-brand border-t-transparent"
+              />
+            )}
+            {S.foodReorder}
+          </button>
+        </div>
+      )}
+    </SurfaceCard>
   );
 }

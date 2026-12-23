@@ -8,31 +8,39 @@ import { isFinal } from "../../lib/food/status";
 // Food ordering on Home (Android ui/home/HomeFood.kt): the strip under the carousel.
 
 export type FoodStrip =
-  { kind: "order"; order: FoodOrderSummary } | { kind: "cart"; count: number; restaurant: string } | null;
+  | { kind: "order"; order: FoodOrderSummary }
+  | { kind: "cart"; count: number; restaurant: string }
+  | { kind: "entry" }
+  | null;
 
 /** The newest order still on its way; null when there is none. Orders come newest first. */
 export const activeOrder = (orders: readonly FoodOrderSummary[]) => orders.find((o) => !isFinal(o.status)) ?? null;
 
 /**
  * What the strip shows, if anything: the order on its way (people come back to check it; signed in
- * with ordering on), else the cart waiting to be ordered (ordering on). Nothing otherwise.
+ * with ordering on), else the cart waiting to be ordered (ordering on). With neither, and
+ * `standingEntry`, a plain way into the restaurants: the food slide shares the carousel with the
+ * dashboard's banners and rotates away, so this stays put. Nothing otherwise.
  */
 export function foodStrip({
   ordering,
   signedIn,
   order,
   cart,
+  standingEntry = false,
 }: {
+  standingEntry?: boolean;
   ordering: boolean;
   signedIn: boolean;
   order: FoodOrderSummary | null;
   cart: Cart | null;
 }): FoodStrip {
-  if (!ordering) return null;
+  const entry: FoodStrip = standingEntry ? { kind: "entry" } : null;
+  if (!ordering) return entry;
   if (signedIn && order) return { kind: "order", order };
   const count = itemCount(cart);
   if (cart && count > 0) return { kind: "cart", count, restaurant: cart.restaurantName };
-  return null;
+  return entry;
 }
 
 /**

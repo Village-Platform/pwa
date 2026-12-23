@@ -3,11 +3,20 @@ import { useNavigate, useParams } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { toast } from "../../components/Toast.jsx";
-import { Badge, Dialog, FilterChipsRow, MessageBox, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
+import {
+  Badge,
+  Dialog,
+  FilterChipsRow,
+  MessageBox,
+  ScreenTitle,
+  SearchPill,
+  SkeletonRows,
+} from "../../components/ui.jsx";
 import { MAX_ITEMS, cartStore, itemCount, subtotalCents, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
 import { initialChoice, isComplete, toLine } from "../../lib/food/itemChoice";
 import { deliveryFeeText, isSimpleItem, itemPriceText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
+import { itemMatches, foodSearchKey } from "../../lib/food/search";
 import { arabicNumber } from "../../lib/format";
 import { S } from "../../lib/strings";
 import ItemSheet from "./ItemSheet.jsx";
@@ -122,25 +131,42 @@ export default function Menu() {
 }
 
 function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, inCart, onItem }) {
-  const categories = menu.categories.filter((c) => c.items.length > 0);
+  const all = menu.categories.filter((c) => c.items.length > 0);
+  // Search narrows the items in place, under their categories: the chips and the list follow.
+  const [query, setQuery] = useState("");
+  const key = foodSearchKey(query);
+  const categories =
+    key === ""
+      ? all
+      : all.map((c) => ({ ...c, items: c.items.filter((i) => itemMatches(i, key)) })).filter((c) => c.items.length > 0);
   // Browsing only: "ordering soon" in place of "closed", which would promise an order later today.
   const note = !orderingOn ? S.foodOrderingSoonNote : !restaurantCanOrder(restaurant) ? S.foodClosedNote : null;
   const [current, jump, headerRef, barRef] = useScrollSpy(categories);
 
   return (
     <>
-      {categories.length > 1 && (
+      {all.length > 0 && (
         <div
           ref={barRef}
           className="sticky z-10 bg-page/95 backdrop-blur-sm"
           style={{ top: "calc(60px + env(safe-area-inset-top))" }}
         >
-          <FilterChipsRow
-            items={categories.map((c) => ({ value: c.id, label: c.name }))}
-            selected={current}
-            onSelect={jump}
-            minTouchTarget
-          />
+          <div className="px-4 pt-1 pb-2">
+            <SearchPill
+              value={query}
+              onChange={setQuery}
+              placeholder={S.foodMenuSearchHint}
+              aria-label={S.foodMenuSearchHint}
+            />
+          </div>
+          {categories.length > 1 && (
+            <FilterChipsRow
+              items={categories.map((c) => ({ value: c.id, label: c.name }))}
+              selected={current}
+              onSelect={jump}
+              minTouchTarget
+            />
+          )}
         </div>
       )}
       <div className="px-4 pt-2 space-y-2">
@@ -148,7 +174,7 @@ function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, inCart, 
         {offline && <OfflineBanner />}
         {note && <p className="rounded-xl bg-highlight px-3 py-2.5 text-[13px]">{note}</p>}
         {categories.length === 0 ? (
-          <MessageBox text={S.foodMenuEmpty} />
+          <MessageBox text={all.length === 0 ? S.foodMenuEmpty : S.foodMenuNoMatch} />
         ) : (
           categories.map((category) => (
             <section key={category.id} aria-labelledby={`food-category-${category.id}`} className="space-y-2">
@@ -258,7 +284,7 @@ function RestaurantHeader({ restaurant }) {
           </p>
         )}
         <div className="flex items-center gap-2">
-          <OpenBadge open={restaurantCanOrder(restaurant)} />
+          <OpenBadge restaurant={restaurant} />
           <span className="flex items-center gap-[3px] text-xs font-semibold">
             <Icon name="delivery" size={16} className="text-brand" />
             {deliveryFeeText(restaurant.delivery_fee_cents)}
