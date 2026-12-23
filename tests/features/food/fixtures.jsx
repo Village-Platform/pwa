@@ -28,10 +28,13 @@ export const item = (over = {}) => ({
   ...over,
 });
 
-/** Food flags as the server would send them. */
-export const setFood = ({ browsing = true, ordering = false, url = "https://api.dorfsys.test" } = {}) =>
+/** Food flags as the server would send them. `guests`: guests may order (food_guest_ordering). */
+export const setFood = ({ browsing = true, ordering = false, guests = false, url = "https://api.dorfsys.test" } = {}) =>
   act(() =>
-    __setAppConfigForTest({ features: { food_browsing: browsing, food_ordering: ordering }, dorfsys_api_url: url }),
+    __setAppConfigForTest({
+      features: { food_browsing: browsing, food_ordering: ordering, food_guest_ordering: guests },
+      dorfsys_api_url: url,
+    }),
   );
 
 function Where() {

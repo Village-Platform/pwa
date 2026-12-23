@@ -15,6 +15,7 @@ import type {
   FoodVariant,
 } from "../../api/types";
 import { appConfigValue } from "../appConfig";
+import { fieldErrors } from "../errors";
 import { S } from "../strings";
 import { canonicalBody } from "./idempotency";
 import { restaurantCanOrder } from "./model";
@@ -290,7 +291,13 @@ export type PlaceOrderResult =
    * `feature_unavailable` / `ordering_unavailable`, or no network). This attempt made no order, but
    * says nothing about an earlier one, so the key stays.
    */
-  | { kind: "notSent"; message: string; code: string | null }
+  | {
+      kind: "notSent";
+      message: string;
+      code: string | null;
+      /** The token request's 422 (a guest's name or phone, backend#372): { field: message }. */
+      fieldErrors?: Record<string, string>;
+    }
   /**
    * DorfSys refused it (a 4xx in its error shape): no order exists under this key. `itemIds`: the
    * refused menu items (`item_unavailable`, `invalid_options`); `fields`: the refused fields.
@@ -331,7 +338,12 @@ export async function placeOrder(
     } catch (e) {
       // Nothing went to DorfSys this time; an earlier attempt may still have.
       const err = e instanceof ApiError ? e : null;
-      return { kind: "notSent", message: err?.message || S.genericError, code: err?.code ?? null };
+      return {
+        kind: "notSent",
+        message: err?.message || S.genericError,
+        code: err?.code ?? null,
+        fieldErrors: fieldErrors(err),
+      };
     }
     const result = await postOrder(url, payload, token, idempotencyKey);
     if (result.kind === "rejected" && result.code === UNAUTHORIZED && attempt === 0) {

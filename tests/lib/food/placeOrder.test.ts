@@ -132,7 +132,21 @@ describe("placeOrder", () => {
       kind: "notSent",
       message: "الطلب واقف دلوقتي",
       code: "ordering_unavailable",
+      fieldErrors: {},
     });
     expect(orderCalls()).toHaveLength(0);
+  });
+
+  it("carries the token's refused fields (a guest's phone, backend#372)", async () => {
+    fetchSpy.mockResolvedValue(
+      json(422, {
+        error: { code: "validation_failed", message: "راجع البيانات", details: { phone: ["الرقم غلط"] } },
+      }),
+    );
+    expect(await placeOrder("pizza", body, KEY)).toMatchObject({
+      kind: "notSent",
+      code: "validation_failed",
+      fieldErrors: { phone: "الرقم غلط" },
+    });
   });
 });

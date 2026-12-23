@@ -10,7 +10,10 @@ import { onUserChange } from "../session";
  * same order reuses the key, and DorfSys answers with the first order instead of making a second.
  *
  * Both are personal data: saved with the user id, read back only for that user, and cleared when the
- * user signs out or another account signs in.
+ * user signs out or another account signs in. A guest's are saved under GUEST_ID.
+ *
+ * A guest's name and phone (backend#372) are kept too, to fill in their next checkout and to ask for
+ * the guest DorfSys token that reads the order they just placed (./token.ts).
  */
 
 export interface DeliveryAddress {
@@ -26,7 +29,20 @@ export interface PendingOrder {
   body: FoodOrderRequest;
 }
 
-const K = { last: "aghour.food.lastAddress", pending: "aghour.food.pendingOrder" };
+const K = {
+  last: "aghour.food.lastAddress",
+  pending: "aghour.food.pendingOrder",
+  guest: "aghour.food.guestContact",
+};
+
+/** The user id a guest's address and pending order are saved under (no account has it). */
+export const GUEST_ID = -1;
+
+/** What a guest typed at checkout, as sent (lib/food/guestContact.ts normalizes it). */
+export interface GuestContact {
+  name: string;
+  phone: string;
+}
 
 function read<T extends { userId: number }>(key: string, userId: number): T | null {
   try {
@@ -54,9 +70,19 @@ export const checkoutStore = {
   pending: (userId: number): PendingOrder | null => read<PendingOrder>(K.pending, userId),
   savePending: (order: PendingOrder) => write(K.pending, order),
   clearPending: () => write(K.pending, null),
+  guestContact(): GuestContact | null {
+    try {
+      const v = JSON.parse(localStorage.getItem(K.guest) || "null");
+      return v && typeof v.name === "string" && typeof v.phone === "string" ? { name: v.name, phone: v.phone } : null;
+    } catch {
+      return null;
+    }
+  },
+  saveGuestContact: (contact: GuestContact) => write(K.guest, contact),
   clearAll() {
     write(K.last, null);
     write(K.pending, null);
+    write(K.guest, null);
   },
 };
 

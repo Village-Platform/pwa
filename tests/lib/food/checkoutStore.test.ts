@@ -32,3 +32,20 @@ describe("checkout store", () => {
     expect(checkoutStore.pending(2)).toBeNull();
   });
 });
+
+describe("guest contact", () => {
+  it("is kept until sign-out, and an unreadable one is none", () => {
+    session.clear();
+    expect(checkoutStore.guestContact()).toBeNull();
+    checkoutStore.saveGuestContact({ name: "منى", phone: "01001112223" });
+    expect(checkoutStore.guestContact()).toEqual({ name: "منى", phone: "01001112223" });
+    session.signIn({ token: "t", user: testUser({ id: 1 }) });
+    expect(checkoutStore.guestContact()).not.toBeNull();
+    session.clear();
+    expect(checkoutStore.guestContact()).toBeNull();
+    localStorage.setItem("aghour.food.guestContact", "{bad");
+    expect(checkoutStore.guestContact()).toBeNull();
+    localStorage.setItem("aghour.food.guestContact", JSON.stringify({ name: 1 }));
+    expect(checkoutStore.guestContact()).toBeNull();
+  });
+});

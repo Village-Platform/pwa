@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
-import { GoldButton, MessageBox, ScreenTitle, SurfaceCard, TextArea } from "../../components/ui.jsx";
+import { FormField, GoldButton, MessageBox, ScreenTitle, SurfaceCard, TextArea } from "../../components/ui.jsx";
 import { itemCount, lineDetails, lineKey, lineTotalCents, totalCents } from "../../lib/food/cart";
 import { retryAfterText } from "../../lib/food/format";
 import { arabicNumber, egp } from "../../lib/format";
@@ -16,8 +16,9 @@ export const orderPath = (token) => `/food/orders/${encodeURIComponent(token)}`;
 /**
  * Checkout (Android CheckoutScreen, #82 and #94), in titled parts: where it goes (the address and an
  * optional pin, the only thing the user must write), the account's name and phone (read-only: DorfSys
- * takes them from the DorfSys token), notes, and the order. Signed-in users only: a guest is sent to
- * sign in first, and signing out here goes back to the cart.
+ * takes them from the DorfSys token), notes, and the order. A guest types a name and phone instead
+ * while guests may order (backend#372); otherwise a guest is sent to sign in first. Signing out here
+ * goes back to the cart.
  */
 export default function Checkout() {
   const nav = useNavigate();
@@ -28,10 +29,10 @@ export default function Checkout() {
     onBackToCart: () => nav("/food/cart", { replace: true }),
     onEditPhone: () => nav("/edit-profile"),
   });
-  const { state, user, cart } = co;
+  const { state, user, guest, cart } = co;
   const [hadUser] = useState(!!user);
 
-  if (!user) {
+  if (!user && (hadUser || !guest)) {
     return hadUser ? (
       <Navigate to="/food/cart" replace />
     ) : (
@@ -64,25 +65,33 @@ export default function Checkout() {
             <DeliveryPin lat={state.lat} lng={state.lng} enabled={editable} onPin={co.setPin} onClear={co.clearPin} />
 
             <CheckoutSection icon="person" title={S.foodYourDetails} />
-            <SurfaceCard className="p-3.5">
-              <div className="flex items-center gap-2">
-                <div className="flex-1 min-w-0 space-y-0.5">
-                  <p className="font-bold text-[15px]">{user.name}</p>
-                  {/* Android draws the number in a bare TextStyle (no theme line, Roboto): a 17dp line. */}
-                  <p className="text-sm text-start" dir="ltr" style={{ lineHeight: "17px" }}>
-                    {user.phone}
-                  </p>
+            {!user ? (
+              <GuestDetails
+                co={co}
+                editable={editable}
+                onSignIn={() => nav("/login", { state: { from: location.pathname } })}
+              />
+            ) : (
+              <SurfaceCard className="p-3.5">
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <p className="font-bold text-[15px]">{user.name}</p>
+                    {/* Android draws the number in a bare TextStyle (no theme line, Roboto): a 17dp line. */}
+                    <p className="text-sm text-start" dir="ltr" style={{ lineHeight: "17px" }}>
+                      {user.phone}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => nav("/edit-profile")}
+                    className="h-10 px-2 rounded-full text-sm font-semibold text-brand active:bg-surface2"
+                  >
+                    {S.foodEditProfile}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => nav("/edit-profile")}
-                  className="h-10 px-2 rounded-full text-sm font-semibold text-brand active:bg-surface2"
-                >
-                  {S.foodEditProfile}
-                </button>
-              </div>
-              <p className="text-xs text-muted pt-1">{S.foodDetailsNote}</p>
-            </SurfaceCard>
+                <p className="text-xs text-muted pt-1">{S.foodDetailsNote}</p>
+              </SurfaceCard>
+            )}
 
             <CheckoutSection icon="editNote" title={S.foodNotesTitle} />
             <TextArea
@@ -139,6 +148,46 @@ export default function Checkout() {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * A guest's name and phone (Android GuestDetails, backend#372): nobody checks the phone, so the note
+ * says the restaurant will call. They are kept on this device for the next order.
+ */
+function GuestDetails({ co, editable, onSignIn }) {
+  const { state } = co;
+  return (
+    <div className="space-y-3">
+      <FormField
+        label={S.foodGuestName}
+        autoComplete="name"
+        value={state.guestName}
+        readOnly={!editable}
+        onChange={(e) => co.setGuestName(e.target.value)}
+        error={state.guestNameError}
+      />
+      <FormField
+        label={S.foodGuestPhone}
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        dir="ltr"
+        placeholder={S.phonePlaceholder}
+        value={state.guestPhone}
+        readOnly={!editable}
+        onChange={(e) => co.setGuestPhone(e.target.value)}
+        error={state.guestPhoneError}
+      />
+      <p className="text-xs text-muted">{S.foodGuestNote}</p>
+      <button
+        type="button"
+        onClick={onSignIn}
+        className="h-10 px-2 -ms-2 rounded-full text-sm font-semibold text-brand active:bg-surface2"
+      >
+        {S.foodGuestSignIn}
+      </button>
     </div>
   );
 }
