@@ -71,7 +71,7 @@ export interface StoryGroup {
 
 export interface StoriesMeta {
   can_post: boolean;
-  /** When the signed-in user may post again (ISO 8601), after using today's story. */
+  /** When the signed-in user may post again (ISO 8601), 24 hours after their last story. */
   next_post_at: string | null;
 }
 

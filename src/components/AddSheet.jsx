@@ -22,7 +22,7 @@ export const ADD_OPTIONS = [
   { to: "/market/new", icon: "shoppingBag", title: S.addOptionSell, hint: S.addOptionSellHint },
 ];
 
-/** Not reviewed, one a day: offered only when the stories feed says this user can post one. */
+/** Not reviewed, one every 24 hours: offered only when the stories feed says this user can post one. */
 const STORY_OPTION = { to: "/stories/new", icon: "addCircle", title: S.addOptionStory, hint: S.addOptionStoryHint };
 
 export default function AddSheetHost() {

@@ -24,7 +24,7 @@ const MIN_TYPING_WIDTH = 200;
 /** The server refuses a bigger story picture. */
 const PHOTO_MAX_BYTES = 2_000_000;
 
-/** Today's story: text typed straight onto its 9:16 frame, over a colour or a photo. */
+/** A new story, one every 24 hours: text typed straight onto its 9:16 frame, over a colour or a photo. */
 export default function StoryCreate() {
   const nav = useNavigate();
   const { user } = useSession();
@@ -133,8 +133,10 @@ export default function StoryCreate() {
     if (file) withoutEntry(() => setPicked(file));
   };
 
+  // A story is text, a photo, or both.
+  const empty = !text.trim() && !photo;
   const post = async () => {
-    if (sending.current || !text.trim()) return;
+    if (sending.current || empty) return;
     sending.current = true;
     setBusy(true);
     setProgress(0);
@@ -143,7 +145,7 @@ export default function StoryCreate() {
       await Api.createStory({ text, background, image: photo ?? undefined }, setProgress);
       track("story_posted", { has_image: !!photo });
       toast(S.storyPosted);
-      // Reload after leaving: the new feed says today's story is used, which this page would show.
+      // Reload after leaving: the new feed says the next story has to wait, which this page would show.
       if (mounted.current) {
         withoutEntry(() => {
           goBack();
@@ -180,7 +182,7 @@ export default function StoryCreate() {
         </button>
         <h1 className="min-w-0 flex-1 truncate text-[22px] font-black">{S.storyCreateTitle}</h1>
         {!usedUntil && (
-          <GoldButton type="button" className="h-10 text-sm" disabled={!text.trim() || busy} onClick={post}>
+          <GoldButton type="button" className="h-10 text-sm" disabled={empty || busy} onClick={post}>
             {S.storyPost}
           </GoldButton>
         )}
@@ -356,6 +358,7 @@ function Preview({ text, background, photo, readOnly, typing, onChange }: Previe
   const ref = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [width, setWidth] = useState(0);
+  const placeholder = photo ? S.storyPhotoPlaceholder : S.storyPlaceholder;
 
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -400,9 +403,9 @@ function Preview({ text, background, photo, readOnly, typing, onChange }: Previe
             readOnly={readOnly}
             onChange={(e) => onChange(e.target.value)}
             onSelect={(e) => typing && keepCaretInView(scroller.current!, e.currentTarget)}
-            aria-label={S.storyPlaceholder}
-            placeholder={S.storyPlaceholder}
-            className="block max-h-full w-full resize-none overflow-hidden bg-transparent text-center font-bold leading-[1.5] text-transparent caret-white outline-hidden wrap-anywhere placeholder:text-white/70"
+            aria-label={placeholder}
+            placeholder={placeholder}
+            className={`block max-h-full w-full resize-none overflow-hidden bg-transparent text-center font-bold leading-[1.5] text-transparent caret-white outline-hidden wrap-anywhere ${photo ? "placeholder:text-white placeholder:[text-shadow:0_0_6px_black]" : "placeholder:text-white/70"}`}
           />
         </label>
       </div>

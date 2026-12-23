@@ -82,7 +82,7 @@ describe("AddSheet", () => {
 
   it.each([
     ["the user can post", { can_post: true, next_post_at: null }],
-    ["the user posted today", { can_post: false, next_post_at: "2026-12-24T09:00:00Z" }],
+    ["the user posted in the last 24 hours", { can_post: false, next_post_at: "2026-12-24T09:00:00Z" }],
   ])("adds the story entry when %s", (_name, meta) => {
     session.signIn({ token: "t", user: { id: 1, name: "Ali" } });
     __setStoriesForTest({ data: [], meta });
