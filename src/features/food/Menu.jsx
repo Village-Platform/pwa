@@ -49,7 +49,7 @@ export default function Menu() {
   const { slug } = useParams();
   const nav = useNavigate();
   const load = useMenu(slug);
-  const orderingOn = useFoodFlags().ordering === true;
+  const orderingOn = useFoodFlags().mayOrder === true;
   const cart = useCart();
   const [choosing, setChoosing] = useState(null);
   /** { name, line }: the cart holds another restaurant's items; asking before emptying it. */

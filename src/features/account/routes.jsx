@@ -7,9 +7,9 @@ import Settings from "./Settings";
 
 export const routes = [
   // حسابي is a pushed screen opened from the avatar in the Home and Explore headers (no tab).
-  { path: "/account", element: <Account /> },
-  { path: "/login", element: <Login /> },
-  { path: "/register", element: <Register /> },
+  { path: "/account", element: <Account />, guest: true },
+  { path: "/login", element: <Login />, guest: true },
+  { path: "/register", element: <Register />, guest: true },
   { path: "/settings", element: <Settings />, guards: ["user"] },
   // Topic settings were removed: old links land in حسابي.
   { path: "/settings/notifications", element: <Navigate to="/account" replace /> },

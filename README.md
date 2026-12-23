@@ -156,6 +156,12 @@ reports, and import converted modules without an extension.
   (`src/lib/food/checkoutStore.ts`), so a retry never places a second order.
   A restaurant whose `order_types` has `pickup` (dorfsys/dorfsys#304) also takes pickup orders: no address, pin
   or delivery fee. Without `order_types` everything is delivery, as before.
+- **Guest food ordering (backend#372):** while the `food_guest_ordering` flag is on for them, a guest
+  orders without an account. Checkout asks for a name and phone (nobody checks the phone; the
+  restaurant calls), saved on the device and sent for a guest DorfSys token. A guest sees only the order
+  just placed, never «طلباتي». Every screen but food, viewing stories, Home, حسابي and signing in asks them to sign in
+  (`src/components/GuestGate.jsx`; a route opens to them with `guest: true`), because the backend answers
+  them 401 `sign_in_required` there, and the client keeps the guest token on that answer.
 - **Auth:** bearer JWT in `localStorage` (guest token when signed out, like Android's `AuthInterceptor`;
   a 401 on the user token signs out). Trade-off: readable by any script on the origin (XSS), unlike an
   httpOnly cookie. Cookie auth (same-site `app.`/`api.` subdomains, or a Vercel `/api` rewrite) needs

@@ -3,7 +3,8 @@ import { act, renderHook } from "@testing-library/react";
 import type { FoodRestaurant } from "@/api/types";
 import { useCheckout } from "@/features/food/useCheckout";
 import { cartStore } from "@/lib/food/cart";
-import { checkoutStore } from "@/lib/food/checkoutStore";
+import { GUEST_ID, checkoutStore } from "@/lib/food/checkoutStore";
+import { __setAppConfigForTest } from "@/lib/appConfig";
 import { placeOrder, type PlaceOrderResult } from "@/lib/food/dorfsys";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
@@ -320,5 +321,127 @@ describe("useCheckout", () => {
       act(() => session.clear());
       expect(checkoutStore.lastType(7)).toBeNull();
     });
+  });
+});
+
+describe("useCheckout for a guest (backend#372)", () => {
+  const guestsMayOrder = (on: boolean) =>
+    act(() =>
+      __setAppConfigForTest({
+        features: { food_browsing: true, food_ordering: false, food_guest_ordering: on },
+        dorfsys_api_url: "https://api.dorfsys.test",
+      }),
+    );
+  beforeEach(() => {
+    session.clear();
+    guestsMayOrder(true);
+  });
+  afterEach(() => __setAppConfigForTest(null));
+
+  it("places nothing while guests may not order", async () => {
+    guestsMayOrder(false);
+    const hook = open();
+    expect(hook.result.current.guest).toBe(false);
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("checks the name and phone, saves them tidied, then places the order", async () => {
+    send.mockResolvedValue({ kind: "placed", trackingToken: "trk" });
+    const hook = open();
+    expect(hook.result.current.guest).toBe(true);
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    expect(hook.result.current.state).toMatchObject({
+      guestNameError: S.errorNameRequired,
+      guestPhoneError: S.errorPhoneInvalid,
+    });
+    act(() => hook.result.current.setGuestName("x".repeat(121)));
+    await order(hook);
+    expect(hook.result.current.state.guestNameError).toBe(S.foodGuestNameTooLong);
+    expect(send).not.toHaveBeenCalled();
+    act(() => {
+      hook.result.current.setGuestName("  منى  أحمد ");
+      hook.result.current.setGuestPhone("+20 100 111 2223");
+    });
+    expect(hook.result.current.state.guestPhoneError).toBeNull();
+    await order(hook);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(checkoutStore.guestContact()).toEqual({ name: "منى أحمد", phone: "01001112223" });
+    expect(checkoutStore.lastAddress(GUEST_ID)?.address).toBe("شارع المدرسة");
+    expect(events.onPlaced).toHaveBeenCalledWith("trk", "بيتزا حوا");
+  });
+
+  it("fills in the last name, phone and address on this device", () => {
+    checkoutStore.saveGuestContact({ name: "منى", phone: "01001112223" });
+    checkoutStore.saveAddress(GUEST_ID, { address: "شارع المدرسة", lat: null, lng: null });
+    expect(open().result.current.state).toMatchObject({
+      guestName: "منى",
+      guestPhone: "01001112223",
+      address: "شارع المدرسة",
+    });
+  });
+
+  const ready = () => {
+    const hook = open();
+    act(() => {
+      hook.result.current.setAddress("شارع المدرسة");
+      hook.result.current.setGuestName("منى");
+      hook.result.current.setGuestPhone("01001112223");
+    });
+    return hook;
+  };
+
+  it("orders a pickup with a name and phone but no address, and retries it as the same order", async () => {
+    send.mockResolvedValue({ kind: "ambiguous", message: S.foodOrderNetworkError });
+    cartStore.updateRestaurant({ ...pizza, order_types: ["delivery", "pickup"] });
+    const first = open();
+    act(() => first.result.current.setOrderType("pickup"));
+    await order(first);
+    expect(first.result.current.state).toMatchObject({ addressError: null, guestNameError: S.errorNameRequired });
+    expect(send).not.toHaveBeenCalled();
+    act(() => {
+      first.result.current.setGuestName("منى");
+      first.result.current.setGuestPhone("01001112223");
+    });
+    await order(first);
+    first.unmount();
+
+    send.mockResolvedValue({ kind: "placed", trackingToken: "trk" });
+    const later = open();
+    expect(later.result.current.orderType).toBe("pickup");
+    await order(later);
+    expect(send.mock.calls[0][1]).toMatchObject({ order_type: "pickup" });
+    expect(send.mock.calls[0][1]).not.toHaveProperty("delivery_address");
+    expect(send.mock.calls[1].slice(1)).toEqual(send.mock.calls[0].slice(1));
+    expect(checkoutStore.lastType(GUEST_ID)).toBe("pickup");
+  });
+
+  it("shows a refused name or phone on its field", async () => {
+    send.mockResolvedValueOnce({
+      kind: "notSent",
+      message: "راجع البيانات",
+      code: "validation_failed",
+      fieldErrors: { phone: "الرقم غلط" },
+    });
+    const hook = ready();
+    await order(hook);
+    expect(hook.result.current.state).toMatchObject({ guestPhoneError: "الرقم غلط", error: null });
+    send.mockResolvedValueOnce(rejected({ fields: ["phone"], message: "رقم الموبايل غلط" }));
+    await order(hook);
+    expect(hook.result.current.state.guestPhoneError).toBe("رقم الموبايل غلط");
+    expect(events.onEditPhone).not.toHaveBeenCalled();
+  });
+
+  it("says a pending order must be answered first, without a countdown", async () => {
+    send.mockResolvedValueOnce(rejected({ code: "rate_limited", message: "استنى", retryAfterSeconds: 60 }));
+    const hook = ready();
+    await order(hook);
+    expect(hook.result.current.state).toMatchObject({ error: S.foodGuestWaiting, retryAfterSeconds: null });
+    // The daily cap is a long wait: DorfSys's message and the countdown, as for anyone.
+    send.mockResolvedValueOnce(rejected({ code: "rate_limited", message: "بكرة", retryAfterSeconds: 36000 }));
+    await order(hook);
+    expect(hook.result.current.state).toMatchObject({ error: "بكرة", retryAfterSeconds: 36000 });
   });
 });

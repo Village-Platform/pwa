@@ -20,7 +20,7 @@ import { useRestaurants } from "./useFood";
 export default function Restaurants() {
   const nav = useNavigate();
   const list = useRestaurants();
-  const orderingOn = useFoodFlags().ordering === true;
+  const orderingOn = useFoodFlags().mayOrder === true;
   const cart = useCart();
   const restaurants = list.data ?? [];
   const offersPickup = restaurants.some((r) => r.order_types?.includes(PICKUP));

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FoodOrderRequest, FoodOrderType } from "../../api/types";
 import { cartStore, useCart, type Cart } from "../../lib/food/cart";
-import { checkoutStore } from "../../lib/food/checkoutStore";
+import { GUEST_ID, checkoutStore } from "../../lib/food/checkoutStore";
+import { useFoodFlags } from "../../lib/food/flags";
+import { guestNameProblem, guestPhoneProblem, normalizedGuest } from "../../lib/food/guestContact";
 import { placeOrder as sendOrder, type PlaceOrderResult } from "../../lib/food/dorfsys";
 import { canonicalBody, newIdempotencyKey, sameBody } from "../../lib/food/idempotency";
 import { DELIVERY, pickType } from "../../lib/food/orderType";
@@ -13,6 +15,8 @@ export const MAX_ADDRESS_LENGTH = 500;
 const IDEMPOTENCY_KEY_FIELD = "Idempotency-Key";
 const PHONE_FIELD = "phone";
 const TO_CART = ["item_unavailable", "invalid_options"];
+/** A guest's pending-order wait (DorfSys's rate_limited with a short Retry-After, backend#372). */
+const GUEST_WAIT_MAX_SECONDS = 60;
 /** The refused-phone error, kept while the user fixes the phone in the profile editor. */
 const KEPT_ERROR = "aghour.food.checkoutError";
 
@@ -36,6 +40,11 @@ export interface CheckoutState {
   locked: boolean;
   /** Placed: the screen is on its way out, so the emptied cart is not shown on it. */
   done: boolean;
+  /** A guest's name and phone (backend#372), filled in from their last order. */
+  guestName: string;
+  guestPhone: string;
+  guestNameError: string | null;
+  guestPhoneError: string | null;
 }
 
 export interface CheckoutEvents {
@@ -88,7 +97,9 @@ const orderBody = (cart: Cart, s: CheckoutState, type: FoodOrderType, address: s
 
 /**
  * Checkout (Android CheckoutViewModel, #82 and #94): the address, an optional pin, notes, and placing
- * the order.
+ * the order. A guest, while guests may order (backend#372), also types a name and phone: saved on this
+ * device before the order goes (the guest DorfSys token is asked for them), and refused ones are shown
+ * on their field. `guest` is true then; signed out with guest ordering off, nothing can be placed.
  *
  * **One order, however many taps or retries.** A checkout has one Idempotency-Key. Before a request
  * leaves, the key and the exact body are written to the checkout store (write-ahead), and removed once
@@ -101,16 +112,20 @@ const orderBody = (cart: Cart, s: CheckoutState, type: FoodOrderType, address: s
  */
 export function useCheckout(events: CheckoutEvents) {
   const { user } = useSession();
+  const guestOrdering = useFoodFlags().guestOrdering === true;
+  const guest = !user && guestOrdering;
   const liveCart = useCart();
   const [state, setState] = useState<CheckoutState>(() => {
-    const last = user ? checkoutStore.lastAddress(user.id) : null;
+    const ownerId = user ? user.id : GUEST_ID;
+    const last = checkoutStore.lastAddress(ownerId);
+    const contact = user ? null : checkoutStore.guestContact();
     // An order of this cart still without an answer: start as it was, so sending it again is the same order.
-    const pending = user ? checkoutStore.pending(user.id) : null;
+    const pending = checkoutStore.pending(ownerId);
     const pendingType = pending && pending.slug === liveCart?.restaurantSlug ? pending.body.order_type : null;
     return {
       address: last?.address ?? "",
       notes: "",
-      wantedType: pendingType ?? (user ? checkoutStore.lastType(user.id) : null),
+      wantedType: pendingType ?? checkoutStore.lastType(ownerId),
       lat: last?.lat ?? null,
       lng: last?.lng ?? null,
       addressError: null,
@@ -119,13 +134,17 @@ export function useCheckout(events: CheckoutEvents) {
       retryAfterSeconds: null,
       locked: false,
       done: false,
+      guestName: contact?.name ?? "",
+      guestPhone: contact?.phone ?? "",
+      guestNameError: null,
+      guestPhoneError: null,
     };
   });
   // One key per checkout, for the screen's lifetime (a mutable box: it changes after a refusal).
   const [key] = useState(() => ({ current: newIdempotencyKey() }));
-  const latest = useRef({ state, events, user, cart: liveCart });
+  const latest = useRef({ state, events, user, guest, cart: liveCart });
   useEffect(() => {
-    latest.current = { state, events, user, cart: liveCart };
+    latest.current = { state, events, user, guest, cart: liveCart };
   });
   const busy = useRef(false);
   const [placedCart, setPlacedCart] = useState<Cart | null>(null);
@@ -170,9 +189,20 @@ export function useCheckout(events: CheckoutEvents) {
         if (alive.current) ev.onPlaced(result.trackingToken, cart.restaurantName);
         return;
       // Keeps the key and the lock as they were: an earlier attempt may still be out there.
-      case "notSent":
+      case "notSent": {
+        // The guest token's refusal of a name or phone goes on its field.
+        const fields = result.fieldErrors ?? {};
+        if (userId === GUEST_ID && (fields.name || fields.phone)) {
+          update({
+            placing: false,
+            guestNameError: fields.name ?? null,
+            guestPhoneError: fields.phone ?? null,
+          });
+          return;
+        }
         update({ placing: false, error: result.message });
         return;
+      }
       case "ambiguous":
         update({ placing: false, locked: true, error: result.message });
         return;
@@ -188,13 +218,26 @@ export function useCheckout(events: CheckoutEvents) {
         key.current = newIdempotencyKey();
         const toCart = result.code != null && TO_CART.includes(result.code);
         const badPhone = result.code === "invalid_request" && result.fields.includes(PHONE_FIELD);
+        const isGuest = userId === GUEST_ID;
+        // A guest's one pending order: DorfSys asks them to wait a minute, again and again until the
+        // restaurant answers, so say that instead of a countdown.
+        const waiting =
+          isGuest &&
+          result.code === "rate_limited" &&
+          result.retryAfterSeconds != null &&
+          result.retryAfterSeconds <= GUEST_WAIT_MAX_SECONDS;
         if (toCart) cartStore.flag(result.itemIds);
+        if (isGuest && badPhone) {
+          // A guest's phone is typed here, not in a profile: shown on the field.
+          update({ placing: false, locked: false, guestPhoneError: result.message });
+          return;
+        }
         update({
           placing: false,
           locked: false,
           // Shown as is, a refused address or account phone included (DorfSys names the field).
-          error: toCart ? null : result.message,
-          retryAfterSeconds: result.code === "rate_limited" ? result.retryAfterSeconds : null,
+          error: toCart ? null : waiting ? S.foodGuestWaiting : result.message,
+          retryAfterSeconds: result.code === "rate_limited" && !waiting ? result.retryAfterSeconds : null,
         });
         if (!alive.current) return;
         if (toCart) ev.onBackToCart();
@@ -207,9 +250,10 @@ export function useCheckout(events: CheckoutEvents) {
   };
 
   async function placeOrder() {
-    const { state: s, user: u, cart } = latest.current;
+    const { state: s, user: u, guest: g, cart } = latest.current;
     if (busy.current || s.placing) return; // a second tap while the first is on its way
-    if (!u || !cart || cart.lines.length === 0) return;
+    if ((!u && !g) || !cart || cart.lines.length === 0) return;
+    const ownerId = u ? u.id : GUEST_ID;
     const type = pickType(cart.orderTypes, s.wantedType);
     const address = s.address.trim();
     const addressError =
@@ -220,22 +264,33 @@ export function useCheckout(events: CheckoutEvents) {
           : address.length > MAX_ADDRESS_LENGTH
             ? S.foodAddressTooLong
             : null;
-    if (addressError) {
-      update({ addressError });
+    const contact = u ? null : normalizedGuest({ name: s.guestName, phone: s.guestPhone });
+    const nameProblem = u ? null : guestNameProblem(s.guestName);
+    const guestNameError =
+      nameProblem === "nameMissing"
+        ? S.errorNameRequired
+        : nameProblem === "nameTooLong"
+          ? S.foodGuestNameTooLong
+          : null;
+    const guestPhoneError = !u && guestPhoneProblem(s.guestPhone) ? S.errorPhoneInvalid : null;
+    if (addressError || guestNameError || guestPhoneError) {
+      update({ addressError, guestNameError, guestPhoneError });
       return;
     }
+    // The guest DorfSys token is asked for what is saved here (lib/food/token.ts).
+    if (contact) checkoutStore.saveGuestContact(contact);
     const body = orderBody(cart, s, type, address);
     busy.current = true;
     update({ placing: true, error: null, retryAfterSeconds: null });
     try {
       // The same order already sent without an answer: same key, so DorfSys can't make it twice.
-      const pending = checkoutStore.pending(u.id);
+      const pending = checkoutStore.pending(ownerId);
       if (pending && pending.slug === cart.restaurantSlug && sameBody(pending.body, body)) {
         key.current = pending.idempotencyKey;
       }
-      checkoutStore.savePending({ userId: u.id, slug: cart.restaurantSlug, idempotencyKey: key.current, body });
+      checkoutStore.savePending({ userId: ownerId, slug: cart.restaurantSlug, idempotencyKey: key.current, body });
       const result = await sendOrder(cart.restaurantSlug, body, key.current);
-      onResult(result, cart, u.id, type, address, s);
+      onResult(result, cart, ownerId, type, address, s);
     } finally {
       busy.current = false;
     }
@@ -245,11 +300,14 @@ export function useCheckout(events: CheckoutEvents) {
   return {
     state,
     user,
+    guest,
     cart,
     orderType: pickType(cart?.orderTypes, state.wantedType),
     setOrderType: (wantedType: FoodOrderType) => edit({ wantedType, addressError: null }),
     setAddress: (address: string) => edit({ address, addressError: null }),
     setNotes: (notes: string) => edit({ notes }),
+    setGuestName: (guestName: string) => edit({ guestName, guestNameError: null }),
+    setGuestPhone: (guestPhone: string) => edit({ guestPhone, guestPhoneError: null }),
     setPin: (lat: number, lng: number) => edit({ lat, lng }),
     clearPin: () => edit({ lat: null, lng: null }),
     placeOrder,
