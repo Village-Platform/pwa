@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { __setAppConfigForTest } from "@/lib/appConfig";
+import { cartStore } from "@/lib/food/cart";
+import { __clearDorfsysMemory } from "@/lib/food/dorfsys";
 import { invalidateDorfsysToken } from "@/lib/food/token";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
-import { openAt, setFood } from "./fixtures.jsx";
+import { item, openAt, restaurant, setFood } from "./fixtures.jsx";
 
 // No WebGL in jsdom: the driver map shows its placeholder.
 vi.mock("@/lib/maplibre", () => ({ loadMapLibre: () => Promise.reject(new Error("no WebGL")) }));
@@ -62,6 +64,8 @@ function serve(routes) {
 
 beforeEach(() => {
   invalidateDorfsysToken();
+  __clearDorfsysMemory();
+  cartStore.clear();
   session.signIn({ token: "t", user: testUser() });
   setFood({ ordering: true });
 });
@@ -85,6 +89,101 @@ describe("Order screen", () => {
     expect(screen.queryByText(S.foodService)).toBeNull();
     expect(screen.getByRole("link", { name: S.foodOrderCall })).toHaveAttribute("href", "tel:+201001234567");
     expect(screen.getByRole("button", { name: S.foodOrderCancel })).toBeInTheDocument();
+  });
+
+  it("counts down the restaurant's ten minutes while pending", async () => {
+    const created = new Date(Date.now() - 4 * 60_000).toISOString();
+    serve({ "aghour/orders/trk": [() => json(200, order({ created_at: created, steps: { pending: created } }))] });
+    openAt("/food/orders/trk");
+    await screen.findByText(S.foodHint.pending);
+    // About six minutes left: the clock for the eye, minutes for a screen reader.
+    expect(screen.getByText(/^المطعم قدامه (6:00|5:5\d) /)).toBeInTheDocument();
+    expect(screen.getByText(S.foodPendingTimeLeftSpoken(6))).toBeInTheDocument();
+  });
+
+  describe("order again", () => {
+    const delivered = (items) =>
+      order({
+        status: "delivered",
+        steps: { pending: "2026-12-18T10:00:00Z", delivered: "2026-12-18T10:40:00Z" },
+        items,
+      });
+    const line = (over = {}) => ({
+      menu_item_id: 1,
+      name: "مارجريتا",
+      quantity: 2,
+      unit_price_cents: 5500,
+      variant: null,
+      options: [],
+      ...over,
+    });
+    const shop = (r, items) => ({
+      "aghour/restaurants": [() => json(200, { restaurants: [r] })],
+      "aghour/restaurants/pizza/menu": [
+        () => json(200, { restaurant_slug: "pizza", categories: [{ id: 1, name: "بيتزا", items }] }),
+      ],
+    });
+
+    it("is not offered while the order is still on its way", async () => {
+      serve({ "aghour/orders/trk": [() => json(200, order())] });
+      openAt("/food/orders/trk");
+      await screen.findByText(S.foodHint.pending);
+      expect(screen.queryByRole("button", { name: S.foodReorder })).toBeNull();
+    });
+
+    it("fills the cart from today's menu and opens it", async () => {
+      serve({ "aghour/orders/trk": [() => json(200, delivered([line()]))], ...shop(restaurant(), [item()]) });
+      openAt("/food/orders/trk");
+      fireEvent.click(await screen.findByRole("button", { name: S.foodReorder }));
+      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/food/cart"));
+      const cart = cartStore.get();
+      expect(cart.restaurantSlug).toBe("pizza");
+      expect(cart.lines).toHaveLength(1);
+      expect(cart.lines[0].quantity).toBe(2);
+    });
+
+    it("says what was left out, then opens the cart", async () => {
+      const gone = line({ menu_item_id: 99, name: "كنافة" });
+      serve({ "aghour/orders/trk": [() => json(200, delivered([line(), gone]))], ...shop(restaurant(), [item()]) });
+      openAt("/food/orders/trk");
+      fireEvent.click(await screen.findByRole("button", { name: S.foodReorder }));
+      expect(await screen.findByText(S.foodReorderChanged)).toBeInTheDocument();
+      expect(screen.getByTestId("where")).toHaveTextContent("/food/orders/trk");
+      fireEvent.click(screen.getByRole("button", { name: S.ok }));
+      expect(screen.getByTestId("where")).toHaveTextContent("/food/cart");
+      expect(cartStore.get().lines).toHaveLength(1);
+    });
+
+    it("leaves the cart alone when the restaurant is closed", async () => {
+      serve({
+        "aghour/orders/trk": [() => json(200, delivered([line()]))],
+        ...shop(restaurant({ open_now: false }), [item()]),
+      });
+      openAt("/food/orders/trk");
+      fireEvent.click(await screen.findByRole("button", { name: S.foodReorder }));
+      expect(await screen.findByText(S.foodReorderClosed)).toBeInTheDocument();
+      expect(cartStore.get()).toBeNull();
+    });
+
+    it("asks before replacing a cart that has items", async () => {
+      const koshary = {
+        menuItemId: 50,
+        variantId: null,
+        optionIds: [],
+        name: "كشري",
+        unitPriceCents: 3000,
+        quantity: 1,
+      };
+      cartStore.replace(restaurant({ slug: "koshary", name: "كشري التحرير" }), [koshary]);
+      serve({ "aghour/orders/trk": [() => json(200, delivered([line()]))], ...shop(restaurant(), [item()]) });
+      openAt("/food/orders/trk");
+      fireEvent.click(await screen.findByRole("button", { name: S.foodReorder }));
+      expect(await screen.findByText(S.foodReorderReplaceBody("كشري التحرير"))).toBeInTheDocument();
+      expect(cartStore.get().restaurantSlug).toBe("koshary");
+      fireEvent.click(screen.getByRole("button", { name: S.foodReorderReplaceConfirm }));
+      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/food/cart"));
+      expect(cartStore.get().restaurantSlug).toBe("pizza");
+    });
   });
 
   it("hides the address, the call button and cancel when there is nothing for them", async () => {

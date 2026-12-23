@@ -21,6 +21,7 @@ const pizza: FoodRestaurant = {
   accepting_orders: true,
   delivery_fee_cents: 1000,
   service_fee_cents: 500,
+  opening_hours: null,
 };
 const grill: FoodRestaurant = { ...pizza, slug: "grill", name: "Grill", name_ar: "مشويات" };
 

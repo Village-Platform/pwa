@@ -3,12 +3,12 @@ import { arabicNumber } from "../../lib/format";
 import { statusLabel } from "../../lib/food/status";
 import { S } from "../../lib/strings";
 
-// Food delivery's entry points on Home (Android ui/home/HomeFood.kt). Food has no tab: it opens from
+// Food ordering's entry points on Home (Android ui/home/HomeFood.kt). Food has no tab: it opens from
 // the first slide of «الإعلانات الرئيسية» and from the strip under it.
 
 /**
- * Food delivery as the carousel's first slide, drawn by the app: green, a gold delivery mark,
- * «توصيل أكل», a line and a white «اطلب» pill. Fills the slide frame HomeBanners gives it.
+ * Food ordering as the carousel's first slide, drawn by the app: green, a gold food mark,
+ * «اطلب أكل», a line and a white «اطلب» pill. Fills the slide frame HomeBanners gives it.
  * Text heights are Android's: Noto Sans Arabic's own line (2.125em), as Compose draws these styles.
  */
 export function HomeFoodSlide({ onOpen }) {
@@ -21,12 +21,12 @@ export function HomeFoodSlide({ onOpen }) {
     >
       {/* A large faint mark in the empty top-end corner: the slide's picture, in the brand's colours. */}
       <span className="absolute -top-3.5 end-2 opacity-12" aria-hidden="true">
-        <Icon name="delivery" size={130} />
+        <Icon name="restaurant" size={130} />
       </span>
       <span className="relative flex h-full items-end gap-2.5 px-[18px] py-4">
         <span className="flex-1 min-w-0 self-center flex flex-col gap-1.5">
           <span className="w-[46px] h-[46px] rounded-full bg-gold text-onGold grid place-items-center">
-            <Icon name="delivery" size={28} />
+            <Icon name="restaurant" size={28} />
           </span>
           <span className="block text-[22px] leading-[2.125] font-extrabold">{S.foodTitle}</span>
           <span className="block text-xs leading-[2.125] opacity-88 line-clamp-2">{S.foodHomeSubtitle}</span>
@@ -43,9 +43,28 @@ export function HomeFoodSlide({ onOpen }) {
   );
 }
 
-/** One line under the carousel: the order on its way, else the cart waiting to be ordered. */
-export function HomeFoodStrip({ strip, onOrder, onCart }) {
+/** One line under the carousel: the order on its way, the cart waiting to be ordered, or a way into food. */
+export function HomeFoodStrip({ strip, onOrder, onCart, onOpen }) {
   if (!strip) return null;
+  if (strip.kind === "entry") {
+    return (
+      <div className="px-4 mt-2.5">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="w-full flex items-center gap-2 rounded-[14px] bg-highlight px-4 py-[11px] text-start active:opacity-80"
+        >
+          <span className="text-goldInk">
+            <Icon name="restaurant" size={18} />
+          </span>
+          <span className="flex-1 min-w-0 truncate text-xs leading-[2.125] font-semibold text-ink">
+            {S.foodHomeEntry}
+          </span>
+          <span className="shrink-0 text-sm leading-[2.125] font-bold text-brand">{S.foodHomeOrder}</span>
+        </button>
+      </div>
+    );
+  }
   const order = strip.kind === "order";
   return (
     <div className="px-4 mt-2.5">

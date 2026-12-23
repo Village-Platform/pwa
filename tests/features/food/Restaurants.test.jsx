@@ -42,6 +42,67 @@ describe("Restaurants", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/food/restaurants/pizza");
   });
 
+  it("narrows the list by search and by open now", async () => {
+    fetchSpy.mockResolvedValue(
+      json(200, {
+        restaurants: [
+          restaurant(),
+          restaurant({ slug: "koshary", name: "Koshary", name_ar: "كشري القهوة", open_now: false }),
+        ],
+      }),
+    );
+    openAt("/food");
+    await screen.findByText("بيتزا حوا");
+    const search = screen.getByRole("searchbox", { name: S.foodSearchHint });
+    // Spelled with ه: finds the name written with ة.
+    fireEvent.change(search, { target: { value: "قهوه" } });
+    expect(screen.queryByText("بيتزا حوا")).not.toBeInTheDocument();
+    expect(screen.getByText("كشري القهوة")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "koshary" } });
+    expect(screen.getByText("كشري القهوة")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "zzz" } });
+    expect(screen.getByText(S.foodNoMatch)).toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: S.foodOpenNow }));
+    expect(screen.getByText("بيتزا حوا")).toBeInTheDocument();
+    expect(screen.queryByText("كشري القهوة")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.foodFilterAll }));
+    expect(screen.getByText("كشري القهوة")).toBeInTheDocument();
+  });
+
+  it("says none is open, not 'no match', when the filter alone empties the list", async () => {
+    fetchSpy.mockResolvedValue(json(200, { restaurants: [restaurant({ open_now: false })] }));
+    openAt("/food");
+    await screen.findByText("بيتزا حوا");
+    fireEvent.click(screen.getByRole("button", { name: S.foodOpenNow }));
+    expect(screen.getByText(S.foodNoneOpen)).toBeInTheDocument();
+    expect(screen.queryByText(S.foodNoMatch)).not.toBeInTheDocument();
+  });
+
+  it("says when a closed restaurant opens next", async () => {
+    // Every day opens at 17:00, so whatever the time is, the next opening is at 5:00 م.
+    const everyDay = Object.fromEntries(
+      ["sat", "sun", "mon", "tue", "wed", "thu", "fri"].map((d) => [d, [{ open: "17:00", close: "23:00" }]]),
+    );
+    fetchSpy.mockResolvedValue(
+      json(200, {
+        restaurants: [
+          restaurant({ slug: "a", name: "بالمواعيد", open_now: false, opening_hours: everyDay }),
+          restaurant({ slug: "b", name: "من غير مواعيد", open_now: false }),
+          restaurant({ slug: "c", name: "مش بيستقبل", accepting_orders: false, opening_hours: everyDay }),
+        ],
+      }),
+    );
+    openAt("/food");
+    const rows = await screen.findAllByRole("button", { name: /بالمواعيد|من غير مواعيد|مش بيستقبل/ });
+    const byName = (name) => rows.find((r) => r.textContent.includes(name));
+    expect(byName("بالمواعيد").textContent).toMatch(/يفتح .*5:00 م/);
+    expect(byName("من غير مواعيد")).toHaveTextContent(S.foodClosed);
+    // Inside its hours but not taking orders: the hours cannot say when it will again.
+    expect(byName("مش بيستقبل")).toHaveTextContent(S.foodClosed);
+  });
+
   it("says so when no restaurant delivers", async () => {
     fetchSpy.mockResolvedValue(json(200, { restaurants: [] }));
     openAt("/food");

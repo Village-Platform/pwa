@@ -67,6 +67,22 @@ describe("Menu", () => {
     expect(screen.queryByRole("button", { name: /مارجريتا/ })).toBeNull();
   });
 
+  it("searches the items in place, ignoring Arabic spelling differences", async () => {
+    setFood();
+    serve(restaurant(), twoCategories);
+    openAt("/food/restaurants/pizza");
+    const field = await screen.findByRole("searchbox", { name: S.foodMenuSearchHint });
+    // «كنافه» with ه finds «كنافة»; the other category and its items leave the list.
+    fireEvent.change(field, { target: { value: "كنافه" } });
+    expect(screen.getByText("كنافة")).toBeInTheDocument();
+    expect(screen.queryByText("مارجريتا")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 2, name: "بيتزا" })).toBeNull();
+    fireEvent.change(field, { target: { value: "سوشي" } });
+    expect(screen.getByText(S.foodMenuNoMatch)).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "" } });
+    expect(screen.getByText("مارجريتا")).toBeInTheDocument();
+  });
+
   it("shows 'من' when the sizes cost different amounts", async () => {
     setFood();
     serve(restaurant(), twoCategories);
