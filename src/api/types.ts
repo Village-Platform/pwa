@@ -51,6 +51,38 @@ export interface ReactionEntry {
   user: PublicUser;
 }
 
+/** One story (docs/stories-api.md). */
+export interface Story {
+  id: number;
+  text: string;
+  /** A name from `lib/stories/backgrounds`; a newer server may send one this build doesn't know. */
+  background: string;
+  image_url: string | null;
+  created_at: string;
+  expires_at: string;
+  can?: Partial<{ destroy: boolean; report: boolean }>;
+}
+
+/** One author's active stories, oldest first. */
+export interface StoryGroup {
+  author: PublicUser;
+  stories: Story[];
+}
+
+export interface StoriesMeta {
+  can_post: boolean;
+  /** When the signed-in user may post again (ISO 8601), after using today's story. */
+  next_post_at: string | null;
+}
+
+/** `GET /stories`: authors newest first, not paginated. */
+export interface StoriesFeed {
+  data: StoryGroup[];
+  meta: StoriesMeta;
+}
+
+export type StoryReportReason = "inappropriate" | "harassment" | "spam" | "false_info" | "other";
+
 /** `GET /users/:id` (`PublicUserSerializer.render`): the card plus the public profile page's numbers. */
 export interface PublicUserProfile extends PublicUser {
   /** When the account was made (a timestamp). */
