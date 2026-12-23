@@ -1,5 +1,15 @@
 import { api } from "./client";
-import type { Comment, Envelope, FavoriteToggle, Firm, Listing, Page, ReactionKind, ReactionState } from "./types";
+import type {
+  Comment,
+  Envelope,
+  FavoriteToggle,
+  Firm,
+  Listing,
+  Page,
+  ReactionEntry,
+  ReactionKind,
+  ReactionState,
+} from "./types";
 
 // Engagement: favorites (firms and marketplace listings), article reactions and comments. Reacting and
 // writing need a signed-in user; anyone who can open an article reads its comments.
@@ -15,6 +25,9 @@ export const engagement = {
     api<Envelope<ReactionState>>(`articles/${articleId}/reaction`, { method: "PUT", body: { kind } }),
   /** Removes the user's reaction (idempotent); answers with the article's new counts. */
   unreact: (articleId: number) => api<Envelope<ReactionState>>(`articles/${articleId}/reaction`, { method: "DELETE" }),
+  /** Who reacted, newest first, 30 a page (fixed by the server); `kind` keeps one reaction. */
+  reactions: (articleId: number, { kind, page = 1 }: { kind?: ReactionKind; page?: number } = {}) =>
+    api<Page<ReactionEntry>>(`articles/${articleId}/reactions`, { query: { page, kind } }),
   /** Oldest first, 30 a page (fixed by the server). */
   comments: (articleId: number, page = 1) => api<Page<Comment>>(`articles/${articleId}/comments`, { query: { page } }),
   /** At most 1000 characters; the server trims it. */

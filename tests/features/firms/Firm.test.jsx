@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import Firm from "@/features/firms/Firm.jsx";
 import MyFirms from "@/features/firms/MyFirms.jsx";
+import { track } from "@/lib/analytics";
+import { __setAppConfigForTest } from "@/lib/appConfig";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
+import { setFood } from "../food/fixtures";
 
+vi.mock("@/lib/analytics", async (importOriginal) => ({ ...(await importOriginal()), track: vi.fn() }));
 vi.mock("@/lib/maplibre", () => ({ loadMapLibre: () => Promise.reject(new Error("no WebGL")) }));
 
 globalThis.IntersectionObserver ??= class {
@@ -27,6 +31,8 @@ const REJECTED = {
 beforeEach(() => {
   session.signIn({ token: "t", user: testUser({ id: 1 }) });
   vi.restoreAllMocks();
+  vi.mocked(track).mockClear();
+  act(() => __setAppConfigForTest(null));
 });
 
 describe("rejected firms", () => {
@@ -327,5 +333,67 @@ describe("firm opening hours (Android FirmDetailScreen)", () => {
     openFirm({ ...PLACED, working_hours: "من ٩ لـ ١١", status_text: null, hours: [] });
     expect(await screen.findByText("من ٩ لـ ١١")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: S.hoursWeek })).not.toBeInTheDocument();
+  });
+});
+
+function Menu() {
+  const { pathname } = useLocation();
+  return <p data-testid="menu">{`${useNavigationType()} ${pathname}`}</p>;
+}
+
+describe("firm that delivers food (#36)", () => {
+  const DELIVERS = { ...PLACED, food_restaurant_slug: "pizza-hawa" };
+  const orderButton = () => screen.queryByRole("button", { name: S.firmOrderFood });
+  const menuButton = () => screen.queryByRole("button", { name: S.firmSeeMenu });
+  const loaded = () => screen.findByRole("link", { name: S.directions });
+
+  function open(firm) {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: firm }));
+    render(
+      <MemoryRouter initialEntries={[`/firms/${firm.id}`]}>
+        <Routes>
+          <Route path="/firms/:id" element={<Firm />} />
+          <Route path="/food/restaurants/:slug" element={<Menu />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it("shows «اطلب أكل» on a firm that delivers and opens its menu", async () => {
+    setFood({ ordering: true });
+    open(DELIVERS);
+    fireEvent.click(await screen.findByRole("button", { name: S.firmOrderFood }));
+    // A push, so Back returns to the firm.
+    expect(screen.getByTestId("menu")).toHaveTextContent("PUSH /food/restaurants/pizza-hawa");
+    expect(track).toHaveBeenCalledWith("food_opened", { entry: "firm", firm_id: DELIVERS.id });
+  });
+
+  it("says «شوف المنيو» when only browsing is on", async () => {
+    setFood();
+    open(DELIVERS);
+    await loaded();
+    expect(menuButton()).toBeInTheDocument();
+    expect(orderButton()).not.toBeInTheDocument();
+  });
+
+  it("hides the button when food is off or the config is unknown", async () => {
+    open(DELIVERS);
+    await loaded();
+    expect(orderButton()).not.toBeInTheDocument();
+    expect(menuButton()).not.toBeInTheDocument();
+    setFood({ browsing: false });
+    expect(orderButton()).not.toBeInTheDocument();
+    expect(menuButton()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a null slug", { ...PLACED, food_restaurant_slug: null }],
+    ["no slug key", PLACED],
+  ])("shows no button on a firm without a restaurant (%s)", async (_, firm) => {
+    setFood({ ordering: true });
+    open(firm);
+    await loaded();
+    expect(orderButton()).not.toBeInTheDocument();
+    expect(menuButton()).not.toBeInTheDocument();
   });
 });

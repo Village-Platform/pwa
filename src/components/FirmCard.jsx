@@ -1,6 +1,7 @@
 import { firmCover, whatsappUrl } from "../lib/format";
 import { placeUrl } from "../lib/mapLinks";
 import { track } from "../lib/analytics";
+import { useFoodFlags } from "../lib/food/flags";
 import { S } from "../lib/strings";
 import FavoriteButton from "./FavoriteButton";
 import Icon from "./Icon.jsx";
@@ -22,14 +23,16 @@ const AD_CARD_STYLE = {
 
 /**
  * Explore and Favorites result (Android FirmCard): the first photo (or the mark) with a photo count,
- * the name, the category as a pill (after the gold «إعلان» on an ad), the open / closed line or else the
- * free-text hours or the address, a «اتصال» button and WhatsApp (or
- * the map when there is no number) as a round secondary action, and the heart at the top end.
+ * the name, the category as a pill (after the gold «إعلان» on an ad, before «توصيل» on a firm that
+ * delivers), the open / closed line or else the free-text hours or the address, a «اتصال» button and
+ * WhatsApp (or the map when there is no number) as a round secondary action, and the heart at the top
+ * end.
  *
  * The whole card opens the firm through a full-size button behind the content; the heart and the
  * contact actions sit above it, so they are separate controls, not nested in the card's button.
  */
 export default function FirmCard({ firm, onClick }) {
+  const food = useFoodFlags();
   const phone = firm.phone?.trim() || null;
   const whatsapp = firm.whatsapp?.trim() || phone;
   const hasCoords = firm.latitude != null && firm.longitude != null;
@@ -85,9 +88,15 @@ export default function FirmCard({ firm, onClick }) {
             <FavoriteButton kind="firm" id={firm.id} server={firm.is_favorite} size={32} />
           </span>
         </div>
-        <div className="flex gap-1.5 min-w-0">
+        {/* Wraps: the ad label, a long category and «توصيل» do not fit one line on a narrow phone. */}
+        <div className="flex flex-wrap gap-1.5 min-w-0">
           {ad && <AdBadge />}
           {firm.category?.name && <Badge tone="gray">{firm.category.name}</Badge>}
+          {firm.food_restaurant_slug && food.tab === true && (
+            <Badge tone="brand" icon="delivery">
+              {S.firmDelivers}
+            </Badge>
+          )}
         </div>
         {hasStatus && <FirmStatusLine firm={firm} />}
         {line && (

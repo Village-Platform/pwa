@@ -83,4 +83,27 @@ describe("EngagementCounts", () => {
     fireEvent.click(screen.getByRole("button", { name: "تعليقين" }));
     expect(onComments).toHaveBeenCalled();
   });
+
+  it("makes the reaction count a button when onReactions is given", () => {
+    const onReactions = vi.fn();
+    render(<EngagementCounts article={{ reactions: { like: 3 }, reactions_count: 3 }} onReactions={onReactions} />);
+    const count = screen.getByRole("button", { name: S.reactionsOpen(3) });
+    expect(count).toHaveAttribute("type", "button");
+    expect(count).toHaveTextContent("٣");
+    fireEvent.click(count);
+    expect(onReactions).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the count plain without onReactions", () => {
+    render(<EngagementCounts article={{ reactions: { like: 3 }, reactions_count: 3 }} />);
+    expect(screen.getByText("٣")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("names the count in Arabic plural forms", () => {
+    expect(S.reactionsOpen(1)).toBe("تفاعل واحد، اعرض مين تفاعل");
+    expect(S.reactionsOpen(2)).toBe("تفاعلين، اعرض مين تفاعل");
+    expect(S.reactionsOpen(3)).toBe("٣ تفاعلات، اعرض مين تفاعل");
+    expect(S.reactionsOpen(11)).toBe("١١ تفاعل، اعرض مين تفاعل");
+  });
 });

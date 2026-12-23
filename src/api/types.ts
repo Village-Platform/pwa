@@ -13,6 +13,8 @@ export interface PageMeta {
   total_pages?: number;
   /** Notifications only. */
   unread_count?: number;
+  /** Who-reacted lists only: the article's reactions per kind. */
+  counts?: Partial<Record<ReactionKind, number>>;
   /** After a password change: the only token that still works. */
   token?: string;
 }
@@ -42,6 +44,13 @@ export interface PublicUser {
   verified?: boolean;
 }
 
+/** One person on `GET /articles/:id/reactions`, newest first. */
+export interface ReactionEntry {
+  kind: ReactionKind;
+  created_at: string;
+  user: PublicUser;
+}
+
 /** `GET /users/:id` (`PublicUserSerializer.render`): the card plus the public profile page's numbers. */
 export interface PublicUserProfile extends PublicUser {
   /** When the account was made (a timestamp). */
@@ -50,6 +59,8 @@ export interface PublicUserProfile extends PublicUser {
   firms_count: number;
   /** Published articles only. */
   articles_count: number;
+  /** Visible listings. Missing on an older server, which also ignores `listings?owner_id=`. */
+  listings_count?: number;
 }
 
 /** Fields of `PATCH /me`. */
@@ -194,6 +205,8 @@ export interface Firm {
   hours_note?: string | null;
   /** Weekly opening periods, Saturday first; empty when the firm set none. */
   hours?: FirmHour[];
+  /** The linked food delivery restaurant; null without one, missing on older API versions. */
+  food_restaurant_slug?: string | null;
 }
 
 /** One opening period (or a closed day) of a firm. Days count 0 Saturday … 6 Friday; times "HH:MM". */

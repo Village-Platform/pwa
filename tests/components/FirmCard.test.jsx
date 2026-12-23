@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import FirmCard from "@/components/FirmCard.jsx";
+import { __setAppConfigForTest } from "@/lib/appConfig";
 import { S } from "@/lib/strings";
+import { setFood } from "../features/food/fixtures";
 
 const FIRM = {
   id: 4,
@@ -23,7 +25,10 @@ const show = (firm, onClick = vi.fn()) =>
     </MemoryRouter>,
   );
 
-beforeEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  vi.restoreAllMocks();
+  act(() => __setAppConfigForTest(null));
+});
 
 describe("FirmCard", () => {
   it("opens the firm from the card, not from its actions", () => {
@@ -98,5 +103,31 @@ describe("FirmCard hours and ads", () => {
     const { container } = show({ ...FIRM, advertised: true });
     expect(screen.getByText(S.adTag)).toHaveClass("text-onGold");
     expect(container.firstElementChild.getAttribute("style")).toContain("border-box");
+  });
+});
+
+describe("FirmCard food delivery (#36)", () => {
+  const DELIVERS = { ...FIRM, food_restaurant_slug: "pizza-hawa" };
+
+  it("labels a firm that delivers «توصيل»", () => {
+    setFood();
+    show(DELIVERS);
+    expect(screen.getByText(S.firmDelivers)).toHaveClass("text-brand");
+  });
+
+  it("shows no label when the food config is unknown or browsing is off", () => {
+    show(DELIVERS);
+    expect(screen.queryByText(S.firmDelivers)).not.toBeInTheDocument();
+    setFood({ browsing: false });
+    expect(screen.queryByText(S.firmDelivers)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a null slug", { ...FIRM, food_restaurant_slug: null }],
+    ["no slug key", FIRM],
+  ])("shows no label on a firm without a restaurant (%s)", (_, firm) => {
+    setFood({ ordering: true });
+    show(firm);
+    expect(screen.queryByText(S.firmDelivers)).not.toBeInTheDocument();
   });
 });

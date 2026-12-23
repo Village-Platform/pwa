@@ -1,24 +1,29 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import ImageViewer from "../../components/ImageViewer";
 import UserAvatar from "../../components/UserAvatar.jsx";
 import EngagementCounts from "../../components/engagement/EngagementCounts";
 import ExpandableText from "../../components/engagement/ExpandableText.jsx";
 import PostActionBar from "../../components/engagement/PostActionBar";
 import PostImages from "../../components/engagement/PostImages.jsx";
+import ReactionsSheet from "../../components/engagement/ReactionsSheet";
 import { VerifiedBadge } from "../../components/ui.jsx";
 import { relativeTime } from "../../lib/format";
 
 /**
  * A news item as a full-width feed post (Android `PostCard` in Social.kt): the author with the
  * verified check and the time, the title when it has one, the text folded after four lines, the
- * photos full width (they open the viewer), the reaction and comment counts, and the action bar.
+ * photos full width (they open the viewer), the reaction and comment counts (the reactions open who
+ * reacted), and the action bar.
  * A tap anywhere else opens the article.
  *
  * `post` already carries this run's engagement (withEngagement). `onReact` / `onComment` undefined
  * leave their buttons out; share always shows. `ownerMenu` is the ⋮ for its author or a super admin.
  */
 export default function FeedPost({ post, onOpen, onAuthor, onReact, onComment, onShare, ownerMenu }) {
+  const nav = useNavigate();
   const [viewerStart, setViewerStart] = useState(null);
+  const [reactorsOpen, setReactorsOpen] = useState(false);
   const author = post.author;
   const title = post.title?.trim() ? post.title : "";
   const body = post.body?.trim() ? post.body : "";
@@ -64,9 +69,16 @@ export default function FeedPost({ post, onOpen, onAuthor, onReact, onComment, o
         </div>
         <div className="h-2.5" />
         <PostImages attachments={photos} onOpen={setViewerStart} />
-        <EngagementCounts article={post} onComments={onComment} />
+        <EngagementCounts article={post} onComments={onComment} onReactions={() => setReactorsOpen(true)} />
         <PostActionBar myReaction={post.my_reaction} onReact={onReact} onComment={onComment} onShare={onShare} />
       </article>
+      {reactorsOpen && (
+        <ReactionsSheet
+          articleId={post.id}
+          onClose={() => setReactorsOpen(false)}
+          onOpenProfile={(id) => nav(`/users/${id}`)}
+        />
+      )}
       {viewerStart != null && (
         <ImageViewer urls={photos.map((p) => p.url)} start={viewerStart} onClose={() => setViewerStart(null)} />
       )}

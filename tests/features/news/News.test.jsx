@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import News from "@/features/news/News.jsx";
 import ToastHost from "@/components/Toast.jsx";
@@ -100,6 +100,46 @@ describe("news feed", () => {
     renderNews();
     fireEvent.click(await screen.findByText("سعيد"));
     expect(screen.getByTestId("where")).toHaveTextContent("/users/3");
+  });
+
+  it("opens who reacted from a feed post without opening the article", async () => {
+    mockFeed();
+    renderNews();
+    fireEvent.click(await screen.findByRole("button", { name: S.reactionsOpen(3) }));
+    const sheet = screen.getByRole("dialog", { name: S.reactionsTitle });
+    expect(screen.getByTestId("feed-post")).not.toContainElement(sheet);
+    expect(screen.queryByTestId("where")).toBeNull();
+    // The backdrop closes it, and the tap does not reach the post.
+    fireEvent.click(sheet.parentElement);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByTestId("feed-post")).toBeInTheDocument();
+    expect(screen.queryByTestId("where")).toBeNull();
+  });
+
+  it("opens the profile of a person picked in who reacted", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      new URL(String(url)).pathname.endsWith("/reactions")
+        ? json(200, {
+            data: [{ kind: "like", created_at: PAST, user: { id: 9, name: "هدى" } }],
+            meta: { total_pages: 1, counts: { like: 3 } },
+          })
+        : json(200, { data: [POST], meta: { total_pages: 1 } }),
+    );
+    renderNews();
+    fireEvent.click(await screen.findByRole("button", { name: S.reactionsOpen(3) }));
+    fireEvent.click(await screen.findByRole("button", { name: /هدى/ }));
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/users/9"));
+  });
+
+  it("returns focus to the count when the sheet closes", async () => {
+    mockFeed();
+    renderNews();
+    const count = await screen.findByRole("button", { name: S.reactionsOpen(3) });
+    count.focus();
+    fireEvent.click(count);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(count).toHaveFocus();
   });
 
   it("asks a guest to sign in to react", async () => {

@@ -34,6 +34,17 @@ describe("review and lists", () => {
   });
 });
 
+describe("who reacted", () => {
+  it("asks for a page, with the kind only when given", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: [] }));
+    await Api.reactions(5);
+    expect(lastCall(spy).url.pathname).toMatch(/\/articles\/5\/reactions$/);
+    expect(lastCall(spy).url.search).toBe("?page=1");
+    await Api.reactions(5, { kind: "love", page: 2 });
+    expect(lastCall(spy).url.search).toBe("?page=2&kind=love");
+  });
+});
+
 describe("public article feed", () => {
   it("keeps drafts, pending, rejected and scheduled articles out (reviewers get them all)", async () => {
     const past = "2020-01-01T00:00:00Z";
@@ -81,6 +92,16 @@ describe("public profiles", () => {
     await Api.authorArticles(7);
     q = lastCall(spy).url.searchParams;
     expect([q.get("f[author_id_eq]"), q.get("page"), q.get("per_page")]).toEqual(["7", "1", "20"]);
+  });
+});
+
+describe("owner listings", () => {
+  it("asks for one owner's listings", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: [] }));
+    await Api.ownerListings(7, 2);
+    const { url } = lastCall(spy);
+    expect(url.pathname).toMatch(/\/listings$/);
+    expect(url.search).toBe("?owner_id=7&page=2&per_page=20");
   });
 });
 

@@ -22,6 +22,7 @@ import { canDelete, canEdit } from "../../lib/access";
 import { recordPositive } from "../../lib/supportPrompt";
 import EngagementCounts from "../../components/engagement/EngagementCounts";
 import PostActionBar from "../../components/engagement/PostActionBar";
+import ReactionsSheet from "../../components/engagement/ReactionsSheet";
 import { CommentInputBar, CommentsSection, useComments } from "./Comments";
 import { Badge, ErrorBanner, ScreenTitle, SkeletonRows, VerifiedBadge } from "../../components/ui.jsx";
 
@@ -31,6 +32,7 @@ export default function Article() {
   const { user } = useSession();
   const [deleting, setDeleting] = useState(false);
   const [viewerStart, setViewerStart] = useState(null);
+  const [reactorsOpen, setReactorsOpen] = useState(false);
   const { data: loaded, error, loading, reload } = useLoad(() => Api.article(id).then((r) => r.data), [id]);
   const [override, setOverride] = useState(null); // article after approve / reject
   const a = override?.id === loaded?.id ? override : loaded;
@@ -157,7 +159,7 @@ export default function Article() {
       )}
       {open && (
         <div className="mt-1.5">
-          <EngagementCounts article={live} />
+          <EngagementCounts article={live} onReactions={() => setReactorsOpen(true)} />
           <PostActionBar
             myReaction={live.my_reaction}
             onReact={actions.onReact}
@@ -181,6 +183,13 @@ export default function Article() {
           urls={(a.attachments ?? []).map((p) => p.url)}
           start={viewerStart}
           onClose={() => setViewerStart(null)}
+        />
+      )}
+      {reactorsOpen && a && (
+        <ReactionsSheet
+          articleId={a.id}
+          onClose={() => setReactorsOpen(false)}
+          onOpenProfile={(userId) => nav(`/users/${userId}`)}
         />
       )}
       {canWrite && (
