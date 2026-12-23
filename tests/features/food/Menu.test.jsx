@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { __clearDorfsysMemory } from "@/lib/food/dorfsys";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { cartStore } from "@/lib/food/cart";
+import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { json } from "../../helpers";
 import { item, openAt, restaurant, setFood } from "./fixtures.jsx";
@@ -176,6 +177,15 @@ describe("Menu", () => {
       }),
     ]);
     expect(screen.getByRole("button", { name: new RegExp(S.foodViewCart) })).toHaveTextContent("240 ج.م");
+  });
+
+  it("lets a guest pick items while guests may order (backend#372)", async () => {
+    session.clear();
+    setFood({ guests: true });
+    serve(restaurant(), twoCategories);
+    openAt("/food/restaurants/pizza");
+    fireEvent.click(await screen.findByRole("button", { name: /مارجريتا/ }));
+    expect(cartStore.get()).toMatchObject({ restaurantSlug: "pizza", lines: [{ menuItemId: 1, quantity: 1 }] });
   });
 
   it("adds a simple item in one tap and shows the cart bar", async () => {

@@ -74,7 +74,7 @@ describe("Cart", () => {
   });
 
   it("takes a guest to checkout while guests may order (backend#372)", () => {
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     cartStore.add(restaurant(), line());
     openAt("/food/cart");
     fireEvent.click(screen.getByRole("button", { name: S.foodGoToCheckout }));

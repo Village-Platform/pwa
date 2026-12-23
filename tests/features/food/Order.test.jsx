@@ -145,7 +145,7 @@ describe("Order screen", () => {
 
     it("asks a guest to sign in instead (backend#372)", async () => {
       session.clear();
-      setFood({ ordering: true, guests: true });
+      setFood({ guests: true });
       checkoutStore.saveGuestContact({ name: "منى", phone: "01001112223" });
       serve({ "aghour/orders/trk": [() => json(200, delivered([line()]))] });
       openAt("/food/orders/trk");
@@ -340,7 +340,7 @@ describe("Order screen", () => {
 describe("Order for a guest (backend#372)", () => {
   it("shows the order a guest just placed while guests may order", async () => {
     session.clear();
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     checkoutStore.saveGuestContact({ name: "منى", phone: "01001112223" });
     serve({ "aghour/orders/trk": [() => json(200, order())] });
     openAt("/food/orders/trk");

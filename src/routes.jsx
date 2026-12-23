@@ -28,7 +28,7 @@ import { MemberOnly, RequireOrderer } from "./components/GuestGate.jsx";
  *           "user"  signed-in users only (guests are sent to Login, then back here)
  *           "reviewer" admin or super_admin only (a hint; the server authorizes)
  *           "foodTab" the Food tab is on (food_browsing or food_ordering); off → Home
- *           "foodOrdering" ordering is on (food_ordering); tab off → Home, ordering off → /food
+ *           "foodOrdering" the caller may order (food_ordering, or food_guest_ordering for a guest); tab off → Home, else → /food
  *           "orderer" signed in, or a guest while guests may order (food_guest_ordering); else Login
  *   tab     true: shown with the bottom tab bar (an exact path match, so only top-level screens)
  *   guest   true: open to guests while guests may order food (backend#372). Every other screen asks

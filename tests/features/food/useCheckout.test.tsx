@@ -247,7 +247,7 @@ describe("useCheckout for a guest (backend#372)", () => {
   const guestsMayOrder = (on: boolean) =>
     act(() =>
       __setAppConfigForTest({
-        features: { food_ordering: true, food_guest_ordering: on },
+        features: { food_browsing: true, food_ordering: false, food_guest_ordering: on },
         dorfsys_api_url: "https://api.dorfsys.test",
       }),
     );

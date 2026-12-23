@@ -9,7 +9,8 @@ import { testUser } from "../helpers";
 import { openAt, restaurant, setFood } from "../features/food/fixtures.jsx";
 import { feedOf, group, story } from "../features/stories/fixtures";
 
-// Guests who may order food see only food and stories (backend#372).
+// Guests who may order food see only food and stories (backend#372). The backend sends them
+// food_ordering: false, which is for accounts, with food_guest_ordering: true.
 
 let fetchSpy;
 beforeEach(() => {
@@ -39,7 +40,7 @@ const homeCalls = () => fetchSpy.mock.calls.map(([url]) => String(url)).filter((
 
 describe("guest gate", () => {
   it("asks a guest to sign in on any screen but food, then leads back to food", () => {
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     openAt("/news");
     expect(screen.getByText(S.guestSignInTitle)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: S.guestOrderFood }));
@@ -47,7 +48,7 @@ describe("guest gate", () => {
   });
 
   it("sends a guest to sign in, and back to the screen they wanted", () => {
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     openAt("/explore");
     fireEvent.click(screen.getByRole("button", { name: S.login }));
     expect(screen.getByTestId("where")).toHaveTextContent("/login");
@@ -64,7 +65,7 @@ describe("guest gate", () => {
   });
 
   it("shows a guest a Home of food and stories that loads nothing else", () => {
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     cartStore.add(restaurant(), {
       menuItemId: 1,
       name: "مارجريتا",
@@ -83,7 +84,7 @@ describe("guest gate", () => {
   });
 
   it("opens food from the guest Home", () => {
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     openAt("/");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(S.foodTitle) }));
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/food$/);
@@ -96,21 +97,28 @@ describe("guest gate", () => {
     fetchSpy.mockImplementation((url) =>
       String(url).includes("/stories") ? Promise.resolve(Response.json(feed)) : new Promise(() => {}),
     );
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     openAt("/");
     fireEvent.click(await screen.findByRole("button", { name: S.storyOfNew("منى") }));
     expect(screen.getByTestId("where")).toHaveTextContent("/stories/12");
     expect(screen.queryByText(S.guestSignInTitle)).toBeNull();
   });
 
+  it("lets a guest reach the cart from the restaurants", () => {
+    setFood({ guests: true });
+    openAt("/food");
+    fireEvent.click(screen.getByRole("button", { name: S.foodCartDescription(0) }));
+    expect(screen.getByTestId("where")).toHaveTextContent("/food/cart");
+  });
+
   it("asks a guest to sign in before posting a story", () => {
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     openAt("/stories/new");
     expect(screen.getByText(S.guestSignInTitle)).toBeInTheDocument();
   });
 
   it("tells a guest in حسابي that without an account they can order food", () => {
-    setFood({ ordering: true, guests: true });
+    setFood({ guests: true });
     openAt("/account");
     expect(screen.getByText(S.benefitFoodOnly)).toBeInTheDocument();
     expect(screen.queryByText(S.benefitFree)).toBeNull();
