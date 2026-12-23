@@ -394,7 +394,7 @@ export function CommentInputBar({
             placeholder={S.commentHint}
             dir="auto"
             onChange={(e) => setText(e.target.value)}
-            className="block w-full resize-none rounded-[22px] border border-line bg-surface px-4 py-2.5 text-[15px] leading-[22px] outline-hidden focus:border-primary"
+            className="block w-full resize-none rounded-[22px] border border-line bg-surface px-4 py-2.5 text-base leading-[22px] outline-hidden focus:border-primary"
           />
           {!signedIn && (
             <button
