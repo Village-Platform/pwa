@@ -12,9 +12,15 @@ function subscribe(changed: () => void) {
   };
 }
 
-const height = () => window.visualViewport?.height ?? window.innerHeight;
+const height = () => {
+  const viewport = window.visualViewport;
+  return viewport ? viewport.height * viewport.scale : window.innerHeight;
+};
 
-/** The height left to see, which on an iPhone shrinks above the keyboard (100vh does not). */
+/**
+ * The height left to see, which on an iPhone shrinks above the keyboard (100vh does not). Zooming in,
+ * by pinching or by focusing a field, does not shrink it.
+ */
 export function useVisualViewportHeight(): number {
   return useSyncExternalStore(subscribe, height);
 }

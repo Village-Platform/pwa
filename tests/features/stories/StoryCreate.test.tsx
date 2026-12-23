@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
@@ -57,18 +58,19 @@ afterEach(async () => {
   session.clear();
 });
 
-async function open({ direct = false } = {}) {
+async function open({ direct = false, strict = false } = {}) {
   __setStoriesForTest({ data: [], meta });
   if (direct) history.replaceState({ idx: 0 }, "", "/stories/new");
-  render(
+  const app = (
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Start />} />
         <Route path="/stories/new" element={<StoryCreate />} />
       </Routes>
       <ToastHost />
-    </BrowserRouter>,
+    </BrowserRouter>
   );
+  render(strict ? <StrictMode>{app}</StrictMode> : app);
   if (!direct) fireEvent.click(screen.getByText("home page"));
   await tick();
 }
@@ -158,7 +160,7 @@ describe("StoryCreate", () => {
     );
     expect(screen.queryByRole("radiogroup")).toBeNull();
     await click(S.removePhoto);
-    expect(screen.getByRole("radiogroup")).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: S.storyBackgroundLabel })).toBeInTheDocument();
     await addPhoto();
     created();
     await click(S.storyPost);
@@ -252,6 +254,88 @@ describe("StoryCreate", () => {
     await click(S.storyLeaveDiscard);
     expect(onHome()).toBe(true);
     expect(leaveDialog()).toBeNull();
+  });
+
+  it.each(["the close button", "Back"])("keeps the draft on Back while the dialog from %s is open", async (way) => {
+    await open();
+    await type("مسودة");
+    if (way === "Back") await back();
+    else await click(S.storyClose);
+    expect(leaveDialog()).toBeInTheDocument();
+    await back();
+    expect(leaveDialog()).toBeNull();
+    expect(box().value).toBe("مسودة");
+    await back();
+    expect(leaveDialog()).toBeInTheDocument();
+    await click(S.storyLeaveDiscard);
+    expect(onHome()).toBe(true);
+    expect(leaveDialog()).toBeNull();
+  });
+
+  it("keeps one entry while the text is cleared and retyped at once", async () => {
+    await open();
+    await type("مسودة");
+    const goBack = vi.spyOn(history, "back");
+    fireEvent.change(box(), { target: { value: "" } });
+    fireEvent.change(box(), { target: { value: "تاني" } });
+    await tick();
+    await type("");
+    await type("تالت");
+    expect(goBack).not.toHaveBeenCalled();
+    expect(leaveDialog()).toBeNull();
+    await type("");
+    await click(S.storyClose);
+    expect(onHome()).toBe(true);
+    expect(leaveDialog()).toBeNull();
+  });
+
+  it("steps off a draft entry left by a reload, so one close leaves", async () => {
+    history.replaceState({ idx: 0 }, "", "/");
+    history.pushState({ idx: 1 }, "", "/stories/new");
+    history.pushState({ idx: 1, storyDraft: "before-reload" }, "");
+    __setStoriesForTest({ data: [], meta });
+    render(
+      <StrictMode>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Start />} />
+            <Route path="/stories/new" element={<StoryCreate />} />
+          </Routes>
+        </BrowserRouter>
+      </StrictMode>,
+    );
+    await tick();
+    expect(history.state).toEqual({ idx: 1 });
+    await click(S.storyClose);
+    expect(onHome()).toBe(true);
+  });
+
+  it("arms exactly one entry under StrictMode", async () => {
+    await open({ strict: true });
+    const push = vi.spyOn(history, "pushState");
+    await type("مسودة");
+    expect(push).toHaveBeenCalledTimes(1);
+    await back();
+    expect(leaveDialog()).toBeInTheDocument();
+    await click(S.storyLeaveDiscard);
+    expect(onHome()).toBe(true);
+    expect(leaveDialog()).toBeNull();
+  });
+
+  it("closes the leave dialog when the daily limit arrives", async () => {
+    await open();
+    await type("أهلا");
+    await click(S.storyPost);
+    await click(S.storyClose);
+    expect(leaveDialog()).toBeInTheDocument();
+    const at = new Date(Date.now() + 3_600_000).toISOString();
+    act(() =>
+      FakeXhr.last!.respond(403, { error: { code: "story_daily_limit", message: "x", details: { next_post_at: at } } }),
+    );
+    await tick();
+    expect(leaveDialog()).toBeNull();
+    await back();
+    expect(onHome()).toBe(true);
   });
 
   it("goes Home when the page was opened directly", async () => {

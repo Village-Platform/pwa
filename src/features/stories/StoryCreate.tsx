@@ -6,7 +6,7 @@ import Icon from "../../components/Icon.jsx";
 import { ImageEditorDialog } from "../../components/ImageEditorDialog";
 import { StoryFrame } from "../../components/stories/StoryFrame";
 import { toast } from "../../components/Toast.jsx";
-import { DangerButton, GhostButton, GoldButton, Modal } from "../../components/ui.jsx";
+import { Dialog, GoldButton } from "../../components/ui.jsx";
 import { track } from "../../lib/analytics";
 import { arabicNumber, clockTime } from "../../lib/format";
 import { useSession } from "../../lib/session";
@@ -35,8 +35,14 @@ export default function StoryCreate() {
   const [error, setError] = useState<unknown>(null);
   const [limitAt, setLimitAt] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
-  /** Back took the draft's history entry; staying adds it again. */
-  const [popped, setPopped] = useState(false);
+  /** The page has had a draft: from then on it holds a history entry until it is left. */
+  const [held, setHeld] = useState(false);
+  /** Bumped when Back takes that entry and the page stays, to add it again. */
+  const [arming, setArming] = useState(0);
+  /** False while stepping off an entry that outlived a reload (history.state does, the draft does not). */
+  const [ready, setReady] = useState(() => !window.history.state?.storyDraft);
+  const steppedOff = useRef(false);
+  const left = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   const sending = useRef(false);
   const mounted = useRef(true);
@@ -57,6 +63,19 @@ export default function StoryCreate() {
 
   const usedUntil = limitAt ?? (feed && !feed.meta.can_post ? feed.meta.next_post_at : null);
   const dirty = !usedUntil && (!!text.trim() || !!photo);
+  if (dirty && !held) setHeld(true);
+
+  useEffect(() => {
+    if (ready) return;
+    const landed = () => setReady(true);
+    window.addEventListener("popstate", landed);
+    // Once: StrictMode runs this twice, and a second step would leave the page.
+    if (!steppedOff.current) {
+      steppedOff.current = true;
+      window.history.back();
+    }
+    return () => window.removeEventListener("popstate", landed);
+  }, [ready]);
 
   // Closing the tab or reloading with a draft: the browser asks.
   useEffect(() => {
@@ -75,24 +94,29 @@ export default function StoryCreate() {
     afterDrop.current = action;
     dropEntry.current();
   };
+  // Opened directly, there is no page of ours to go back to.
+  const goBack = () => {
+    left.current = true;
+    if (window.history.state?.idx > 0) nav(-1);
+    else nav("/", { replace: true });
+  };
+  const leave = () => withoutEntry(goBack);
+  const close = () => (dirty ? setAsking(true) : leave());
+  const stay = () => setAsking(false);
+  const discard = () => {
+    setAsking(false);
+    leave();
+  };
+  // The entry went: either we dropped it, or Back was pressed.
   const onEntryGone = () => {
     const action = afterDrop.current;
     afterDrop.current = null;
     if (action) return action();
-    setPopped(true);
-    setAsking(true);
-  };
-
-  // Opened directly, there is no page of ours to go back to.
-  const goBack = () => (window.history.state?.idx > 0 ? nav(-1) : nav("/", { replace: true }));
-  const close = () => (dirty ? setAsking(true) : goBack());
-  const stay = () => {
-    setAsking(false);
-    setPopped(false);
-  };
-  const discard = () => {
-    setAsking(false);
-    withoutEntry(goBack);
+    if (left.current) return;
+    if (!asking && !dirty) return goBack();
+    // Back asks about the draft; with the question already up, it means staying.
+    setAsking(!asking);
+    setArming((n) => n + 1);
   };
 
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -114,6 +138,7 @@ export default function StoryCreate() {
       // Reload after leaving: the new feed says today's story is used, which this page would show.
       if (mounted.current) {
         withoutEntry(() => {
+          left.current = true;
           nav("/", { replace: true });
           void reloadFresh();
         });
@@ -122,6 +147,7 @@ export default function StoryCreate() {
       const at = nextPostAtOf(e);
       if (at) {
         setLimitAt(at);
+        setAsking(false);
         void reloadFresh();
       } else setError(e);
       sending.current = false;
@@ -135,7 +161,7 @@ export default function StoryCreate() {
 
   return (
     <div className="fixed inset-x-0 top-0 z-30 mx-auto flex max-w-xl flex-col bg-page pt-safe" style={{ height }}>
-      {dirty && !popped && !picked && <DraftEntry drop={dropEntry} onGone={onEntryGone} />}
+      {held && ready && !picked && <DraftEntry key={arming} drop={dropEntry} onGone={onEntryGone} />}
       <header className="flex h-[60px] shrink-0 items-center gap-2 px-2">
         <button type="button" onClick={close} aria-label={S.storyClose} className="rounded-full p-2 active:bg-surface2">
           <Icon name="close" />
@@ -177,7 +203,11 @@ export default function StoryCreate() {
             )}
             <div className="flex min-h-9 items-center gap-2">
               {!photo && (
-                <div role="radiogroup" className="no-scrollbar flex flex-1 gap-2 overflow-x-auto p-1">
+                <div
+                  role="radiogroup"
+                  aria-label={S.storyBackgroundLabel}
+                  className="no-scrollbar flex flex-1 gap-2 overflow-x-auto p-1"
+                >
                   {STORY_BACKGROUNDS.map((name, i) => (
                     <button
                       key={name}
@@ -244,23 +274,21 @@ export default function StoryCreate() {
         />
       )}
       {asking && (
-        <Modal title={S.storyLeaveTitle} onClose={stay}>
-          <p className="mt-2 leading-relaxed text-muted">{S.storyLeaveBody}</p>
-          <div className="mt-5 flex gap-2">
-            <DangerButton className="flex-1" onClick={discard}>
-              {S.storyLeaveDiscard}
-            </DangerButton>
-            <GhostButton className="flex-1" onClick={stay}>
-              {S.storyLeaveKeep}
-            </GhostButton>
-          </div>
-        </Modal>
+        <Dialog
+          title={S.storyLeaveTitle}
+          body={S.storyLeaveBody}
+          confirm={S.storyLeaveDiscard}
+          cancelLabel={S.storyLeaveKeep}
+          danger
+          onConfirm={discard}
+          onCancel={stay}
+        />
       )}
     </div>
   );
 }
 
-/** The extra history entry a draft holds, so the phone's Back asks before leaving. */
+/** The extra history entry held for a draft, so the phone's Back asks before leaving. */
 function DraftEntry({ drop, onGone }: { drop: RefObject<(() => void) | null>; onGone: () => void }) {
   const close = useBackToClose("storyDraft", onGone);
   useEffect(() => {
