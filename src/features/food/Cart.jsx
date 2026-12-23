@@ -13,6 +13,9 @@ import {
   useCart,
   useFlagged,
 } from "../../lib/food/cart";
+import { useAppConfig } from "../../lib/appConfig";
+import { restaurant } from "../../lib/food/dorfsys";
+import { offered } from "../../lib/food/orderType";
 import { arabicNumber, egp } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
@@ -37,9 +40,24 @@ export default function Cart() {
   // Back from the order just placed: the emptied cart has nothing to show.
   const [leave] = useState(() => !cart && wasJustPlaced());
   useEffect(() => forgetJustPlaced(), []);
+  // The saved cart may be older than the restaurant's ways to order and its fee.
+  const slug = cart?.restaurantSlug;
+  const ready = useAppConfig() != null;
+  useEffect(() => {
+    if (!slug || !ready) return;
+    let gone = false;
+    restaurant(slug).then(
+      (r) => !gone && !r.offline && cartStore.updateRestaurant(r.data),
+      () => {}, // Checkout says what is wrong, if anything is.
+    );
+    return () => {
+      gone = true;
+    };
+  }, [slug, ready]);
   if (leave) return <Navigate to="/food" replace />;
 
   const count = itemCount(cart);
+  const noKnownType = !!cart && offered(cart.orderTypes).length === 0;
   const refused = !!cart && cart.lines.some((l) => flagged.has(l.menuItemId));
 
   const backToMenu = () => {
@@ -73,6 +91,7 @@ export default function Cart() {
       ) : (
         <div className="px-4 pt-2 space-y-2.5">
           {refused && <AlertText>{S.foodItemsRefused}</AlertText>}
+          {noKnownType && <AlertText>{S.foodNoKnownType}</AlertText>}
           {cart.lines.map((line) => (
             <CartLineRow
               key={lineKey(line)}
@@ -91,7 +110,7 @@ export default function Cart() {
           <div className="mx-auto flex max-w-xl items-center gap-3.5">
             <BarTotal cents={totalCents(cart)} />
             {/* Refused items go first: DorfSys would refuse the order again. */}
-            <GoldButton className="flex-1" disabled={refused} onClick={next}>
+            <GoldButton className="flex-1" disabled={refused || noKnownType} onClick={next}>
               {user ? S.foodGoToCheckout : S.foodSignInToOrder}
             </GoldButton>
           </div>

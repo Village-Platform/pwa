@@ -70,6 +70,7 @@ describe("my orders", () => {
       cancel_reason: null,
       total_cents: 100,
       created_at: null,
+      order_type: null,
     });
     const { url, init } = lastDorfsys();
     expect(url.href).toBe(`${BASE}/aghour/me/orders`);

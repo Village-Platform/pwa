@@ -15,12 +15,29 @@ import {
 import { MAX_ITEMS, cartStore, itemCount, subtotalCents, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
 import { initialChoice, isComplete, toLine } from "../../lib/food/itemChoice";
-import { deliveryFeeText, isSimpleItem, itemPriceText, restaurantCanOrder, restaurantName } from "../../lib/food/model";
+import {
+  deliveryFeeText,
+  isSimpleItem,
+  itemPriceText,
+  restaurantCanOrder,
+  restaurantName,
+  restaurantOpen,
+} from "../../lib/food/model";
+import { PICKUP, offered } from "../../lib/food/orderType";
 import { itemMatches, foodSearchKey } from "../../lib/food/search";
 import { arabicNumber } from "../../lib/format";
 import { S } from "../../lib/strings";
 import ItemSheet from "./ItemSheet.jsx";
-import { AddCircle, CartBar, CartButton, OfflineBanner, OpenBadge, RestaurantLogo, errorText } from "./parts.jsx";
+import {
+  AddCircle,
+  CartBar,
+  ORDER_TYPE_ICON,
+  CartButton,
+  OfflineBanner,
+  OpenBadge,
+  RestaurantLogo,
+  errorText,
+} from "./parts.jsx";
 import { useMenu } from "./useFood";
 
 /**
@@ -140,7 +157,13 @@ function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, inCart, 
       ? all
       : all.map((c) => ({ ...c, items: c.items.filter((i) => itemMatches(i, key)) })).filter((c) => c.items.length > 0);
   // Browsing only: "ordering soon" in place of "closed", which would promise an order later today.
-  const note = !orderingOn ? S.foodOrderingSoonNote : !restaurantCanOrder(restaurant) ? S.foodClosedNote : null;
+  const note = !orderingOn
+    ? S.foodOrderingSoonNote
+    : offered(restaurant.order_types).length === 0
+      ? S.foodNoKnownType
+      : !restaurantOpen(restaurant)
+        ? S.foodClosedNote
+        : null;
   const [current, jump, headerRef, barRef] = useScrollSpy(categories);
 
   return (
@@ -283,12 +306,14 @@ function RestaurantHeader({ restaurant }) {
             </span>
           </p>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <OpenBadge restaurant={restaurant} />
-          <span className="flex items-center gap-[3px] text-xs font-semibold">
-            <Icon name="delivery" size={16} className="text-brand" />
-            {deliveryFeeText(restaurant.delivery_fee_cents)}
-          </span>
+          {offered(restaurant.order_types).map((type) => (
+            <span key={type} className="flex items-center gap-[3px] text-xs font-semibold">
+              <Icon name={ORDER_TYPE_ICON[type]} size={16} className="text-brand" />
+              {type === PICKUP ? S.foodOrderType.pickup : deliveryFeeText(restaurant.delivery_fee_cents)}
+            </span>
+          ))}
         </div>
       </div>
     </div>

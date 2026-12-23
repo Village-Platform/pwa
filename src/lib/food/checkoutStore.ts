@@ -1,4 +1,4 @@
-import type { FoodOrderRequest } from "../../api/types";
+import type { FoodOrderRequest, FoodOrderType } from "../../api/types";
 import { onUserChange } from "../session";
 
 /*
@@ -26,7 +26,11 @@ export interface PendingOrder {
   body: FoodOrderRequest;
 }
 
-const K = { last: "aghour.food.lastAddress", pending: "aghour.food.pendingOrder" };
+const K = {
+  last: "aghour.food.lastAddress",
+  type: "aghour.food.lastOrderType",
+  pending: "aghour.food.pendingOrder",
+};
 
 function read<T extends { userId: number }>(key: string, userId: number): T | null {
   try {
@@ -50,12 +54,17 @@ export const checkoutStore = {
   lastAddress: (userId: number): DeliveryAddress | null =>
     read<{ userId: number; address: DeliveryAddress }>(K.last, userId)?.address ?? null,
   saveAddress: (userId: number, address: DeliveryAddress) => write(K.last, { userId, address }),
+  /** Delivery or pickup, as the last order was. */
+  lastType: (userId: number): FoodOrderType | null =>
+    read<{ userId: number; type: FoodOrderType }>(K.type, userId)?.type ?? null,
+  saveType: (userId: number, type: FoodOrderType) => write(K.type, { userId, type }),
   /** The order still waiting for a clear answer, if it is this user's. */
   pending: (userId: number): PendingOrder | null => read<PendingOrder>(K.pending, userId),
   savePending: (order: PendingOrder) => write(K.pending, order),
   clearPending: () => write(K.pending, null),
   clearAll() {
     write(K.last, null);
+    write(K.type, null);
     write(K.pending, null);
   },
 };

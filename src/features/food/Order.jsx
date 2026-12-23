@@ -3,21 +3,25 @@ import { useLocation, useParams } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import { Dialog, MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { variantName } from "../../lib/food/model";
+import { PICKUP } from "../../lib/food/orderType";
 import {
   CANCELLED,
-  OUT_FOR_DELIVERY,
+  DELIVERED,
+  hasDriver,
   PENDING,
-  STEPS,
+  PREPARING,
   isFinal,
   orderHint,
   pendingSecondsLeft,
   statusIcon,
   statusLabel,
+  timelineSteps,
 } from "../../lib/food/status";
 import { clockTime, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
 import DriverMapCard from "./DriverMapCard.jsx";
-import { AlertText, errorText } from "./parts.jsx";
+import { AlertText, ORDER_TYPE_ICON, errorText } from "./parts.jsx";
+import { useRestaurants } from "./useFood";
 import { useOrderWatch } from "./useOrderWatch";
 import { useReorder } from "./useReorder.jsx";
 
@@ -81,7 +85,7 @@ function OrderBody({ order, watch, onCancel, onReorder, reordering }) {
     <div className="px-4 pt-2 space-y-3.5">
       {watch.message && <AlertText>{watch.message}</AlertText>}
       <StatusCard order={order} onExpired={watch.refresh} />
-      {order.status === OUT_FOR_DELIVERY && (
+      {hasDriver(order) && (
         <DriverMapCard
           tracking={watch.tracking}
           driverPosition={watch.driverPosition}
@@ -94,7 +98,10 @@ function OrderBody({ order, watch, onCancel, onReorder, reordering }) {
         <h2 className="font-bold text-[15px] mb-2.5">{S.foodOrderTimeline}</h2>
         <OrderTimeline order={order} />
       </SurfaceCard>
-      {address && (
+      {order.order_type === PICKUP && order.status !== CANCELLED && order.status !== DELIVERED && (
+        <PickupCard slug={order.restaurant_slug} name={order.restaurant_name} />
+      )}
+      {address && order.order_type !== PICKUP && (
         <SurfaceCard className="p-4">
           <h2 className="font-bold text-[15px] mb-2">{S.foodAddress}</h2>
           <div className="flex items-start gap-2 text-sm">
@@ -153,17 +160,56 @@ function OrderBody({ order, watch, onCancel, onReorder, reordering }) {
   );
 }
 
+/** When a pickup order being prepared should be ready, as the restaurant last said; null when unknown. */
+function readyEstimate(order) {
+  if (order.order_type !== PICKUP || order.status !== PREPARING) return null;
+  const at = order.estimated_ready_at ? Date.parse(order.estimated_ready_at) : NaN;
+  if (Number.isNaN(at)) return null;
+  return at > Date.now() ? S.foodReadyAt(clockTime(order.estimated_ready_at)) : S.foodReadyAnyMinute;
+}
+
+/** Where to collect the order. The order has no restaurant address, so it comes from the restaurants. */
+function PickupCard({ slug, name }) {
+  const address = useRestaurants()
+    .data?.find((r) => r.slug === slug)
+    ?.address?.trim();
+  return (
+    <SurfaceCard className="p-4">
+      <h2 className="font-bold text-[15px] mb-2">{S.foodPickupFrom}</h2>
+      <div className="flex items-start gap-2 text-sm">
+        <Icon name="storefront" size={20} className="text-muted shrink-0" />
+        <div>
+          <p>{name}</p>
+          {address && (
+            <p dir="auto" className="text-muted">
+              {address}
+            </p>
+          )}
+        </div>
+      </div>
+    </SurfaceCard>
+  );
+}
+
 function StatusCard({ order, onExpired }) {
   const { icon, className } = statusIcon(order.status);
   const hint = orderHint(order);
+  const readyText = readyEstimate(order);
   return (
     <SurfaceCard className="flex flex-col items-center gap-2.5 p-5 text-center">
       {/* The status is announced when it changes; the countdown under it is not part of that. */}
       <div className="flex flex-col items-center gap-2.5" role="status">
         <Icon name={icon} size={40} className={className} />
-        <p className="text-lg font-bold">{statusLabel(order.status)}</p>
+        <p className="text-lg font-bold">{statusLabel(order.status, order.order_type)}</p>
         {hint && <p className="text-sm text-muted">{hint}</p>}
+        {readyText && <p className="text-sm font-semibold text-goldInk">{readyText}</p>}
       </div>
+      {order.order_type && (
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+          <Icon name={ORDER_TYPE_ICON[order.order_type]} size={18} className="text-brand" />
+          {S.foodOrderType[order.order_type]}
+        </p>
+      )}
       {order.status === PENDING && <PendingCountdown createdAt={order.created_at} onExpired={onExpired} />}
     </SurfaceCard>
   );
@@ -210,7 +256,8 @@ function PendingCountdown({ createdAt, onExpired }) {
 export function OrderTimeline({ order }) {
   const cancelled = order.status === CANCELLED;
   // A cancelled order keeps only the steps it reached, then ends in "cancelled".
-  const rows = cancelled ? [...STEPS.filter((s) => order.steps[s] != null), CANCELLED] : STEPS;
+  const steps = timelineSteps(order);
+  const rows = cancelled ? [...steps.filter((s) => order.steps[s] != null), CANCELLED] : steps;
   const reached = (step) => order.steps[step] != null || step === order.status;
   return (
     <ol>
@@ -229,7 +276,7 @@ export function OrderTimeline({ order }) {
               )}
             </div>
             <span className={`ms-3 flex-1 text-sm ${isReached ? "" : "text-muted"} ${current ? "font-bold" : ""}`}>
-              {statusLabel(step)}
+              {statusLabel(step, order.order_type)}
             </span>
             {time && <span className="text-xs text-muted">{clockTime(time)}</span>}
           </li>

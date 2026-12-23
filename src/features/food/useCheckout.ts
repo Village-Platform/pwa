@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { FoodOrderRequest } from "../../api/types";
+import type { FoodOrderRequest, FoodOrderType } from "../../api/types";
 import { cartStore, useCart, type Cart } from "../../lib/food/cart";
 import { checkoutStore } from "../../lib/food/checkoutStore";
 import { placeOrder as sendOrder, type PlaceOrderResult } from "../../lib/food/dorfsys";
 import { canonicalBody, newIdempotencyKey, sameBody } from "../../lib/food/idempotency";
+import { DELIVERY, pickType } from "../../lib/food/orderType";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 
@@ -18,6 +19,8 @@ const KEPT_ERROR = "aghour.food.checkoutError";
 export interface CheckoutState {
   address: string;
   notes: string;
+  /** The way the user picked; `orderType` in the result is the one in force here. */
+  wantedType: FoodOrderType | null;
   lat: number | null;
   lng: number | null;
   addressError: string | null;
@@ -67,8 +70,10 @@ function keepError(userId: number, error: string) {
   } catch {}
 }
 
-const orderBody = (cart: Cart, s: CheckoutState, address: string): FoodOrderRequest =>
+const orderBody = (cart: Cart, s: CheckoutState, type: FoodOrderType, address: string): FoodOrderRequest =>
   canonicalBody({
+    // A DorfSys that doesn't send `order_types` doesn't know the field.
+    order_type: cart.orderTypes ? type : undefined,
     delivery_address: address,
     delivery_lat: s.lat,
     delivery_lng: s.lng,
@@ -99,9 +104,13 @@ export function useCheckout(events: CheckoutEvents) {
   const liveCart = useCart();
   const [state, setState] = useState<CheckoutState>(() => {
     const last = user ? checkoutStore.lastAddress(user.id) : null;
+    // An order of this cart still without an answer: start as it was, so sending it again is the same order.
+    const pending = user ? checkoutStore.pending(user.id) : null;
+    const pendingType = pending && pending.slug === liveCart?.restaurantSlug ? pending.body.order_type : null;
     return {
       address: last?.address ?? "",
       notes: "",
+      wantedType: pendingType ?? (user ? checkoutStore.lastType(user.id) : null),
       lat: last?.lat ?? null,
       lng: last?.lng ?? null,
       addressError: null,
@@ -139,14 +148,23 @@ export function useCheckout(events: CheckoutEvents) {
     update(change);
   };
 
-  const onResult = (result: PlaceOrderResult, cart: Cart, userId: number, address: string, s: CheckoutState) => {
+  const onResult = (
+    result: PlaceOrderResult,
+    cart: Cart,
+    userId: number,
+    type: FoodOrderType,
+    address: string,
+    s: CheckoutState,
+  ) => {
     const ev = latest.current.events;
     switch (result.kind) {
       case "placed":
         update({ placing: false, locked: false, done: true });
         setPlacedCart(cart);
         checkoutStore.clearPending();
-        checkoutStore.saveAddress(userId, { address, lat: s.lat, lng: s.lng });
+        // Pickup has no address: the last one stays for the next delivery.
+        if (type === DELIVERY) checkoutStore.saveAddress(userId, { address, lat: s.lat, lng: s.lng });
+        if (cart.orderTypes) checkoutStore.saveType(userId, type);
         cartStore.clear();
         justPlaced = true;
         if (alive.current) ev.onPlaced(result.trackingToken, cart.restaurantName);
@@ -192,17 +210,21 @@ export function useCheckout(events: CheckoutEvents) {
     const { state: s, user: u, cart } = latest.current;
     if (busy.current || s.placing) return; // a second tap while the first is on its way
     if (!u || !cart || cart.lines.length === 0) return;
+    const type = pickType(cart.orderTypes, s.wantedType);
     const address = s.address.trim();
-    const addressError = !address
-      ? S.foodAddressRequired
-      : address.length > MAX_ADDRESS_LENGTH
-        ? S.foodAddressTooLong
-        : null;
+    const addressError =
+      type !== DELIVERY
+        ? null
+        : !address
+          ? S.foodAddressRequired
+          : address.length > MAX_ADDRESS_LENGTH
+            ? S.foodAddressTooLong
+            : null;
     if (addressError) {
       update({ addressError });
       return;
     }
-    const body = orderBody(cart, s, address);
+    const body = orderBody(cart, s, type, address);
     busy.current = true;
     update({ placing: true, error: null, retryAfterSeconds: null });
     try {
@@ -213,16 +235,19 @@ export function useCheckout(events: CheckoutEvents) {
       }
       checkoutStore.savePending({ userId: u.id, slug: cart.restaurantSlug, idempotencyKey: key.current, body });
       const result = await sendOrder(cart.restaurantSlug, body, key.current);
-      onResult(result, cart, u.id, address, s);
+      onResult(result, cart, u.id, type, address, s);
     } finally {
       busy.current = false;
     }
   }
 
+  const cart = state.done ? placedCart : liveCart;
   return {
     state,
     user,
-    cart: state.done ? placedCart : liveCart,
+    cart,
+    orderType: pickType(cart?.orderTypes, state.wantedType),
+    setOrderType: (wantedType: FoodOrderType) => edit({ wantedType, addressError: null }),
     setAddress: (address: string) => edit({ address, addressError: null }),
     setNotes: (notes: string) => edit({ notes }),
     setPin: (lat: number, lng: number) => edit({ lat, lng }),

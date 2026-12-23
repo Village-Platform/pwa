@@ -26,6 +26,7 @@ const pizza: FoodRestaurant = {
   delivery_fee_cents: 1000,
   service_fee_cents: 0,
   opening_hours: null,
+  order_types: null,
 };
 const fillCart = () =>
   cartStore.add(pizza, {
@@ -239,5 +240,85 @@ describe("useCheckout", () => {
     await order(hook);
     expect(hook.result.current.state).toMatchObject({ locked: true, error: "مفيش نت" });
     expect(send.mock.calls[1][2]).toBe(send.mock.calls[0][2]);
+  });
+
+  describe("delivery or pickup", () => {
+    const fillFrom = (order_types: FoodRestaurant["order_types"]) => {
+      cartStore.clear();
+      cartStore.add({ ...pizza, order_types }, { ...cartLine });
+    };
+    const cartLine = {
+      menuItemId: 1,
+      name: "مارجريتا",
+      variantId: null,
+      variantName: null,
+      optionIds: [],
+      optionNames: [],
+      unitPriceCents: 5500,
+      quantity: 1,
+    };
+    const items = [{ menu_item_id: 1, quantity: 1, variant_id: null, option_ids: [] }];
+
+    it("sends a pickup order with no address and no pin, and keeps the last address for next time", async () => {
+      send.mockResolvedValue({ kind: "placed", trackingToken: "trk" });
+      checkoutStore.saveAddress(7, { address: "شارع المدرسة", lat: 30.1, lng: 31.2 });
+      fillFrom(["pickup"]);
+      const hook = open();
+      expect(hook.result.current.orderType).toBe("pickup");
+      await order(hook);
+      expect(JSON.parse(JSON.stringify(send.mock.calls[0][1]))).toEqual({ order_type: "pickup", notes: "", items });
+      expect(checkoutStore.lastAddress(7)).toEqual({ address: "شارع المدرسة", lat: 30.1, lng: 31.2 });
+    });
+
+    it("starts with delivery, then with the last way ordered where it is offered", async () => {
+      send.mockResolvedValue({ kind: "placed", trackingToken: "trk" });
+      fillFrom(["delivery", "pickup"]);
+      const hook = open();
+      expect(hook.result.current.orderType).toBe("delivery");
+      act(() => hook.result.current.setOrderType("pickup"));
+      await order(hook);
+
+      fillFrom(["delivery", "pickup"]);
+      expect(open().result.current.orderType).toBe("pickup");
+      fillFrom(["delivery"]);
+      expect(open().result.current.orderType).toBe("delivery");
+      fillFrom(null);
+      expect(open().result.current.orderType).toBe("delivery");
+    });
+
+    it("sends the type with a delivery order too, and still needs the address", async () => {
+      send.mockResolvedValue({ kind: "placed", trackingToken: "trk" });
+      fillFrom(["delivery", "pickup"]);
+      const hook = open();
+      await order(hook);
+      expect(hook.result.current.state.addressError).toBe(S.foodAddressRequired);
+      act(() => hook.result.current.setAddress("شارع المدرسة"));
+      await order(hook);
+      expect(send.mock.calls[0][1]).toMatchObject({ order_type: "delivery", delivery_address: "شارع المدرسة" });
+    });
+
+    it("keeps the type and the key on a retry, here and in a checkout opened later", async () => {
+      send.mockResolvedValue({ kind: "ambiguous", message: S.foodOrderNetworkError });
+      fillFrom(["delivery", "pickup"]);
+      const first = open();
+      act(() => first.result.current.setOrderType("pickup"));
+      await order(first);
+      act(() => first.result.current.setOrderType("delivery"));
+      expect(first.result.current.orderType).toBe("pickup");
+      await order(first);
+      first.unmount();
+      const later = open();
+      expect(later.result.current.orderType).toBe("pickup");
+      await order(later);
+
+      expect(new Set(send.mock.calls.map((c) => c[2])).size).toBe(1);
+      expect(new Set(send.mock.calls.map((c) => JSON.stringify(c[1]))).size).toBe(1);
+    });
+
+    it("forgets the last way on sign-out", () => {
+      checkoutStore.saveType(7, "pickup");
+      act(() => session.clear());
+      expect(checkoutStore.lastType(7)).toBeNull();
+    });
   });
 });

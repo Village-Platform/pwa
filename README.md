@@ -154,6 +154,8 @@ reports, and import converted modules without an extension.
   headers). Our backend only signs the DorfSys token (`POST dorfsys/token`, the endpoint Android uses),
   kept in memory. Each checkout sends one `Idempotency-Key`, saved with the body before the request
   (`src/lib/food/checkoutStore.ts`), so a retry never places a second order.
+  A restaurant whose `order_types` has `pickup` (dorfsys/dorfsys#304) also takes pickup orders: no address, pin
+  or delivery fee. Without `order_types` everything is delivery, as before.
 - **Auth:** bearer JWT in `localStorage` (guest token when signed out, like Android's `AuthInterceptor`;
   a 401 on the user token signs out). Trade-off: readable by any script on the origin (XSS), unlike an
   httpOnly cookie. Cookie auth (same-site `app.`/`api.` subdomains, or a Vercel `/api` rewrite) needs

@@ -78,7 +78,10 @@ export function HomeFoodStrip({ strip, onOrder, onCart, onOpen }) {
         </span>
         <span className="flex-1 min-w-0 truncate text-xs leading-[2.125] font-semibold text-ink">
           {order
-            ? S.foodHomeActiveOrder(strip.order.restaurant_name, statusLabel(strip.order.status))
+            ? S.foodHomeActiveOrder(
+                strip.order.restaurant_name,
+                statusLabel(strip.order.status, strip.order.order_type),
+              )
             : S.foodHomeCart(arabicNumber(strip.count), strip.restaurant)}
         </span>
         <span className="shrink-0 text-sm leading-[2.125] font-bold text-brand">

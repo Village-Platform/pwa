@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Icon from "../../components/Icon.jsx";
 import { ApiError } from "../../api/client";
 import { Badge, BrandMark, SurfaceCard } from "../../components/ui.jsx";
-import { subtotalCents, totalCents } from "../../lib/food/cart";
-import { restaurantCanOrder } from "../../lib/food/model";
+import { onlyType, subtotalCents, totalCents } from "../../lib/food/cart";
+import { restaurantOpen } from "../../lib/food/model";
+import { DELIVERY, PICKUP } from "../../lib/food/orderType";
 import { nextOpening, nextOpeningText } from "../../lib/food/openingHours";
 import { prefersReducedMotion } from "../../lib/bannerTarget";
 import { arabicNumber, egp } from "../../lib/format";
@@ -22,7 +23,7 @@ export function errorText(error) {
  * unknown, says only «مقفول دلوقتي»: the hours cannot say when it will take orders again.
  */
 export function OpenBadge({ restaurant }) {
-  if (restaurantCanOrder(restaurant)) return <Badge tone="green">{S.foodOpen}</Badge>;
+  if (restaurantOpen(restaurant)) return <Badge tone="green">{S.foodOpen}</Badge>;
   const next = restaurant.open_now ? null : nextOpening(restaurant.opening_hours);
   return <Badge tone="gray">{next ? nextOpeningText(next) : S.foodClosed}</Badge>;
 }
@@ -228,18 +229,22 @@ export function BarTotal({ cents }) {
   );
 }
 
-/** The items, the fees and the estimated total (DorfSys prices the order). */
-export function Totals({ cart }) {
+/** The mark of each way to get an order. */
+export const ORDER_TYPE_ICON = { delivery: "delivery", pickup: "storefront" };
+
+/** The items, the fees and the estimated total (DorfSys prices the order). Pickup has no delivery fee. */
+export function Totals({ cart, orderType = onlyType(cart) }) {
+  const fee = cart.deliveryFeeCents === 0 ? S.foodFreeDelivery : egp(cart.deliveryFeeCents);
   return (
     <SurfaceCard className="p-3.5 space-y-2">
       <TotalRow label={S.foodSubtotal} value={egp(subtotalCents(cart))} />
-      <TotalRow
-        label={S.foodDelivery}
-        value={cart.deliveryFeeCents === 0 ? S.foodFreeDelivery : egp(cart.deliveryFeeCents)}
-      />
+      {/* The cart, before the user picks delivery or pickup: the fee is an "if", and not in the total. */}
+      {orderType !== PICKUP && (
+        <TotalRow label={S.foodDelivery} value={orderType === DELIVERY ? fee : S.foodDeliveryIf(fee)} />
+      )}
       {cart.serviceFeeCents > 0 && <TotalRow label={S.foodService} value={egp(cart.serviceFeeCents)} />}
       <hr className="border-line" />
-      <TotalRow label={S.foodTotal} value={egp(totalCents(cart))} bold />
+      <TotalRow label={S.foodTotal} value={egp(totalCents(cart, orderType))} bold />
       <p className="text-xs text-muted pt-0.5">{S.foodTotalNote}</p>
     </SurfaceCard>
   );

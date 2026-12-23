@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
-import type { FoodRestaurant } from "../../api/types";
+import type { FoodOrderType, FoodRestaurant } from "../../api/types";
 import type { ChoiceLine } from "./itemChoice";
 import { restaurantName } from "./model";
+import { DELIVERY, offered } from "./orderType";
 
 /*
  * The food cart (Android data/food/CartStore.kt), kept in localStorage so it is still there after the
@@ -19,6 +20,9 @@ export interface Cart {
   restaurantName: string;
   deliveryFeeCents: number;
   serviceFeeCents: number;
+  /** The restaurant's `order_types`; null or missing (an older saved cart): delivery only. */
+  orderTypes?: FoodOrderType[] | null;
+  restaurantAddress?: string | null;
   lines: CartLine[];
 }
 
@@ -35,7 +39,14 @@ export const lineKey = (l: Pick<CartLine, "menuItemId" | "variantId" | "optionId
 export const lineTotalCents = (l: CartLine) => l.unitPriceCents * l.quantity;
 export const itemCount = (c: Cart | null) => c?.lines.reduce((n, l) => n + l.quantity, 0) ?? 0;
 export const subtotalCents = (c: Cart) => c.lines.reduce((n, l) => n + lineTotalCents(l), 0);
-export const totalCents = (c: Cart) => subtotalCents(c) + c.deliveryFeeCents + c.serviceFeeCents;
+/** The way the order will go, before checkout asks: the only one offered, or null while there is a choice. */
+export const onlyType = (c: Cart): FoodOrderType | null => {
+  const ways = offered(c.orderTypes);
+  return ways.length === 1 ? ways[0] : null;
+};
+/** With the delivery fee only when the order is for delivery. */
+export const totalCents = (c: Cart, type = onlyType(c)) =>
+  subtotalCents(c) + (type === DELIVERY ? c.deliveryFeeCents : 0) + c.serviceFeeCents;
 /** The size and extras, as one line of text. */
 export const lineDetails = (l: CartLine) => [l.variantName, ...l.optionNames].filter(Boolean).join("، ");
 
@@ -91,6 +102,8 @@ const withRestaurant = (r: FoodRestaurant, lines: CartLine[]): Cart => ({
   restaurantName: restaurantName(r),
   deliveryFeeCents: r.delivery_fee_cents,
   serviceFeeCents: r.service_fee_cents,
+  orderTypes: r.order_types,
+  restaurantAddress: r.address,
   lines,
 });
 
