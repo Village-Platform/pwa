@@ -102,7 +102,7 @@ export default function Home() {
             onPlace={place.request}
             onSupport={support ? () => nav("/support") : null}
           />
-          <HomeSearchPill onClick={() => nav("/explore?focus=1")} />
+          <HomeSearchPill onClick={() => nav("/search")} />
         </div>
 
         <StoriesRow />

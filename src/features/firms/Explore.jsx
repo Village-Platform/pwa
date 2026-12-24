@@ -5,6 +5,7 @@ import { Api } from "../../api/endpoints";
 import { useDebounced, useLoad, usePaged } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
+import CloseResultsNote from "../../components/CloseResultsNote.jsx";
 import PagedList from "../../components/PagedList.jsx";
 import { ProfileAvatar } from "../../components/UserAvatar.jsx";
 import { CategoryImage, FilterChipsRow, ScreenTitle, SearchPill } from "../../components/ui.jsx";
@@ -100,6 +101,7 @@ export default function Explore() {
       {!list.loading && !list.error && list.items.length > 0 && (
         <p className="px-4 text-sm text-muted mb-2">{S.exploreCount(arabicNumber(list.total))}</p>
       )}
+      {list.meta?.approximate && list.items.length > 0 && <CloseResultsNote className="px-4 mb-2" />}
       <PagedList
         list={list}
         className="px-4 space-y-2.5"

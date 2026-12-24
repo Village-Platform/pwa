@@ -8,6 +8,7 @@ import { MY_LISTINGS_PATH, REAL_ESTATE_KEY, WANTED_PATH } from "../../lib/market
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
+import CloseResultsNote from "../../components/CloseResultsNote.jsx";
 import PagedList from "../../components/PagedList.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { FilterChipsRow, SearchPill } from "../../components/ui.jsx";
@@ -17,7 +18,7 @@ import { marketSearch } from "./wanted";
 
 /**
  * «سوق أجهور» (Android MarketScreen): search, category chips and a 2-column grid of active listings,
- * newest first. The search, the category and the deal live in the URL (?q=, ?category=, ?deal=) so
+ * newest first, or best match first with words typed. The search, the category and the deal live in the URL (?q=, ?category=, ?deal=) so
  * Back from a listing returns to the same results. عقارات وأراضي comes first; picking it opens a row
  * of its sub-types (شقة، بيت، أرض…) and one of sale / rent, «نبهني» (save this search as an alert) and
  * the way into طلبات الشراء والإيجار and the user's alerts.
@@ -177,9 +178,11 @@ export default function Market() {
         {list.items.length > 0 && (
           <div className="flex items-center justify-between px-4 pb-2 text-sm">
             <span className="font-bold">{S.marketCount(arabicNumber(list.total))}</span>
-            <span className="text-muted">{S.marketNewestFirst}</span>
+            {/* With words typed, the best match comes first. */}
+            {!query && <span className="text-muted">{S.marketNewestFirst}</span>}
           </div>
         )}
+        {list.meta?.approximate && list.items.length > 0 && <CloseResultsNote className="px-4 pb-2" />}
         <PagedList
           list={list}
           className={LISTING_GRID}
