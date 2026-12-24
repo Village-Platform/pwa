@@ -208,6 +208,8 @@ create a key pair under Cloud Messaging → Web Push certificates for `VITE_FIRE
 turning push on, and finishing or skipping the user guide. Users are tagged by numeric id and role only. Errors (uncaught errors, unhandled promise
 rejections and crashes caught by the error boundary) go to Analytics as `exception` events, because
 Crashlytics has no web SDK.
+Only a production build that uses the production API sends anything. `npm run dev`, and builds pointed at
+staging or a local server, send nothing, even with the measurement id set (push is not affected).
 
 **Push** (`src/lib/push.ts`, `public/push-sw.js`): the card at the top of Notifications → "enable notifications"
 asks for permission, gets an FCM token for this browser, and registers it with
