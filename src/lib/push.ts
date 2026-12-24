@@ -3,13 +3,14 @@ import { firebaseApp, firebaseConfigured, vapidKey } from "./firebase";
 import { track } from "./analytics";
 import { APP_PLATFORM, APP_VERSION } from "./version";
 
-// Web push through Firebase Cloud Messaging. The browser gets an FCM token, and the app registers it as
-// this install's device (PUT /devices/:installation_id), like the Android app does with its token.
+// This install as a device on the server (PUT /devices/:installation_id), and web push through Firebase
+// Cloud Messaging. Every install registers on start, like the Android app; its FCM token goes along only
+// while push is on.
 //
-// Requirements, all checked here: the Firebase config and VAPID key in the build, a browser with web push
+// Push requirements, all checked here: the Firebase config and VAPID key in the build, a browser with web push
 // (on iPhone only once the app is installed to the Home Screen, iOS 16.4+), the user's permission, and the
 // server's `web_push` feature flag. The device is registered as platform "ios" (iPhone, iPad) or "web" with the release version
-// as app_version (lib/version.ts), so the server knows which build each push device runs.
+// as app_version (lib/version.ts), so the server knows which build each install runs.
 //
 // Incoming pushes are shown by the service worker (public/push-sw.js), which also routes the tap.
 
@@ -60,15 +61,18 @@ async function fcmToken(): Promise<string | null> {
   return getToken(getMessaging(app), { vapidKey, serviceWorkerRegistration: registration });
 }
 
-async function register(): Promise<boolean> {
-  const token = await fcmToken();
-  if (!token) return false;
-  await Api.registerDevice({
+const putDevice = (token: string | null) =>
+  Api.registerDevice({
     token,
     platform: APP_PLATFORM,
     locale: "ar",
     app_version: APP_VERSION,
   });
+
+async function register(): Promise<boolean> {
+  const token = await fcmToken();
+  if (!token) return false;
+  await putDevice(token);
   return true;
 }
 
@@ -83,7 +87,7 @@ export async function enablePush(): Promise<PushState> {
   return "on";
 }
 
-/** Stops showing this app's pushes in this browser. The server drops the token when FCM reports it gone. */
+/** Stops showing this app's pushes in this browser, and tells the server the token is gone. */
 export async function disablePush() {
   write(false);
   if (!pushSupported()) return;
@@ -95,18 +99,22 @@ export async function disablePush() {
   } catch {
     // Nothing more to do: the token stays unused.
   }
+  await registerInstall();
 }
 
 /**
- * Registers again with the current session: on start (the token may have rotated), after sign-in (the
- * device then belongs to the user and gets their personal notifications) and after sign-out.
+ * Registers this install with the server, like Android on launch: its platform and version, whose it is,
+ * and the push token while push is on. Called on start (a new version, a rotated token), after sign-in
+ * (the device then belongs to the user and gets their personal notifications) and after sign-out.
+ * Every browser registers, with or without push; it never asks for permission.
  */
-export async function refreshPush() {
-  if (pushState() !== "on") return;
+export async function registerInstall() {
   try {
-    await register();
+    // With push on, no token right now (offline, Firebase down) must not erase the server's copy.
+    if (pushState() === "on") await register();
+    else await putDevice(null);
   } catch {
-    // Offline or refused: the next start tries again.
+    // Offline or refused (a server that still wants a token): the next start tries again.
   }
 }
 

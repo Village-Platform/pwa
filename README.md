@@ -56,7 +56,8 @@ Any other build (dev server, tests, local `npm run build`) is `<package.json ver
 
 The version (`src/lib/version.ts`) reaches the server three ways: the `X-App-Version` and
 `X-App-Platform: ios` headers on every API call (the server's per-version request metrics), `app_version`
-in `PUT devices/:installation_id` when push is registered (shown on the device in the admin dashboard),
+in `PUT devices/:installation_id`, which every install sends on start, with or without push (shown on the
+device in the admin dashboard),
 and the About box (in Settings, or under Account for a guest).
 
 ## Deploy (GitHub Pages)
@@ -83,7 +84,7 @@ https://village-platform.github.io/pwa/
   dialog (حسابي, or Settings when signed in), install guide, offline reading, emergency directory (`/emergency`:
   works offline from a bundled list and the last saved copy, search that ignores Arabic spelling differences, filters, one-tap `tel:` calls).
 - **Guests:** Login / Register (return to the screen that asked), guest inbox via `X-Installation-Id`
-  (empty until web push registers the device).
+  (every install registers on start, so broadcasts reach it with or without push).
 - **Signed in:** profile, My firms, add / edit / delete a firm (location by GPS,
   Google Maps link or numbers), owner controls on the firm page, add / edit / delete an article,
   edit profile, shortcuts on the profile to my orders, my listings and favorites, and Settings (`/settings`:
