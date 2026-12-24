@@ -171,7 +171,7 @@ reports, and import converted modules without an extension.
   last answer kept; fails closed like Android's `FeatureFlags.kt`.
 - **CORS:** production answers `Access-Control-Allow-Origin: *` (`CORS_ORIGINS` unset). Set it to the
   PWA's origin once deployed.
-- **Offline:** the app shell is precached; `categories`, `firms`, `articles` GETs are NetworkFirst
+- **Offline:** the app shell is precached; `categories`, `firms`, `articles`, `search` GETs are NetworkFirst
   (3 s timeout, 7-day cache); category icons are CacheFirst (the server versions them with `?v=`).
 - **Updates** (`src/lib/swUpdate.ts`, like Android's flexible in-app update): `registerType: "prompt"`. A new
   deploy installs and waits; `UpdateReadyBar` shows «نزّلنا نسخة جديدة من التطبيق» and «حدّث دلوقتي»

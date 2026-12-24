@@ -227,6 +227,11 @@ describe("Search", () => {
     await act(async () => fail());
     expect(screen.getByText("السيرفر واقع")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: FIRM.name })).not.toBeInTheDocument();
+    // Nor do they come back while the retry loads.
+    fireEvent.click(screen.getByRole("button", { name: S.retry }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: FIRM.name })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(S.loading)).toBeInTheDocument();
   });
 
   it("asks DorfSys for nothing while food is off", async () => {

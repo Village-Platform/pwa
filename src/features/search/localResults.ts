@@ -13,8 +13,13 @@ export function matchingRestaurants(all: FoodRestaurant[], q: string): FoodResta
 }
 
 export function matchingNumbers(dir: EmergencyDirectory, q: string): EmergencyContact[] {
-  if (foldArabic(q) === "") return [];
+  const text = foldArabic(q);
+  if (text === "") return [];
+  // categoriesFor also looks for the query's digits in the phone numbers: right for «122», but «ايفون 12»
+  // would bring up the ambulance. With letters typed, only the name counts.
+  const byName = /\p{L}/u.test(text);
   return categoriesFor(dir, null, q)
     .flatMap((c) => c.contacts)
+    .filter((c) => !byName || foldArabic(c.name).includes(text))
     .slice(0, LIMIT);
 }

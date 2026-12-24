@@ -89,9 +89,14 @@ function AllResults({ query }) {
   const [restaurants, setRestaurants] = useState(null); // null until DorfSys answers
   const directory = useEmergencyDirectory();
 
-  // While newer words load, the results on screen stay; if that fails they answer nothing, so they go.
+  // While newer words load, the results on screen stay; if that fails they answer nothing, so they go,
+  // and stay gone while a retry loads (useLoad keeps the last good data).
   const answered = search.data?.query === query;
-  const server = answered || !search.error ? search.data : null;
+  const [dropped, setDropped] = useState(null);
+  useEffect(() => {
+    if (search.error) setDropped(search.data);
+  }, [search.error, search.data]);
+  const server = answered || (!search.error && search.data !== dropped) ? search.data : null;
   const firms = server?.firms.items ?? [];
   const listings = server?.listings.items ?? [];
   const articles = server?.articles.items ?? [];

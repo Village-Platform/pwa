@@ -36,6 +36,12 @@ describe("matchingNumbers", () => {
     expect(matchingNumbers(directory(["الإسعاف", "المطافي"]), "اسعاف").map((c) => c.name)).toEqual(["الإسعاف"]);
   });
 
+  it("matches the phone number only when the words are a number", () => {
+    const dir = directory(["الإسعاف", "المطافي"]); // 120, 121
+    expect(matchingNumbers(dir, "ايفون 12")).toEqual([]);
+    expect(matchingNumbers(dir, "١٢١").map((c) => c.name)).toEqual(["المطافي"]);
+  });
+
   it("gives nothing without words, and never more than 4", () => {
     const dir = directory(Array.from({ length: 6 }, (_, i) => `مستشفى ${i}`));
     expect(matchingNumbers(dir, "مستشفى")).toHaveLength(4);
