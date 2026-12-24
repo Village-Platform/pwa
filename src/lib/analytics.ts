@@ -1,4 +1,5 @@
 import type { Analytics } from "firebase/analytics";
+import { API_BASE } from "../api/client";
 import { firebaseApp, firebaseConfig } from "./firebase";
 
 // Usage analytics and error reporting through Firebase Analytics (Google Analytics 4), the web side of
@@ -42,10 +43,14 @@ export type AnalyticsEvent =
 
 export type EventParams = Record<string, string | number | boolean | undefined>;
 
+// Only a production build on the production API sends anything: the dev server, staging and local servers
+// stay silent, like the Android app's debug builds. If the production API moves, change this too.
+const sendsAnalytics = !import.meta.env.DEV && API_BASE.startsWith("https://aghour.dorfsys.com/");
+
 let analyticsPromise: Promise<Analytics | null> | null = null;
 
 function analytics(): Promise<Analytics | null> {
-  if (!firebaseConfig.measurementId) return Promise.resolve(null);
+  if (!sendsAnalytics || !firebaseConfig.measurementId) return Promise.resolve(null);
   analyticsPromise ??= firebaseApp()
     .then(async (app) => {
       if (!app) return null;
