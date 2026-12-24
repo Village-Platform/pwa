@@ -55,7 +55,7 @@ deploy. To redeploy the latest release: Actions → Deploy to GitHub Pages → R
 Any other build (dev server, tests, local `npm run build`) is `<package.json version>-dev`.
 
 The version (`src/lib/version.ts`) reaches the server three ways: the `X-App-Version` and
-`X-App-Platform: ios` headers on every API call (the server's per-version request metrics), `app_version`
+`X-App-Platform` (`ios` on an iPhone or iPad, else `web`) headers on every API call (the server's per-version request metrics), `app_version`
 in `PUT devices/:installation_id` when push is registered (shown on the device in the admin dashboard),
 and the About box (in Settings, or under Account for a guest).
 
@@ -78,7 +78,7 @@ https://village-platform.github.io/pwa/
 
 ## v1 scope (same behaviour as the Android app for guests and normal users)
 
-- **Everyone:** Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
+- **Everyone:** one search from Home over firms, the market, restaurants, articles and emergency numbers (`/search`), Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
   latest news, emergency numbers card, pull to refresh), Explore, Firm, News, Article, Notifications, appearance
   dialog (حسابي, or Settings when signed in), install guide, offline reading, emergency directory (`/emergency`:
   works offline from a bundled list and the last saved copy, search that ignores Arabic spelling differences, filters, one-tap `tel:` calls).
@@ -184,6 +184,9 @@ reports, and import converted modules without an extension.
 - **Home banners** (`src/lib/bannerTarget.ts`): a banner's destination is a web link, `firm:12`, `article:5`,
   `listing:7`, `category:3`, `food` (the restaurants) or `food:<slug>` (one restaurant). Anything else, and food
   while the food tab is off for the user, shows the banner without a tap.
+- **Search** (`src/features/search`): `GET /search` answers firms, listings and articles; restaurants (DorfSys, only
+  while food is on) and emergency numbers are matched on the device, so those numbers are found offline too. The server
+  puts the best match first and marks close spellings with `approximate`.
 - **Deep links:** `/firms/:id`, `/news/:id`, `/explore?category=:id` match the server's
   `Notifications::Destination` screens.
 - **Pitfalls found in testing:** never return a value from a `useEffect` arrow (newer Chrome's
