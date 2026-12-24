@@ -39,6 +39,7 @@ import {
   errorText,
 } from "./parts.jsx";
 import { useMenu } from "./useFood";
+import { useQrEntry } from "./useQrEntry";
 
 /**
  * One restaurant's menu (Android MenuScreen). Category chips jump to their section and follow the
@@ -46,6 +47,7 @@ import { useMenu } from "./useFood";
  * menu is not the offline copy; otherwise the menu is read-only, with a note saying why.
  */
 export default function Menu() {
+  useQrEntry();
   const { slug } = useParams();
   const nav = useNavigate();
   const load = useMenu(slug);
