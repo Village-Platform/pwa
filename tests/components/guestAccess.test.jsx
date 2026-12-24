@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { cartStore } from "@/lib/food/cart";
+import { checkoutStore } from "@/lib/food/checkoutStore";
+import { saveGuestOrder } from "@/lib/food/orderHistory";
 import { session } from "@/lib/session";
 import { __setStoriesForTest } from "@/lib/stories/store";
 import { S } from "@/lib/strings";
@@ -15,6 +17,7 @@ let fetchSpy;
 beforeEach(() => {
   session.clear();
   cartStore.clear();
+  checkoutStore.clearAll();
   __setStoriesForTest(null);
   // Nothing answers: an open screen only starts loading.
   fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
@@ -56,7 +59,10 @@ const VIEWS = [
   "/food",
   "/food/restaurants/pizza",
   "/food/cart",
+  "/food/orders",
 ];
+/** Closed to guests who may not order. */
+const ORDERING = ["/food/cart", "/food/orders"];
 const ACTIONS = [
   "/firms/new",
   "/firms/1/edit",
@@ -72,18 +78,17 @@ const ACTIONS = [
   "/my-listings",
   "/settings",
   "/edit-profile",
-  "/food/orders",
 ];
 
 describe.each([true, false])("guest access, guest ordering %s", (guests) => {
-  // Without guest ordering the cart is closed, as before.
-  it.each(VIEWS.filter((p) => guests || p !== "/food/cart"))("lets a guest view %s", (path) => {
+  // Without guest ordering the cart and the orders are closed, as before.
+  it.each(VIEWS.filter((p) => guests || !ORDERING.includes(p)))("lets a guest view %s", (path) => {
     setFood({ guests });
     openAt(path);
     expect(where()).toHaveTextContent(new RegExp(`^${path}$`));
   });
 
-  it.each(ACTIONS.filter((p) => guests || p !== "/food/orders"))("asks a guest to sign in on %s", (path) => {
+  it.each(ACTIONS)("asks a guest to sign in on %s", (path) => {
     setFood({ guests });
     openAt(path);
     expect(where()).toHaveTextContent(/^\/login$/);
@@ -109,6 +114,46 @@ describe("a guest who may order", () => {
     await waitFor(() => expect(called()).toEqual(expect.arrayContaining(["home", "home_banners"])));
     fireEvent.click(screen.getByRole("button", { name: new RegExp(S.foodHomeOpenCart) }));
     expect(where()).toHaveTextContent(/^\/food\/cart$/);
+  });
+
+  const placed = (over = {}) =>
+    saveGuestOrder({
+      tracking_token: "trk",
+      restaurant_slug: "pizza",
+      restaurant_name: "بيتزا حوا",
+      status: "pending",
+      cancel_reason: null,
+      total_cents: 12000,
+      created_at: new Date().toISOString(),
+      order_type: null,
+      ...over,
+    });
+
+  it("gets back to their order from Home", async () => {
+    fetchSpy.mockRejectedValue(new TypeError("offline"));
+    placed();
+    setFood({ guests: true });
+    openAt("/");
+    fireEvent.click(await screen.findByRole("button", { name: /طلبك من بيتزا حوا/ }));
+    expect(where()).toHaveTextContent("/food/orders/trk");
+  });
+
+  it("gets back to their order from حسابي, and signs in to order it again", async () => {
+    fetchSpy.mockRejectedValue(new TypeError("offline"));
+    placed({ status: "delivered" });
+    setFood({ guests: true });
+    openAt("/account");
+    fireEvent.click(screen.getByRole("button", { name: S.foodMyOrders }));
+    expect(where()).toHaveTextContent(/^\/food\/orders$/);
+    expect(await screen.findByText("بيتزا حوا")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: S.foodReorder }));
+    expect(where()).toHaveTextContent(/^\/login$/);
+  });
+
+  it("loses «طلباتي» in حسابي when guests may not order", () => {
+    setFood();
+    openAt("/account");
+    expect(screen.queryByRole("button", { name: S.foodMyOrders })).toBeNull();
   });
 
   it("opens a story from Home", async () => {

@@ -30,7 +30,7 @@ import { useReorder } from "./useReorder.jsx";
  * One order's live status (Android FoodOrderScreen, #84, #92, #93): what it is now, the driver while it
  * is on the way, the timeline of steps reached, the address, the items and totals, a call button, and
  * cancel while it is still `pending`. It refreshes itself only while the page is visible, and a push for
- * the order refreshes it at once. A guest (backend#372) sees the order they just placed here; «اطلب
+ * the order refreshes it at once. A guest (backend#372) follows their orders here; «اطلب
  * تاني» is for accounts, so it asks them to sign in.
  */
 export default function Order() {

@@ -1,4 +1,4 @@
-import type { FoodOrderRequest, FoodOrderType } from "../../api/types";
+import type { FoodOrderRequest, FoodOrderSummary, FoodOrderType } from "../../api/types";
 import { onUserChange } from "../session";
 
 /*
@@ -13,7 +13,8 @@ import { onUserChange } from "../session";
  * user signs out or another account signs in. A guest's are saved under GUEST_ID.
  *
  * A guest's name and phone (backend#372) are kept too, to fill in their next checkout and to ask for
- * the guest DorfSys token that reads the order they just placed (./token.ts).
+ * the guest DorfSys token that reads their orders (./token.ts), and so are the orders they placed, which
+ * DorfSys lists for accounts only (./orderHistory.ts).
  */
 
 export interface DeliveryAddress {
@@ -34,6 +35,7 @@ const K = {
   type: "aghour.food.lastOrderType",
   pending: "aghour.food.pendingOrder",
   guest: "aghour.food.guestContact",
+  guestOrders: "aghour.food.guestOrders",
 };
 
 /** The user id a guest's address, order type and pending order are saved under (no account has it). */
@@ -84,11 +86,24 @@ export const checkoutStore = {
     }
   },
   saveGuestContact: (contact: GuestContact) => write(K.guest, contact),
+  /** The orders a guest placed on this device, newest first. */
+  guestOrders(): FoodOrderSummary[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(K.guestOrders) || "[]");
+      return Array.isArray(v)
+        ? v.filter((o) => typeof o?.tracking_token === "string" && typeof o.status === "string")
+        : [];
+    } catch {
+      return [];
+    }
+  },
+  saveGuestOrders: (orders: FoodOrderSummary[]) => write(K.guestOrders, orders.length ? orders : null),
   clearAll() {
     write(K.last, null);
     write(K.type, null);
     write(K.pending, null);
     write(K.guest, null);
+    write(K.guestOrders, null);
   },
 };
 

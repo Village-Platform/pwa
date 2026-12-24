@@ -3,8 +3,8 @@ import { useFoodFlags } from "../lib/food/flags";
 import { useSession } from "../lib/session";
 
 /**
- * One order's screen: signed-in users, and guests while guests may order (it is how they follow the
- * order they just placed; DorfSys shows a guest token only its own orders). Anyone else signs in.
+ * «طلباتي» and one order's screen: signed-in users, and guests while guests may order (it is how they
+ * follow what they ordered; DorfSys shows a guest token only its own orders). Anyone else signs in.
  */
 export default function RequireOrderer({ children }) {
   const { user } = useSession();
