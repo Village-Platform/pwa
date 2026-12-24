@@ -166,7 +166,8 @@ function UrgentTile({ contact: c }: { contact: EmergencyContact }) {
   );
 }
 
-function ContactRow({ contact: c }: { contact: EmergencyContact }) {
+/** One number, a tap from the dialer (also on the search screen). */
+export function ContactRow({ contact: c }: { contact: EmergencyContact }) {
   const tone = c.critical ? "bg-bad/10 text-bad" : "bg-brand/10 text-brand";
   return (
     <div className="px-3 py-2.5">
