@@ -6,6 +6,7 @@ import { ApiError } from "../../api/client";
 import { isFinal, statusLabel, statusTone } from "../../lib/food/status";
 import { egp, relativeTime } from "../../lib/format";
 import { useOnVisible } from "../../lib/hooks";
+import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import { orderPath } from "./Checkout.jsx";
 import { errorText } from "./parts.jsx";
@@ -13,11 +14,17 @@ import { useMyOrders } from "./useMyOrders";
 import { useReorder } from "./useReorder.jsx";
 
 /**
- * "طلباتي" (Android FoodOrdersScreen): every food order of the account, newest first, each with its
- * status; a tap opens its live screen. Back on the page (from an order, or the app) the first page
- * reloads quietly, since a status may have moved.
+ * "طلباتي" (Android FoodOrdersScreen): every food order of the account, or of the guest on this
+ * device, newest first, each with its status; a tap opens its live screen. Back on the page (from an
+ * order, or the app) the first page reloads quietly, since a status may have moved.
  */
 export default function Orders() {
+  const { user } = useSession();
+  // One list per person: signing in elsewhere (another tab) must not mix a guest's orders into the account's.
+  return <OrderList key={user?.id ?? "guest"} user={user} />;
+}
+
+function OrderList({ user }) {
   const nav = useNavigate();
   const list = useMyOrders();
   const reorder = useReorder();
@@ -42,7 +49,10 @@ export default function Orders() {
                   key={o.tracking_token}
                   order={o}
                   onClick={() => nav(orderPath(o.tracking_token), { state: { restaurantName: o.restaurant_name } })}
-                  onReorder={() => reorder.start(o.tracking_token)}
+                  // «اطلب تاني» is for accounts, as on the order's own screen.
+                  onReorder={() =>
+                    user ? reorder.start(o.tracking_token) : nav("/login", { state: { from: "/food/orders" } })
+                  }
                   reordering={reorder.busyToken === o.tracking_token}
                   reorderDisabled={reorder.busyToken != null}
                 />

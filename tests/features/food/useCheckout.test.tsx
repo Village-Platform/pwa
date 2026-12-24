@@ -113,6 +113,7 @@ describe("useCheckout", () => {
     expect(events.onPlaced).toHaveBeenCalledWith("trk", "بيتزا حوا");
     expect(cartStore.get()).toBeNull();
     expect(checkoutStore.pending(7)).toBeNull();
+    expect(checkoutStore.guestOrders()).toEqual([]);
     expect(checkoutStore.lastAddress(7)).toEqual({ address: "شارع المدرسة", lat: 30.1, lng: 31.2 });
     // The placed cart stays on screen while it leaves.
     expect(hook.result.current.cart?.restaurantSlug).toBe("pizza");
@@ -371,6 +372,15 @@ describe("useCheckout for a guest (backend#372)", () => {
     expect(checkoutStore.guestContact()).toEqual({ name: "منى أحمد", phone: "01001112223" });
     expect(checkoutStore.lastAddress(GUEST_ID)?.address).toBe("شارع المدرسة");
     expect(events.onPlaced).toHaveBeenCalledWith("trk", "بيتزا حوا");
+    // Kept, so they find it again in «طلباتي».
+    expect(checkoutStore.guestOrders()).toEqual([
+      expect.objectContaining({
+        tracking_token: "trk",
+        restaurant_name: "بيتزا حوا",
+        status: "pending",
+        total_cents: 12000,
+      }),
+    ]);
   });
 
   it("fills in the last name, phone and address on this device", () => {

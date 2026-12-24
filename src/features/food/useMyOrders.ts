@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FoodOrderSummary } from "../../api/types";
-import { myOrders } from "../../lib/food/dorfsys";
+import { orderHistory } from "../../lib/food/orderHistory";
 
 export interface MyOrdersState {
   orders: FoodOrderSummary[];
@@ -18,7 +18,7 @@ export const canLoadMore = (s: MyOrdersState) =>
   s.nextBefore != null && !s.loading && !s.loadingMore && !s.refreshing && s.loadMoreError == null;
 
 /**
- * The user's orders, newest first (Android FoodOrdersViewModel). Pages by cursor (`before` = the last
+ * The orders of the account, or of the guest on this device, newest first (Android FoodOrdersViewModel). Pages by cursor (`before` = the last
  * page's `next_before`), not by page number: an order placed meanwhile cannot shift the next page.
  */
 export function useMyOrders() {
@@ -40,7 +40,7 @@ export function useMyOrders() {
 
   const firstPage = useCallback(async () => {
     try {
-      const page = await myOrders();
+      const page = await orderHistory();
       patch(() => ({
         loading: false,
         refreshing: false,
@@ -69,7 +69,7 @@ export function useMyOrders() {
     const s = latest.current;
     if (s.loading || s.refreshing || s.loadingMore || s.orders.length === 0) return;
     try {
-      const page = await myOrders();
+      const page = await orderHistory();
       patch((cur) => {
         // Keep the pages already loaded below the first one; only the newest page is replaced.
         const fresh = new Set(page.orders.map((o) => o.tracking_token));
@@ -92,7 +92,7 @@ export function useMyOrders() {
     latest.current = { ...s, loadingMore: true, loadMoreError: null };
     patch(() => ({ loadingMore: true, loadMoreError: null }));
     try {
-      const page = await myOrders(cursor);
+      const page = await orderHistory(cursor);
       patch((cur) => {
         const known = new Set(cur.orders.map((o) => o.tracking_token));
         return {

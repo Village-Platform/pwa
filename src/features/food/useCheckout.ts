@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { FoodOrderRequest, FoodOrderType } from "../../api/types";
-import { cartStore, useCart, type Cart } from "../../lib/food/cart";
+import { cartStore, totalCents, useCart, type Cart } from "../../lib/food/cart";
 import { GUEST_ID, checkoutStore } from "../../lib/food/checkoutStore";
 import { useFoodFlags } from "../../lib/food/flags";
 import { guestNameProblem, guestPhoneProblem, normalizedGuest } from "../../lib/food/guestContact";
 import { placeOrder as sendOrder, type PlaceOrderResult } from "../../lib/food/dorfsys";
 import { canonicalBody, newIdempotencyKey, sameBody } from "../../lib/food/idempotency";
+import { saveGuestOrder } from "../../lib/food/orderHistory";
 import { DELIVERY, pickType } from "../../lib/food/orderType";
+import { PENDING } from "../../lib/food/status";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 
@@ -180,6 +182,19 @@ export function useCheckout(events: CheckoutEvents) {
       case "placed":
         update({ placing: false, locked: false, done: true });
         setPlacedCart(cart);
+        // This device is the only place a guest can find the order again (aghour#397).
+        if (userId === GUEST_ID) {
+          saveGuestOrder({
+            tracking_token: result.trackingToken,
+            restaurant_slug: cart.restaurantSlug,
+            restaurant_name: cart.restaurantName,
+            status: PENDING,
+            cancel_reason: null,
+            total_cents: totalCents(cart, type),
+            created_at: new Date().toISOString(),
+            order_type: cart.orderTypes ? type : null,
+          });
+        }
         checkoutStore.clearPending();
         // Pickup has no address: the last one stays for the next delivery.
         if (type === DELIVERY) checkoutStore.saveAddress(userId, { address, lat: s.lat, lng: s.lng });

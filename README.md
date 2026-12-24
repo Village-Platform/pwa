@@ -158,8 +158,10 @@ reports, and import converted modules without an extension.
   or delivery fee. Without `order_types` everything is delivery, as before.
 - **Guest food ordering (backend#372):** while the `food_guest_ordering` flag is on for them, a guest
   orders without an account. Checkout asks for a name and phone (nobody checks the phone; the
-  restaurant calls), saved on the device and sent for a guest DorfSys token. A guest sees only the order
-  just placed, never «طلباتي». The flag changes ordering only: guests view every screen, and every other
+  restaurant calls), saved on the device and sent for a guest DorfSys token. DorfSys lists no
+  orders for a guest, so the ones they place are kept on the device (`src/lib/food/orderHistory.ts`: the last
+  20, up to 90 days, gone on sign-out) and fill «طلباتي» and Home's strip, with each status read by the
+  order's token (aghour#397). The flag changes ordering only: guests view every screen, and every other
   action (comment, react, save, add, edit, report) asks them to sign in (the `user` route guard, or
   `src/lib/requireUser.ts` for a button). The backend answers a guest there 401 `sign_in_required`,
   and the client keeps the guest token on that answer.
