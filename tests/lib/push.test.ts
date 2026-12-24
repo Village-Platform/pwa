@@ -17,7 +17,7 @@ vi.mock("firebase/messaging", () => ({
   deleteToken: () => Promise.resolve(true),
 }));
 
-const { detachPush, enablePush, pushState, refreshPush } = await import("@/lib/push");
+const { detachPush, disablePush, enablePush, pushState, registerInstall } = await import("@/lib/push");
 
 const registration = { scope: "https://example.test/pwa/" };
 // A writable stand-in for the browser's Notification API.
@@ -91,10 +91,59 @@ describe("web push", () => {
     expect(init.method).toBe("POST");
   });
 
-  it("re-registers on start or after sign-in when push is on, and never throws", async () => {
+  it("registers the platform and version without a token while push is off, asking for no permission", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: {} }));
+    await registerInstall();
+    const { url, init } = sent(spy);
+    expect(url.pathname).toMatch(/\/devices\/[^/]+$/);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body as string)).toEqual({
+      token: null,
+      platform: "web",
+      locale: "ar",
+      app_version: APP_VERSION,
+    });
+    expect(fakeNotification.requestPermission).not.toHaveBeenCalled();
+    expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it("registers an iPhone tab too, where the browser has no push at all", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: {} }));
+    delete (window as { PushManager?: unknown }).PushManager;
+    await registerInstall();
+    expect(JSON.parse(sent(spy).init.body as string)).toMatchObject({ token: null, app_version: APP_VERSION });
+  });
+
+  it("registers with the token while push is on", async () => {
+    fakeNotification.permission = "granted";
+    localStorage.setItem("aghour.push", "on");
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: {} }));
+    await registerInstall();
+    expect(JSON.parse(sent(spy).init.body as string)).toMatchObject({ token: "fcm-token-1" });
+  });
+
+  it("keeps the server's token when push is on but Firebase gives none now", async () => {
+    fakeNotification.permission = "granted";
+    localStorage.setItem("aghour.push", "on");
+    getToken.mockRejectedValue(new Error("offline"));
+    const spy = vi.spyOn(globalThis, "fetch");
+    await registerInstall();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("tells the server that push is off when it is turned off", async () => {
+    fakeNotification.permission = "granted";
+    localStorage.setItem("aghour.push", "on");
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: {} }));
+    await disablePush();
+    expect(pushState()).toBe("off");
+    expect(JSON.parse(sent(spy).init.body as string)).toMatchObject({ token: null });
+  });
+
+  it("re-registers on start or after sign-in, and never throws", async () => {
     fakeNotification.permission = "granted";
     localStorage.setItem("aghour.push", "on");
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(422, { error: { code: "x", message: "x" } }));
-    await expect(refreshPush()).resolves.toBeUndefined();
+    await expect(registerInstall()).resolves.toBeUndefined();
   });
 });
