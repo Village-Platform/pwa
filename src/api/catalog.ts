@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { Article, Category, Envelope, Firm, HomeBanner, HomeDto, Page } from "./types";
+import type { Article, Category, Envelope, Firm, HomeBanner, HomeDto, Page, SearchResults } from "./types";
 
 /**
  * Published = approved and published_at in the past (rule R5). The server already sends only these to
@@ -43,8 +43,15 @@ export const catalog = {
       },
     }),
   firm: (id: number | string) => api<Envelope<Firm>>(`firms/${id}`),
-  articles: ({ kind, page = 1, perPage = 20 }: { kind?: string | null; page?: number; perPage?: number } = {}) =>
-    api<Page<Article>>("articles", { query: { kind, page, per_page: perPage } }).then((res) => ({
+  /** Firms, listings and articles at once, a few of each (Home's search box). */
+  search: (q: string) => api<Envelope<SearchResults>>("search", { query: { q: q.trim() } }),
+  articles: ({
+    q,
+    kind,
+    page = 1,
+    perPage = 20,
+  }: { q?: string; kind?: string | null; page?: number; perPage?: number } = {}) =>
+    api<Page<Article>>("articles", { query: { q: q?.trim(), kind, page, per_page: perPage } }).then((res) => ({
       ...res,
       data: res.data.filter((a) => isPublished(a)),
     })),

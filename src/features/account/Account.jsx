@@ -49,6 +49,7 @@ export default function Account() {
 /** What a guest sees: why to sign in, and the settings that work without an account. */
 function GuestProfile() {
   const nav = useNavigate();
+  const guestOrdering = useFoodFlags().guestOrdering === true;
   const [about, setAbout] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   return (
@@ -74,6 +75,11 @@ function GuestProfile() {
         </GhostButton>
         <ProfileSupportCard />
         <InstallBanner />
+        {guestOrdering && (
+          <SurfaceCard className="overflow-hidden">
+            <MenuRow icon="receipt" label={S.foodMyOrders} onClick={() => nav("/food/orders")} />
+          </SurfaceCard>
+        )}
         <section className="space-y-2">
           <h3 className="text-sm text-muted ps-1">{S.sectionApp}</h3>
           <SurfaceCard className="overflow-hidden divide-y divide-line">

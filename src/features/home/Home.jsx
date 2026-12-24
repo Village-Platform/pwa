@@ -55,9 +55,10 @@ export default function Home() {
   const foodOn = food.tab === true;
   const ordering = foodOn && food.mayOrder === true;
   const cart = useCart();
-  const order = useActiveFoodOrder(ordering && !!user);
-  const strip = (standingEntry) =>
-    foodOn ? foodStrip({ ordering, signedIn: !!user, order, cart, standingEntry }) : null;
+  // A guest's orders are the ones placed on this device (aghour#397).
+  const seesOrders = ordering && (!!user || food.guestOrdering === true);
+  const order = useActiveFoodOrder(seesOrders, user?.id ?? null);
+  const strip = (standingEntry) => (foodOn ? foodStrip({ ordering, seesOrders, order, cart, standingEntry }) : null);
   const openFood = (entry, path = "/food", state) => {
     track("food_opened", { entry });
     nav(path, state ? { state } : undefined);
@@ -102,7 +103,7 @@ export default function Home() {
             onPlace={place.request}
             onSupport={support ? () => nav("/support") : null}
           />
-          <HomeSearchPill onClick={() => nav("/explore?focus=1")} />
+          <HomeSearchPill onClick={() => nav("/search")} />
         </div>
 
         <StoriesRow />

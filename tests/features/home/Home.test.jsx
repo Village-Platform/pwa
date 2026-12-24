@@ -106,13 +106,13 @@ describe("Home data", () => {
 });
 
 describe("Home header and search", () => {
-  it("greets a guest, shows the village and opens Explore with the search focused", async () => {
+  it("greets a guest, shows the village and opens the search over everything", async () => {
     mockHomeFetch();
     open();
     expect(screen.getByRole("heading", { name: S.heyGuest })).toBeInTheDocument();
     expect(screen.getByText(S.appName)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: S.searchHint }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/explore?focus=1");
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/search$/);
   });
 
   it("shows the user's first name and the unread count on the bell", async () => {

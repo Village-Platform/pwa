@@ -79,7 +79,7 @@ https://village-platform.github.io/pwa/
 
 ## v1 scope (same behaviour as the Android app for guests and normal users)
 
-- **Everyone:** Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
+- **Everyone:** one search from Home over firms, the market, restaurants, articles and emergency numbers (`/search`), Welcome (first launch), Home (greeting, bell, categories, cover banner, featured firms,
   latest news, emergency numbers card, pull to refresh), Explore, Firm, News, Article, Notifications, appearance
   dialog (حسابي, or Settings when signed in), install guide, offline reading, emergency directory (`/emergency`:
   works offline from a bundled list and the last saved copy, search that ignores Arabic spelling differences, filters, one-tap `tel:` calls).
@@ -159,8 +159,10 @@ reports, and import converted modules without an extension.
   or delivery fee. Without `order_types` everything is delivery, as before.
 - **Guest food ordering (backend#372):** while the `food_guest_ordering` flag is on for them, a guest
   orders without an account. Checkout asks for a name and phone (nobody checks the phone; the
-  restaurant calls), saved on the device and sent for a guest DorfSys token. A guest sees only the order
-  just placed, never «طلباتي». The flag changes ordering only: guests view every screen, and every other
+  restaurant calls), saved on the device and sent for a guest DorfSys token. DorfSys lists no
+  orders for a guest, so the ones they place are kept on the device (`src/lib/food/orderHistory.ts`: the last
+  20, up to 90 days, gone on sign-out) and fill «طلباتي» and Home's strip, with each status read by the
+  order's token (aghour#397). The flag changes ordering only: guests view every screen, and every other
   action (comment, react, save, add, edit, report) asks them to sign in (the `user` route guard, or
   `src/lib/requireUser.ts` for a button). The backend answers a guest there 401 `sign_in_required`,
   and the client keeps the guest token on that answer.
@@ -172,7 +174,7 @@ reports, and import converted modules without an extension.
   last answer kept; fails closed like Android's `FeatureFlags.kt`.
 - **CORS:** production answers `Access-Control-Allow-Origin: *` (`CORS_ORIGINS` unset). Set it to the
   PWA's origin once deployed.
-- **Offline:** the app shell is precached; `categories`, `firms`, `articles` GETs are NetworkFirst
+- **Offline:** the app shell is precached; `categories`, `firms`, `articles`, `search` GETs are NetworkFirst
   (3 s timeout, 7-day cache); category icons are CacheFirst (the server versions them with `?v=`).
 - **Updates** (`src/lib/swUpdate.ts`, like Android's flexible in-app update): `registerType: "prompt"`. A new
   deploy installs and waits; `UpdateReadyBar` shows «نزّلنا نسخة جديدة من التطبيق» and «حدّث دلوقتي»
@@ -185,6 +187,9 @@ reports, and import converted modules without an extension.
 - **Home banners** (`src/lib/bannerTarget.ts`): a banner's destination is a web link, `firm:12`, `article:5`,
   `listing:7`, `category:3`, `food` (the restaurants) or `food:<slug>` (one restaurant). Anything else, and food
   while the food tab is off for the user, shows the banner without a tap.
+- **Search** (`src/features/search`): `GET /search` answers firms, listings and articles; restaurants (DorfSys, only
+  while food is on) and emergency numbers are matched on the device, so those numbers are found offline too. The server
+  puts the best match first and marks close spellings with `approximate`.
 - **Deep links:** `/firms/:id`, `/news/:id`, `/explore?category=:id` match the server's
   `Notifications::Destination` screens.
 - **Pitfalls found in testing:** never return a value from a `useEffect` arrow (newer Chrome's
@@ -206,6 +211,8 @@ create a key pair under Cloud Messaging → Web Push certificates for `VITE_FIRE
 turning push on, and finishing or skipping the user guide. Users are tagged by numeric id and role only. Errors (uncaught errors, unhandled promise
 rejections and crashes caught by the error boundary) go to Analytics as `exception` events, because
 Crashlytics has no web SDK.
+Only a production build that uses the production API sends anything. `npm run dev`, and builds pointed at
+staging or a local server, send nothing, even with the measurement id set (push is not affected).
 
 **Push** (`src/lib/push.ts`, `public/push-sw.js`): the card at the top of Notifications → "enable notifications"
 asks for permission, gets an FCM token for this browser, and registers it with

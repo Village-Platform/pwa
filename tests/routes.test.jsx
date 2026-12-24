@@ -57,8 +57,8 @@ describe("route registry", () => {
     expect(TAB_PATHS).not.toContain("/emergency");
   });
 
-  it("keeps the order list for accounts, and one order for accounts and ordering guests", () => {
-    expect(routes.find((r) => r.path === "/food/orders").guards).toEqual(["foodOrdering", "user"]);
+  it("keeps the order list and one order for accounts and ordering guests", () => {
+    expect(routes.find((r) => r.path === "/food/orders").guards).toEqual(["foodOrdering", "orderer"]);
     expect(routes.find((r) => r.path === "/food/orders/:token").guards).toEqual(["foodOrdering", "orderer"]);
   });
 

@@ -13,6 +13,7 @@ import { routes as favorites } from "./features/favorites/routes.jsx";
 import { routes as market } from "./features/market/routes.jsx";
 import { routes as food } from "./features/food/routes.jsx";
 import { routes as stories } from "./features/stories/routes.jsx";
+import { routes as search } from "./features/search/routes.jsx";
 import { routes as guide } from "./features/guide/routes.jsx";
 import FoodGate from "./features/food/FoodGate.jsx";
 import RequireOrderer from "./components/RequireOrderer.jsx";
@@ -57,6 +58,7 @@ export const routes = [
   ...food,
   ...stories,
   ...guide,
+  ...search,
 ];
 
 const GUARDS = {

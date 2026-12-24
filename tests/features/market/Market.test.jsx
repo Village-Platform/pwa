@@ -43,9 +43,9 @@ function Where() {
   return <p data-testid="where">{l.pathname + l.search}</p>;
 }
 
-const open = () =>
+const open = (entry = "/market") =>
   render(
-    <MemoryRouter initialEntries={["/market"]}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/market" element={<Market />} />
         <Route path="*" element={<Where />} />
@@ -70,6 +70,13 @@ describe("Market", () => {
     expect(screen.getByRole("button", { name: /مستعمل أجهزة.*4500 جنيه، قابل للتفاوض/ })).toBeInTheDocument();
     expect(screen.getByText("٤٬٥٠٠ ج")).toBeInTheDocument();
     expect(screen.getByText(S.condition.used)).toBeInTheDocument();
+  });
+
+  it("with words typed: says when the results are close, and no longer says newest first", async () => {
+    mockApi(() => ({ data: [LISTING], meta: { total: 1, total_pages: 1, approximate: true } }));
+    open("/market?q=تلاجه");
+    expect(await screen.findByText(S.closeResults)).toBeInTheDocument();
+    expect(screen.queryByText(S.marketNewestFirst)).not.toBeInTheDocument();
   });
 
   it("orders the category chips and asks again when one is picked", async () => {

@@ -75,7 +75,10 @@ export const market = {
       });
     return categories;
   },
-  /** Active listings, newest first by default. A blank search sends no `q`. */
+  /**
+   * Active listings: best match first when `q` is typed, else newest first. A saved alert's words come in
+   * `extra.q` and stay newest first. A blank search sends no `q`.
+   */
   listings: ({
     q,
     categoryId,
@@ -98,7 +101,7 @@ export const market = {
         price_type: priceType ?? extra?.price_type,
         min_price: minPrice ?? extra?.min_price,
         max_price: maxPrice ?? extra?.max_price,
-        sort: sort ?? extra?.sort ?? "newest",
+        sort: sort ?? extra?.sort ?? (q?.trim() ? "relevance" : "newest"),
         deal_type: dealType ?? extra?.deal_type,
         page,
         per_page: perPage,

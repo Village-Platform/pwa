@@ -73,7 +73,7 @@ function BellButton({ unread, onClick }) {
   );
 }
 
-/** The search box: a pill on surface with a border; a tap opens Explore with its search focused. */
+/** The search box: a pill on surface with a border; a tap opens the search over everything. */
 export function HomeSearchPill({ onClick }) {
   return (
     <button

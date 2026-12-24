@@ -14,8 +14,8 @@ export const routes = [
   // (backend#372), and otherwise sends them to sign in (signing out there goes back to the cart).
   { path: "/food/cart", element: <Cart />, guards: ["foodOrdering"] },
   { path: "/food/checkout", element: <Checkout />, guards: ["foodOrdering"] },
-  // The user's orders (accounts only: a guest sees just the order they placed) and one order's live
+  // The caller's orders (a guest's are the ones placed on this device, aghour#397) and one order's live
   // status (also opened by a food_order push, and where a guest's checkout lands).
-  { path: "/food/orders", element: <Orders />, guards: ["foodOrdering", "user"] },
+  { path: "/food/orders", element: <Orders />, guards: ["foodOrdering", "orderer"] },
   { path: "/food/orders/:token", element: <Order />, guards: ["foodOrdering", "orderer"] },
 ];

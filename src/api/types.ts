@@ -11,6 +11,8 @@ export interface PageMeta {
   per_page?: number;
   total?: number;
   total_pages?: number;
+  /** With `q`: close spellings are among the results (backend docs/search-api.md). They come last. */
+  approximate?: boolean;
   /** Notifications only. */
   unread_count?: number;
   /** Who-reacted lists only: the article's reactions per kind. */
@@ -19,6 +21,20 @@ export interface PageMeta {
   token?: string;
 }
 export type Page<T> = Envelope<T[]>;
+
+/** One kind of result in `GET /search`: the first few, and how many there are in all. */
+export interface SearchGroup<T> {
+  items: T[];
+  total: number;
+  approximate: boolean;
+}
+
+/** `GET /search?q=`. Restaurants and emergency numbers are not here: the app matches those itself. */
+export interface SearchResults {
+  firms: SearchGroup<Firm>;
+  listings: SearchGroup<Listing>;
+  articles: SearchGroup<Article>;
+}
 
 export type Role = "user" | "firm_admin" | "admin" | "super_admin";
 
@@ -559,7 +575,8 @@ export interface ListingFilters {
   priceType?: PriceType;
   minPrice?: number;
   maxPrice?: number;
-  sort?: "newest" | "price_asc" | "price_desc";
+  /** Best match with `q`, newest without. */
+  sort?: "relevance" | "newest" | "price_asc" | "price_desc";
   /** Real estate: sale or rent. */
   dealType?: DealType;
   /**

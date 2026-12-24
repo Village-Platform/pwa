@@ -121,7 +121,7 @@ export default defineConfig({
               request.method === "GET" &&
               // Market lists (`listings` and `listings?…`) but never a listing's page (`listings/12`): it
               // carries the seller's phone for the signed-in user.
-              /\/api\/v1\/(categories|firms|articles|users|home_banners|listing_categories|listings(?!\/))/.test(
+              /\/api\/v1\/(categories|firms|articles|search|users|home_banners|listing_categories|listings(?!\/))/.test(
                 url.pathname,
               ) &&
               !url.pathname.endsWith("/icon") &&

@@ -105,7 +105,8 @@ export default function Restaurants() {
   );
 }
 
-function RestaurantRow({ restaurant, onClick }) {
+/** One restaurant (also on the search screen). */
+export function RestaurantRow({ restaurant, onClick }) {
   return (
     <button type="button" onClick={onClick} className="w-full text-start">
       <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
