@@ -27,6 +27,18 @@ describe("market API", () => {
     expect(sent(spy).url.searchParams.get("q")).toBe("تلاجة");
   });
 
+  it("puts the best match first for typed words, unless a sort is picked", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: [] }));
+    const sort = () => sent(spy).url.searchParams.get("sort");
+    await Api.listings({ q: "تلاجة" });
+    expect(sort()).toBe("relevance");
+    await Api.listings({ q: "تلاجة", sort: "price_asc" });
+    expect(sort()).toBe("price_asc");
+    // A saved alert's words come in `extra`: its results stay newest first.
+    await Api.listings({ extra: { q: "شقة" } });
+    expect(sort()).toBe("newest");
+  });
+
   it("asks for the categories once and sorts them by position", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
       json(200, {

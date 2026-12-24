@@ -37,6 +37,7 @@ export const S = {
   resultsCount: (n: number) => `${n} نتيجة`,
   noFirms: "مفيش منشآت في القسم ده لسه.",
   noNews: "مفيش أخبار لسه.",
+  closeResults: "ملقيناش نفس الكلمة، دي نتايج قريبة",
   searchNoResults: (q: string) => `مفيش نتايج لـ "${q}".`,
   // explore filter
   exploreFilters: "فلتر",

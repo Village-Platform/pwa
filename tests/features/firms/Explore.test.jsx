@@ -131,6 +131,22 @@ describe("Explore", () => {
     expect(screen.getByTestId("where").textContent).toBe("");
   });
 
+  it("says when the results are only close, and only then", async () => {
+    let approximate = true;
+    spy.mockImplementation(async (url) =>
+      String(url).includes("/categories")
+        ? json(200, { data: [] })
+        : json(200, { data: [{ id: 1, name: "صيدلية النور" }], meta: { total_pages: 1, total: 1, approximate } }),
+    );
+    const { unmount } = open("/explore?q=صيدلبة");
+    expect(await screen.findByText(S.closeResults)).toBeInTheDocument();
+    unmount();
+    approximate = false;
+    open("/explore?q=صيدلية");
+    expect(await screen.findByText("صيدلية النور")).toBeInTheDocument();
+    expect(screen.queryByText(S.closeResults)).not.toBeInTheDocument();
+  });
+
   it("shows the empty message with a hint to drop the filter", async () => {
     open("/explore");
     expect(await screen.findByText(/مفيش نتايج\./)).toBeInTheDocument();
