@@ -14,7 +14,11 @@ import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import PagedList from "../../components/PagedList.jsx";
 import { toast } from "../../components/Toast.jsx";
 import { FilterChipsRow, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
+import ViewLayoutToggle from "../../components/ViewLayoutToggle";
+import { useViewLayout } from "../../lib/viewLayout";
+import { gridSkeleton, LISTING_GRID } from "../market/ListingCard.jsx";
 import FeedPost from "./FeedPost.jsx";
+import NewsGridCard from "./NewsGridCard.jsx";
 
 const KINDS = [
   { value: null, label: S.all },
@@ -22,8 +26,10 @@ const KINDS = [
   { value: "deaths", label: S.filterDeaths },
 ];
 
-/** The news feed (Android `NewsScreen`): the kind chips, then full-width posts one under the other. */
+/** The news feed (Android `NewsScreen`): the kind chips, then full-width posts, or a grid of cards. */
 export default function News() {
+  const nav = useNavigate();
+  const grid = useViewLayout("news") === "grid";
   const [kind, setKind] = useState(null);
   const list = usePaged((page) => Api.articles({ kind, page }), [kind]);
   // Posts deleted from their ⋮ here leave the feed at once.
@@ -32,16 +38,23 @@ export default function News() {
 
   return (
     <div className="pb-6">
-      <ScreenTitle title={S.newsTitle} back={false} />
+      <ScreenTitle title={S.newsTitle} back={false} action={<ViewLayoutToggle section="news" className="px-2" />} />
       <FilterChipsRow items={KINDS} selected={kind} onSelect={setKind} />
       <PagedList
         list={list}
         items={items}
         empty={S.noNews}
-        className="mt-2.5 flex flex-col gap-2.5"
-        skeleton={(count) => <SkeletonRows count={count} />}
+        className={`mt-2.5 ${grid ? LISTING_GRID : "flex flex-col gap-2.5"}`}
+        skeleton={grid ? gridSkeleton : (count) => <SkeletonRows count={count} />}
         renderItem={(a) => (
-          <FeedItem key={a.id} article={a} onDeleted={() => setRemoved((s) => new Set(s).add(a.id))} />
+          // The title keeps the switch on screen, so switching has to keep the place too.
+          <div key={a.id} data-layout-item={a.id} className="min-w-0 scroll-mt-20">
+            {grid ? (
+              <NewsGridCard post={a} onClick={() => nav(`/news/${a.id}`)} />
+            ) : (
+              <FeedItem article={a} onDeleted={() => setRemoved((s) => new Set(s).add(a.id))} />
+            )}
+          </div>
         )}
       />
     </div>

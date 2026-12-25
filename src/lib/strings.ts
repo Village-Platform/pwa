@@ -28,6 +28,9 @@ export const S = {
   searchHint: "محتاج إيه؟ دكتور، صيدلية، سباك…",
   exploreHint: "دوّر باسم المحل أو الخدمة…",
   sectionCategories: "الأقسام",
+  categoriesEmpty: "مفيش أقسام لسه.",
+  showAsGrid: "اعرضها شبكة",
+  showAsList: "اعرضها قايمة",
   featuredFirms: "أماكن مميزة",
   seeAll: "عرض الكل",
   // home-news-cards

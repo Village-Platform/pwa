@@ -12,13 +12,15 @@ import CloseResultsNote from "../../components/CloseResultsNote.jsx";
 import PagedList from "../../components/PagedList.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { FilterChipsRow, SearchPill } from "../../components/ui.jsx";
+import ViewLayoutToggle from "../../components/ViewLayoutToggle";
+import { useViewLayout } from "../../lib/viewLayout";
 import { toast } from "../../components/Toast.jsx";
-import ListingCard, { gridSkeleton, LISTING_GRID } from "./ListingCard.jsx";
+import ListingCard, { gridSkeleton, LISTING_GRID, ListingRow } from "./ListingCard.jsx";
 import { marketSearch } from "./wanted";
 
 /**
- * «سوق أجهور» (Android MarketScreen): search, category chips and a 2-column grid of active listings,
- * newest first, or best match first with words typed. The search, the category and the deal live in the URL (?q=, ?category=, ?deal=) so
+ * «سوق أجهور» (Android MarketScreen): search, category chips and the active listings as a
+ * 2-column grid or a list, newest first, or best match first with words typed. The search, the category and the deal live in the URL (?q=, ?category=, ?deal=) so
  * Back from a listing returns to the same results. عقارات وأراضي comes first; picking it opens a row
  * of its sub-types (شقة، بيت، أرض…) and one of sale / rent, «نبهني» (save this search as an alert) and
  * the way into طلبات الشراء والإيجار and the user's alerts.
@@ -27,6 +29,8 @@ export default function Market() {
   const nav = useNavigate();
   const { user } = useSession();
   const online = useOnline();
+  const grid = useViewLayout("market") === "grid";
+  const Item = grid ? ListingCard : ListingRow;
   const [params, setParams] = useSearchParams();
   const categoryParam = Number(params.get("category"));
   const categoryId = Number.isInteger(categoryParam) && categoryParam > 0 ? categoryParam : null;
@@ -176,24 +180,25 @@ export default function Market() {
       )}
       <PullToRefresh onRefresh={() => list.refresh()}>
         {list.items.length > 0 && (
-          <div className="flex items-center justify-between px-4 pb-2 text-sm">
-            <span className="font-bold">{S.marketCount(arabicNumber(list.total))}</span>
+          <div className="flex items-center gap-2.5 px-4 pb-1 text-sm">
+            <span className="flex-1 font-bold">{S.marketCount(arabicNumber(list.total))}</span>
             {/* With words typed, the best match comes first. */}
             {!query && <span className="text-muted">{S.marketNewestFirst}</span>}
+            <ViewLayoutToggle section="market" />
           </div>
         )}
         {list.meta?.approximate && list.items.length > 0 && <CloseResultsNote className="px-4 pb-2" />}
         <PagedList
           list={list}
-          className={LISTING_GRID}
+          className={grid ? LISTING_GRID : "px-4 space-y-2.5"}
           skeletons={[6, 2]}
-          skeleton={gridSkeleton}
+          skeleton={grid ? gridSkeleton : undefined}
           empty={
             <p className="text-center text-muted py-12 px-6 whitespace-pre-line">
               {inRealEstate ? S.realEstate.empty : S.marketEmpty}
             </p>
           }
-          renderItem={(l) => <ListingCard key={l.id} listing={l} onClick={() => nav(`/market/${l.id}`)} />}
+          renderItem={(l) => <Item key={l.id} listing={l} onClick={() => nav(`/market/${l.id}`)} />}
         />
       </PullToRefresh>
     </div>

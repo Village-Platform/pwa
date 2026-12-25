@@ -1,4 +1,5 @@
 import Explore from "./Explore.jsx";
+import Categories from "./Categories.jsx";
 import Firm from "./Firm.jsx";
 import FirmForm from "./FirmForm.jsx";
 import { Navigate, useParams } from "react-router-dom";
@@ -13,6 +14,7 @@ function CategoryRedirect() {
 export const routes = [
   { path: "/explore", element: <Explore />, tab: true },
   { path: "/firms/:id", element: <Firm /> },
+  { path: "/categories", element: <Categories /> },
   { path: "/categories/:id", element: <CategoryRedirect /> },
   // Owners manage their firms (the server reviews new and edited ones).
   { path: "/my-firms", element: <MyFirms />, guards: ["user"] },
