@@ -61,6 +61,15 @@ describe("StoryFrame", () => {
     expect(container.querySelector(".bg-linear-to-b")).not.toBeNull();
   });
 
+  it("shows the whole picture over a blurred copy of it, which goes if it fails", () => {
+    const { container } = render(<StoryFrame text="" background="green" image="/files/a.jpg" />);
+    const img = container.querySelector("img")!;
+    expect(img).toHaveClass("object-contain");
+    expect(screen.getByTestId("story-backdrop").style.backgroundImage).toContain("/files/a.jpg");
+    fireEvent.error(img);
+    expect(screen.queryByTestId("story-backdrop")).toBeNull();
+  });
+
   it("shows a picked Blob and frees its URL", () => {
     const revoke = vi.fn();
     URL.createObjectURL = vi.fn(() => "blob:picked");
