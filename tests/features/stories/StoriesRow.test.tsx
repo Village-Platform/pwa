@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { Api } from "@/api/endpoints";
 import StoriesRow from "@/features/stories/StoriesRow";
 import { toast } from "@/components/Toast.jsx";
 import { session } from "@/lib/session";
@@ -108,13 +109,54 @@ describe("StoriesRow", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/stories/13");
   });
 
-  it("marks unseen and seen circles apart", () => {
+  it("shows the content of the story a tap opens: its small picture, or its text", () => {
+    const picture = story(2, { image_url: "/files/big.webp", thumb_url: "/files/small.webp" });
+    const seenOne = story(3, { text: "قديمة" });
+    markSeen(3, seenOne.expires_at);
+    __setStoriesForTest(
+      feedOf([group(12, "منى", [seenOne, story(4, { text: "جديدة" })]), group(13, "حسن", [picture])]),
+    );
+    open();
+    expect(screen.getByText("جديدة")).toBeInTheDocument();
+    expect(screen.queryByText("قديمة")).toBeNull();
+    const image = screen.getByRole("button", { name: S.storyOfNew("حسن") }).querySelector("img")!;
+    expect(image).toHaveAttribute("src", expect.stringContaining("/files/small.webp"));
+    expect(image).toHaveAttribute("loading", "lazy");
+  });
+
+  it("asks for the next page near the end, and stops at the last one", async () => {
+    let near: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: typeof near) {
+          near = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const more = vi
+      .spyOn(Api, "stories")
+      .mockResolvedValue(feedOf([group(14, "علي", [story(9)])], { next_cursor: null }));
+    __setStoriesForTest({ ...two(), meta: { can_post: false, next_post_at: null, next_cursor: 1 } });
+    open();
+    expect(more).not.toHaveBeenCalled();
+    await act(async () => near([{ isIntersecting: true }]));
+    expect(more).toHaveBeenCalledExactlyOnceWith(20, 1);
+    expect(screen.getByRole("button", { name: S.storyOfNew("علي") })).toBeInTheDocument();
+    await act(async () => near([{ isIntersecting: true }]));
+    expect(more).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("marks unseen and seen cards apart", () => {
     const feed = two();
     markSeen(2, feed.data[1].stories[0].expires_at);
     __setStoriesForTest(feed);
     open();
-    const ring = (name: string) => screen.getByRole("button", { name }).firstElementChild!;
+    const ring = (name: string) => within(screen.getByRole("button", { name })).getByTestId("story-ring");
     expect(ring(S.storyOfNew("منى"))).toHaveClass("border-gold");
-    expect(ring(S.storyOf("حسن"))).toHaveClass("border-line");
+    expect(ring(S.storyOf("حسن"))).toHaveClass("border-white/60");
   });
 });

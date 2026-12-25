@@ -4,12 +4,13 @@ import { relativeTime } from "../../lib/format";
 import { dealLabel, isRealEstate, listingTitle, priceOf, priceSpokenOf } from "../../lib/market";
 import { S } from "../../lib/strings";
 import Icon from "../../components/Icon.jsx";
+import { Badge } from "../../components/ui.jsx";
 
 // A failed cover is asked for again after 2, 4 and 6 seconds (Android ListingCover), then the tile stays.
 const RETRY_DELAYS = [2000, 4000, 6000];
 
 /** The cover photo, or a neutral tile with a picture icon while it loads or when there is none. */
-function Cover({ url }) {
+function Cover({ url, className = "h-[120px]" }) {
   const src = assetUrl(url);
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -24,7 +25,7 @@ function Cover({ url }) {
   }, [failed, attempt]);
   const shown = src && !failed;
   return (
-    <div className="relative h-[120px] bg-surface2 grid place-items-center overflow-hidden">
+    <div className={`relative bg-surface2 grid place-items-center overflow-hidden ${className}`}>
       {!loaded && <Icon name="image" size={28} className="text-muted" />}
       {shown && (
         <img
@@ -89,6 +90,43 @@ export default function ListingCard({ listing, onClick, hideCondition = false })
         {facts && <p className="text-xs text-ink line-clamp-1">{facts}</p>}
         <p className="text-xs text-muted">{relativeTime(listing.created_at)}</p>
       </div>
+    </button>
+  );
+}
+
+/**
+ * ListingCard for a list (Android ListingRow): the photo at the side, then the title, the price with its
+ * negotiable note (there is room for it here), real estate facts, and the condition or deal with the time.
+ */
+export function ListingRow({ listing, onClick }) {
+  const realEstate = isRealEstate(listing);
+  const price = priceOf(listing);
+  const tag = realEstate ? dealLabel(listing.deal_type) : S.condition[listing.condition];
+  const facts = realEstate ? (listing.facts ?? []).slice(0, 3).join(" · ") : "";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="relative flex w-full min-w-0 gap-3 rounded-2xl border border-line bg-surface p-2.5 text-start active:bg-surface2"
+    >
+      <Cover url={listing.cover_thumb_url} className="size-24 shrink-0 rounded-xl" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span dir="auto" className="line-clamp-2 text-sm leading-snug font-bold">
+          {listingTitle(listing.title, listing.category?.name)}
+        </span>
+        {price && (
+          <span className="line-clamp-2 text-sm leading-snug font-extrabold text-brand">
+            <span className="sr-only">{priceSpokenOf(listing)}</span>
+            <span aria-hidden="true">{price}</span>
+          </span>
+        )}
+        {facts && <span className="truncate text-xs text-ink">{facts}</span>}
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+          {tag && <Badge tone="gray">{tag}</Badge>}
+          {realEstate && listing.is_inspected && <Badge tone="brand">{S.realEstate.inspected}</Badge>}
+          {relativeTime(listing.created_at)}
+        </span>
+      </span>
     </button>
   );
 }

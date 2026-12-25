@@ -47,7 +47,10 @@ export interface StoryFrameProps {
   onImageSettled?: () => void;
 }
 
-/** One story, as both the create preview and the viewer draw it. */
+/**
+ * One story, as both the create preview and the viewer draw it. A picture is always shown whole: where
+ * its shape leaves room in the frame, a blurred copy of it fills the rest (same on Android).
+ */
 export function StoryFrame({ text, background, image, className = "", onImageSettled }: StoryFrameProps) {
   const hasImage = !!image;
   const blobUrl = useBlobUrl(image instanceof Blob ? image : null);
@@ -94,13 +97,22 @@ export function StoryFrame({ text, background, image, className = "", onImageSet
       className={`relative aspect-[9/16] overflow-hidden text-white ${className}`}
       style={{ background: `linear-gradient(${top}, ${bottom})` }}
     >
+      {src && failed !== src && (
+        <div
+          data-testid="story-backdrop"
+          aria-hidden="true"
+          // Larger than the frame, so the blur's faded edges fall outside it.
+          className="absolute -inset-[25%] bg-cover bg-center blur-2xl brightness-70"
+          style={{ backgroundImage: `url(${JSON.stringify(src)})` }}
+        />
+      )}
       {src && (
         <img
           key={src}
           src={src}
           alt={shown ? "" : S.storyPhotoOnly}
           draggable={false}
-          className={`absolute inset-0 size-full object-cover ${failed === src ? "invisible" : ""}`}
+          className={`absolute inset-0 size-full object-contain ${failed === src ? "invisible" : ""}`}
           onLoad={() => settled.current?.()}
           onError={() => {
             setFailed(src);

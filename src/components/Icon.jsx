@@ -176,6 +176,8 @@ const P = {
   moreHoriz:
     "M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
   menu: "M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z",
+  viewList:
+    "M3 5v14h18V5H3ZM7 7v2H5V7h2ZM5 13v-2h2v2H5ZM5 15h2v2H5v-2ZM19 17H9v-2h10v2ZM19 13H9v-2h10v2ZM19 9H9V7h10v2Z",
   gridView:
     "M3 3v8h8V3H3ZM9 9H5V5h4V9ZM3 13v8h8v-8H3ZM9 19H5v-4h4V19ZM13 3v8h8V3H13ZM19 9h-4V5h4V9ZM13 13v8h8v-8H13ZM19 19h-4v-4h4V19Z",
   directions:

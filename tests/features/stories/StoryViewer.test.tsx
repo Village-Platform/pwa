@@ -267,6 +267,16 @@ describe("StoryViewer", () => {
     fireEvent.click(button(S.delete));
   };
 
+  it("does not mention a wait to someone who may post now, as a super admin always may", () => {
+    const value = feed({ can: { destroy: true } });
+    preset({ ...value, meta: { can_post: true, next_post_at: null } });
+    open();
+    fireEvent.click(button(S.more));
+    fireEvent.click(button(S.storyDelete));
+    expect(screen.getByText(S.storyDeleteBodyNoWait)).toBeInTheDocument();
+    expect(screen.queryByText(S.storyDeleteBody)).toBeNull();
+  });
+
   it("closes with the close button", () => {
     preset();
     open();
