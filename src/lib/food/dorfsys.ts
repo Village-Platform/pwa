@@ -20,6 +20,7 @@ import { S } from "../strings";
 import { canonicalBody } from "./idempotency";
 import { toOrderType, toOrderTypes } from "./orderType";
 import { restaurantCanOrder } from "./model";
+import { toPaymentMethod, toPaymentMethods } from "./payment";
 import { dorfsysToken, invalidateDorfsysToken } from "./token";
 
 /*
@@ -131,13 +132,16 @@ export function __clearDorfsysMemory() {
   memory.clear();
 }
 
+/** Where a restaurant's transfers go is never saved: money must not follow an old copy (pwa#65). */
+const withoutTransfers = (key: string, value: unknown) => (key === "transfer_to" ? undefined : value);
+
 async function saveOffline(url: string, data: unknown) {
   if (typeof caches === "undefined") return;
   try {
     const cache = await caches.open(OFFLINE_CACHE);
     await cache.put(
       url,
-      new Response(JSON.stringify(data), {
+      new Response(JSON.stringify(data, withoutTransfers), {
         headers: { "Content-Type": "application/json", [SAVED_AT]: String(Date.now()) },
       }),
     );
@@ -218,6 +222,8 @@ export const toRestaurant = (r: Raw): FoodRestaurant => ({
       ? (r.opening_hours as FoodOpeningHours)
       : null,
   order_types: toOrderTypes(r.order_types),
+  payment_methods: toPaymentMethods(r.payment_methods),
+  contact_phone: text(r.contact_phone),
 });
 
 const toVariant = (v: Raw): FoodVariant => ({
@@ -465,6 +471,11 @@ export const toOrder = (o: Raw): FoodOrder => {
     delivery_lng: num(o.delivery_lng),
     order_type: toOrderType(o.order_type),
     estimated_ready_at: text(o.estimated_ready_at),
+    payment_method: toPaymentMethod(o.payment_method),
+    transfer_to: text(o.transfer_to),
+    transfer_cents: int(o.transfer_cents),
+    payment_received_at: text(o.payment_received_at),
+    cash_due_cents: int(o.cash_due_cents),
   };
 };
 

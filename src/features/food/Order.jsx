@@ -21,6 +21,7 @@ import { clockTime, egp } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import DriverMapCard from "./DriverMapCard.jsx";
+import { OrderPaymentCard } from "./Payment.jsx";
 import { AlertText, ORDER_TYPE_ICON, errorText } from "./parts.jsx";
 import { useRestaurants } from "./useFood";
 import { useOrderWatch } from "./useOrderWatch";
@@ -118,6 +119,7 @@ function OrderBody({ order, watch, onCancel, onReorder, reordering }) {
         </SurfaceCard>
       )}
       <ItemsCard order={order} />
+      <OrderPaymentCard order={order} />
       {/* Finished (delivered or cancelled): the same again, through the cart. */}
       {isFinal(order.status) && (
         <button

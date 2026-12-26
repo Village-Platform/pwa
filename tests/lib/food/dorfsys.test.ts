@@ -181,6 +181,16 @@ describe("offline copy", () => {
     expect(loaded.data.map((r) => r.slug)).toEqual(["a"]);
   });
 
+  it("never saves where a restaurant's transfers go (pwa#65)", async () => {
+    const { store } = stubCaches();
+    const payment_methods = [{ method: "instapay", transfer_to: "abuali@instapay" }];
+    fetchSpy.mockResolvedValueOnce(json(200, { restaurants: [{ ...raw("a", true), payment_methods }] }));
+    const live = await restaurants(true);
+    expect(live.data[0].payment_methods).toEqual(payment_methods);
+    await settle();
+    expect(await [...store.values()][0].clone().text()).not.toContain("abuali");
+  });
+
   it("never hides a server error behind the saved copy", async () => {
     const { cache } = stubCaches();
     fetchSpy.mockResolvedValueOnce(json(200, { restaurants: [raw("a", true)] }));

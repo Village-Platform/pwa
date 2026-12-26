@@ -733,6 +733,15 @@ export type FoodOpeningHours = Record<string, FoodTimeRange[] | null | undefined
 /** How the customer gets the order. DorfSys may add more later: lib/food/orderType.ts drops those. */
 export type FoodOrderType = "delivery" | "pickup";
 
+/** How the customer pays. DorfSys may add more later: lib/food/payment.ts drops those. */
+export type FoodPaymentMethod = "cash" | "instapay" | "vodafone_cash";
+
+/** `transfer_to`: the InstaPay address or phone (+20…) the money goes to; null for cash. */
+export interface FoodPaymentOption {
+  method: FoodPaymentMethod;
+  transfer_to: string | null;
+}
+
 /** GET aghour/restaurants (each item). */
 export interface FoodRestaurant {
   slug: string;
@@ -748,6 +757,10 @@ export interface FoodRestaurant {
   opening_hours: FoodOpeningHours | null;
   /** The ways to order, only those this version knows. Null when DorfSys sends none: delivery only. */
   order_types: FoodOrderType[] | null;
+  /** The ways to pay, only those this version knows. Null when DorfSys sends none: cash, as before. */
+  payment_methods: FoodPaymentOption[] | null;
+  /** The number to call about an order. */
+  contact_phone: string | null;
 }
 
 /** GET aghour/restaurants/{slug}/menu: only what can be ordered right now is listed. */
@@ -816,6 +829,8 @@ export interface FoodOrderRequest {
   delivery_lat?: number | null;
   delivery_lng?: number | null;
   notes: string;
+  /** Only for a restaurant that sends `payment_methods`; without it DorfSys takes the order as cash. */
+  payment_method?: FoodPaymentMethod;
   items: FoodOrderItemRequest[];
 }
 
@@ -885,6 +900,15 @@ export interface FoodOrder {
   order_type: FoodOrderType | null;
   /** When the restaurant expects a pickup order it is preparing to be ready. It can change. */
   estimated_ready_at: string | null;
+  /** Null from a DorfSys without payment methods (cash), or for a method this version doesn't know. */
+  payment_method: FoodPaymentMethod | null;
+  /** Where to send the transfer, and how much: the total without the delivery fee. */
+  transfer_to: string | null;
+  transfer_cents: number;
+  /** When the restaurant said the transfer arrived. */
+  payment_received_at: string | null;
+  /** What is left to pay in cash. */
+  cash_due_cents: number;
 }
 
 /** GET aghour/orders/{token}/tracking (inside `data`): only while the order is out for delivery. */
