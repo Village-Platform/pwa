@@ -2,8 +2,13 @@ import { useSyncExternalStore } from "react";
 import { Api } from "../../api/endpoints";
 import type { StoriesFeed } from "../../api/types";
 import { onUserChange } from "../session";
+import { STORIES_PAGE } from "./logic";
 
-// The latest stories feed, shared by the Home row, the viewer and the create page.
+// The latest stories feed, shared by the Home row, the viewer and the create page. It holds the pages
+// read so far.
+
+/** The most authors the server sends at once. */
+const STORIES_MAX = 100;
 
 interface State {
   feed: StoriesFeed | null;
@@ -16,6 +21,7 @@ const EMPTY: State = { feed: null, loading: false, loadedOnce: false };
 
 let state = EMPTY;
 let inFlight: Promise<void> | null = null;
+let moreInFlight: Promise<boolean> | null = null;
 /** Bumped on reset, so an answer asked for by the previous account is dropped. */
 let generation = 0;
 /** Bumped on a local removal, so an answer asked for before it is not shown. */
@@ -29,13 +35,23 @@ function set(patch: Partial<State>) {
   listeners.forEach((l) => l());
 }
 
+/** Whole pages, enough for what is loaded: a row scrolled far or an open viewer keeps its place. */
+function wanted() {
+  // The user's own group comes on top of a page: 21 authors can still be one page.
+  const pages = Math.ceil(((state.feed?.data.length ?? 0) - 1) / STORIES_PAGE);
+  return Math.min(STORIES_MAX, Math.max(1, pages) * STORIES_PAGE);
+}
+
 async function fetchFeed(asked: number) {
   for (;;) {
     const before = removals;
-    const feed = await Api.stories();
+    const limit = wanted();
+    const feed = await Api.stories(limit);
     if (asked !== generation) return;
     // A story was removed while this was on its way: the answer may still have it, so ask again.
     if (before !== removals) continue;
+    // A page was added meanwhile: the answer is short of it.
+    if (feed.meta.next_cursor && wanted() > limit) continue;
     set({ feed });
     return;
   }
@@ -54,6 +70,31 @@ function reload(): Promise<void> {
       set({ loading: false, loadedOnce: true });
     });
   return inFlight;
+}
+
+async function fetchMore(cursor: number, asked: number) {
+  const more = await Api.stories(STORIES_PAGE, cursor);
+  const feed = state.feed;
+  // Reloaded or signed out meanwhile: this page no longer follows what is shown.
+  if (asked !== generation || feed?.meta.next_cursor !== cursor) return false;
+  // An author on both (they posted meanwhile) stays where they were.
+  const known = new Set(feed.data.map((g) => g.author.id));
+  set({ feed: { data: [...feed.data, ...more.data.filter((g) => !known.has(g.author.id))], meta: more.meta } });
+  return true;
+}
+
+/** Adds the next page, if there is one. Calls made while it is on its way share it. True when the feed grew. */
+export function loadMoreStories(): Promise<boolean> {
+  if (moreInFlight) return moreInFlight;
+  const cursor = state.feed?.meta.next_cursor;
+  if (!cursor) return Promise.resolve(false);
+  const mine: Promise<boolean> = fetchMore(cursor, generation)
+    .catch(() => false)
+    .finally(() => {
+      if (moreInFlight === mine) moreInFlight = null;
+    });
+  moreInFlight = mine;
+  return mine;
 }
 
 /**
@@ -86,6 +127,7 @@ export function removeStoryLocally(id: number) {
 export function resetStories() {
   generation += 1;
   inFlight = null;
+  moreInFlight = null;
   set({ ...EMPTY, loadedOnce: state.loadedOnce });
 }
 

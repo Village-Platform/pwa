@@ -74,6 +74,8 @@ export interface Story {
   /** A name from `lib/stories/backgrounds`; a newer server may send one this build doesn't know. */
   background: string;
   image_url: string | null;
+  /** A small copy for the preview card. Missing on an older server. */
+  thumb_url?: string | null;
   created_at: string;
   expires_at: string;
   can?: Partial<{ destroy: boolean; report: boolean }>;
@@ -89,9 +91,11 @@ export interface StoriesMeta {
   can_post: boolean;
   /** When the signed-in user may post again (ISO 8601), 24 hours after their last story. */
   next_post_at: string | null;
+  /** What to ask the next page with; null on the last one, missing on a server without pages. */
+  next_cursor?: number | null;
 }
 
-/** `GET /stories`: authors newest first, not paginated. */
+/** `GET /stories`: authors newest first, in pages. The user's own stories are on the first page only. */
 export interface StoriesFeed {
   data: StoryGroup[];
   meta: StoriesMeta;

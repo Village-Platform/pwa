@@ -16,7 +16,7 @@ export const WHATSAPP_GREEN = "#1FA855";
  * a 1.5px gold gradient border (two background layers: the wash inside the padding box, the gradient
  * under the transparent border).
  */
-const AD_CARD_STYLE = {
+export const AD_CARD_STYLE = {
   border: "1.5px solid transparent",
   background: `linear-gradient(var(--color-highlight), var(--color-surface)) padding-box, linear-gradient(135deg, var(--color-gold), ${AD_GOLD_LIGHT}, var(--color-gold)) border-box`,
 };

@@ -3,6 +3,8 @@ import { ApiError } from "../../api/client";
 import type { StoriesFeed, Story, StoryGroup } from "../../api/types";
 import { arabicNumber } from "../format";
 
+/** Authors asked for at a time. */
+export const STORIES_PAGE = 20;
 const MAX_LENGTH = 280;
 /** The counter shows from this length. */
 const COUNTER_FROM = 240;
@@ -27,7 +29,10 @@ export const activeGroups = (groups: StoryGroup[], now: number): StoryGroup[] =>
     .map((group) => ({ ...group, stories: group.stories.filter((s) => Date.parse(s.expires_at) > now) }))
     .filter((group) => group.stories.length > 0);
 
-/** The Home row: the add circle, the user's own stories, unseen authors, then seen ones. */
+/**
+ * The Home row: the add circle, the user's own stories, unseen authors, then seen ones. Unseen first holds
+ * inside each page: a page that arrives later goes after what is on screen, never before it.
+ */
 export function storyRow(
   feed: StoriesFeed | null,
   userId: number | null | undefined,
@@ -43,7 +48,11 @@ export function storyRow(
   }));
   const own = items.filter((i) => i.own);
   const others = items.filter((i) => !i.own);
-  const row: RowItem[] = [...own, ...others.filter((i) => i.unseen), ...others.filter((i) => !i.unseen)];
+  const row: RowItem[] = [...own];
+  for (let at = 0; at < others.length; at += STORIES_PAGE) {
+    const page = others.slice(at, at + STORIES_PAGE);
+    row.push(...page.filter((i) => i.unseen), ...page.filter((i) => !i.unseen));
+  }
   const guest = userId == null;
   // A guest's circle leads to signing in; with nothing to watch there is no row (stories may be off).
   const add = guest ? items.length > 0 : feed.meta.can_post || (!!feed.meta.next_post_at && own.length === 0);
@@ -57,6 +66,9 @@ export const startIndex = (group: StoryGroup, seen: Set<number>) =>
     0,
     group.stories.findIndex((s) => !seen.has(s.id)),
   );
+
+/** The story a preview card shows: the one that a tap opens. */
+export const previewStory = (group: StoryGroup, seen: Set<number>) => group.stories[startIndex(group, seen)];
 
 /** The story after `pos`, or null past the last one. */
 export function nextPosition(groups: StoryGroup[], { group, story }: Position): Position | null {

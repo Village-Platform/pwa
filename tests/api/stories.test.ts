@@ -13,8 +13,15 @@ const created = { id: 5, text: "hi", background: "blue" };
 describe("stories api", () => {
   it("fills a missing meta", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(200, { data: [] }));
-    expect(await Api.stories()).toEqual({ data: [], meta: { can_post: false, next_post_at: null } });
+    expect(await Api.stories(20)).toEqual({ data: [], meta: { can_post: false, next_post_at: null } });
     expect(sent(spy).url.pathname).toBe("/api/v1/stories");
+    expect(sent(spy).url.search).toBe("?limit=20");
+  });
+
+  it("asks for the page after a cursor", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(200, { data: [] }));
+    await Api.stories(20, 31);
+    expect(sent(spy).url.search).toBe("?limit=20&before=31");
   });
 
   it("posts a story as multipart with the image", async () => {

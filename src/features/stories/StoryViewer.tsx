@@ -26,7 +26,7 @@ import {
   type Position,
 } from "../../lib/stories/logic";
 import { markSeen, useSeenStories } from "../../lib/stories/seen";
-import { reloadFresh, removeStoryLocally, useStories } from "../../lib/stories/store";
+import { loadMoreStories, reloadFresh, removeStoryLocally, useStories } from "../../lib/stories/store";
 import { S } from "../../lib/strings";
 import { useWideScreen } from "../../lib/useWideScreen";
 import { dismissAlpha, lockAxis, shouldDismiss } from "../../lib/viewerGeometry";
@@ -37,6 +37,8 @@ import { useStoryTimer } from "./useStoryTimer";
 const TAP_MS = 250;
 /** A sideways drag changes author past this share of the frame's width, or when flung. */
 const SWIPE_DISTANCE = 0.18;
+/** With this many authors left after the current one, the next page is asked for. */
+const PREFETCH_AUTHORS = 3;
 const SWIPE_VELOCITY = 0.5; // px/ms
 /** The release speed is measured over the last moves. */
 const VELOCITY_WINDOW_MS = 100;
@@ -163,12 +165,23 @@ export default function StoryViewer() {
     } else {
       const groups = storyRow(feed, userId, seen, Date.now()).flatMap((i) => (i.kind === "group" ? [i.group] : []));
       const at = groups.findIndex((g) => g.author.id === Number(authorId));
-      if (at < 0) return close();
+      if (at < 0) {
+        // The author may be further on than the pages read so far; a longer feed comes back here.
+        void loadMoreStories().then((grew) => {
+          if (!grew && mounted.current) close();
+        });
+        return;
+      }
       const pos = { group: at, story: startIndex(groups[at], seen) };
       setView({ feed, groups, pos, order: groups.map((g) => g.author.id) });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feed, view]);
+
+  const authorsLeft = view ? view.groups.length - 1 - view.pos.group : Infinity;
+  useEffect(() => {
+    if (authorsLeft < PREFETCH_AUTHORS) void loadMoreStories();
+  }, [authorsLeft]);
 
   const shownAuthor = group?.author.id;
   useEffect(() => {
@@ -525,7 +538,8 @@ export default function StoryViewer() {
       {story && layer?.name === "delete" && (
         <Dialog
           title={S.storyDeleteTitle}
-          body={S.storyDeleteBody}
+          // Who may post now (a super admin always may) has no wait to be warned about.
+          body={feed?.meta.can_post ? S.storyDeleteBodyNoWait : S.storyDeleteBody}
           confirm={S.delete}
           danger
           busy={deleting}

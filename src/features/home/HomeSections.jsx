@@ -1,12 +1,11 @@
-import { useState } from "react";
-import { assetUrl } from "../../api/client";
 import { arabicNumber, greeting, unreadBadge } from "../../lib/format";
 import { S } from "../../lib/strings";
+import CategoryTile from "../../components/CategoryTile.jsx";
 import FirmTile from "../../components/FirmTile.jsx";
 import Icon from "../../components/Icon.jsx";
 import PostCard from "../../components/PostCard.jsx";
 import { ProfileAvatar } from "../../components/UserAvatar.jsx";
-import { BrandMark, SectionHeader } from "../../components/ui.jsx";
+import { SectionHeader } from "../../components/ui.jsx";
 
 // Home's sections, one component per Android HomeScreen composable, in the same sizes.
 
@@ -84,32 +83,6 @@ export function HomeSearchPill({ onClick }) {
       <Icon name="search" size={20} />
       <span className="flex-1 min-w-0 truncate text-sm">{S.searchHint}</span>
     </button>
-  );
-}
-
-/** Android CategoryTile: the category image on a light green square (corner 32 %), the logo meanwhile. */
-function CategoryTile({ url, size = 60 }) {
-  const src = assetUrl(url);
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  return (
-    <span
-      className="relative grid place-items-center shrink-0 overflow-hidden bg-primary/10"
-      style={{ width: size, height: size, borderRadius: size * 0.32 }}
-    >
-      {!loaded && <BrandMark className="w-2/3 h-2/3 object-contain" />}
-      {src && !failed && (
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
-          className={`absolute inset-0 w-full h-full object-contain ${loaded ? "" : "opacity-0"}`}
-          style={{ padding: size * 0.08 }}
-        />
-      )}
-    </span>
   );
 }
 

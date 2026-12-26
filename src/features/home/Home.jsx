@@ -140,7 +140,7 @@ export default function Home() {
             <HomeCategories
               categories={home.categories}
               onCategory={(c) => nav(`/explore?category=${c.id}`)}
-              onAll={explore}
+              onAll={() => nav("/categories")}
             />
           )
         )}

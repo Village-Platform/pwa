@@ -10,6 +10,7 @@ import { Dialog, GoldButton } from "../../components/ui.jsx";
 import { track } from "../../lib/analytics";
 import { backOr } from "../../lib/backOr";
 import { arabicNumber, clockTime } from "../../lib/format";
+import { WORKING_PX, encodeImage, loadImage, type CropShape } from "../../lib/images";
 import { useSession } from "../../lib/session";
 import { STORY_BACKGROUNDS, storyGradient } from "../../lib/stories/backgrounds";
 import { clampStoryText, counterText, nextPostAtOf, storyLength, storyTextFraction } from "../../lib/stories/logic";
@@ -23,6 +24,21 @@ const PHOTO_PX = 1920;
 const MIN_TYPING_WIDTH = 200;
 /** The server refuses a bigger story picture. */
 const PHOTO_MAX_BYTES = 2_000_000;
+/** Opens on the whole photo; "story" fills the frame. */
+const PHOTO_SHAPES: CropShape[] = ["original", "story", "free", "square", "wide"];
+
+/** The whole picked picture, ready to upload; null when the browser can't read or encode it. */
+async function wholePhoto(file: File): Promise<Blob | null> {
+  const bitmap = await loadImage(file, WORKING_PX);
+  if (!bitmap) return null;
+  try {
+    return await encodeImage(bitmap, { maxPx: PHOTO_PX, maxBytes: PHOTO_MAX_BYTES });
+  } catch {
+    return null;
+  } finally {
+    bitmap.close();
+  }
+}
 
 /** A new story, one every 24 hours: text typed straight onto its 9:16 frame, over a colour or a photo. */
 export default function StoryCreate() {
@@ -33,8 +49,13 @@ export default function StoryCreate() {
   const typing = useKeyboardOpen();
   const [text, setText] = useState("");
   const [background, setBackground] = useState(STORY_BACKGROUNDS[0]);
+  /** What is shown and sent. */
   const [photo, setPhoto] = useState<Blob | null>(null);
-  const [picked, setPicked] = useState<File | null>(null);
+  /** The picked file `photo` was made from: every edit starts from it, so none loses quality to the last. */
+  const [original, setOriginal] = useState<File | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [unreadable, setUnreadable] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   /** 0..1 of the upload. */
   const [progress, setProgress] = useState(0);
@@ -129,14 +150,31 @@ export default function StoryCreate() {
   const onFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // the same file can be picked again
-    // The editor adds a history entry of its own: ours has to be gone first.
-    if (file) withoutEntry(() => setPicked(file));
+    if (file) void addPhoto(file);
+  };
+  /** The new photo takes the place of the last one; an unreadable one does not. */
+  const addPhoto = async (file: File) => {
+    setPreparing(true);
+    setUnreadable(false);
+    setError(null);
+    const whole = await wholePhoto(file);
+    if (!mounted.current) return;
+    setPreparing(false);
+    if (!whole) return setUnreadable(true);
+    setOriginal(file);
+    setPhoto(whole);
+  };
+  // The editor adds a history entry of its own: ours has to be gone first.
+  const editPhoto = () => withoutEntry(() => setEditing(true));
+  const removePhoto = () => {
+    setPhoto(null);
+    setOriginal(null);
   };
 
   // A story is text, a photo, or both.
   const empty = !text.trim() && !photo;
   const post = async () => {
-    if (sending.current || empty) return;
+    if (sending.current || preparing || empty) return;
     sending.current = true;
     setBusy(true);
     setProgress(0);
@@ -169,7 +207,7 @@ export default function StoryCreate() {
 
   return (
     <div className="fixed inset-x-0 top-0 z-30 mx-auto flex max-w-xl flex-col bg-page pt-safe" style={{ height }}>
-      {held && ready && !picked && <DraftEntry key={arming} drop={dropEntry} onGone={onEntryGone} />}
+      {held && ready && !editing && <DraftEntry key={arming} drop={dropEntry} onGone={onEntryGone} />}
       <header className="flex h-[60px] shrink-0 items-center gap-2 px-2">
         <button
           type="button"
@@ -182,7 +220,7 @@ export default function StoryCreate() {
         </button>
         <h1 className="min-w-0 flex-1 truncate text-[22px] font-black">{S.storyCreateTitle}</h1>
         {!usedUntil && (
-          <GoldButton type="button" className="h-10 text-sm" disabled={empty || busy} onClick={post}>
+          <GoldButton type="button" className="h-10 text-sm" disabled={empty || busy || preparing} onClick={post}>
             {S.storyPost}
           </GoldButton>
         )}
@@ -228,8 +266,24 @@ export default function StoryCreate() {
                 )}
               </div>
             )}
+            {unreadable && (
+              <p className="rounded-xl border border-bad/40 bg-bad/10 p-3 text-sm text-bad" role="alert">
+                {S.errorImageUnreadable}
+              </p>
+            )}
             {!typing && (
               <div className="flex min-h-9 items-center gap-2">
+                {photo && (
+                  <button
+                    type="button"
+                    disabled={busy || preparing}
+                    onClick={editPhoto}
+                    className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-surface2 px-3 py-2 text-sm font-bold disabled:opacity-50"
+                  >
+                    <Icon name="edit" size={18} />
+                    {S.editPhoto}
+                  </button>
+                )}
                 {!photo && (
                   <div
                     role="radiogroup"
@@ -253,21 +307,22 @@ export default function StoryCreate() {
                 )}
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || preparing}
                   onClick={() => input.current?.click()}
-                  className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-surface2 px-3 py-2 text-sm font-bold"
+                  className="flex shrink-0 items-center gap-1.5 rounded-[10px] bg-surface2 px-3 py-2 text-sm font-bold disabled:opacity-50"
                 >
                   <Icon name="addPhoto" size={18} />
-                  {photo ? S.changePhoto : S.listingFormAddPhoto}
+                  {preparing ? S.loading : photo ? S.changePhoto : S.listingFormAddPhoto}
                 </button>
                 {photo && (
                   <button
                     type="button"
-                    disabled={busy}
-                    onClick={() => setPhoto(null)}
-                    className="px-3 py-2 text-sm font-bold text-bad"
+                    disabled={busy || preparing}
+                    onClick={removePhoto}
+                    aria-label={S.removePhoto}
+                    className="ms-auto grid size-10 shrink-0 place-items-center text-bad disabled:opacity-50"
                   >
-                    {S.removePhoto}
+                    <Icon name="trash" size={20} />
                   </button>
                 )}
               </div>
@@ -281,15 +336,15 @@ export default function StoryCreate() {
         </>
       )}
 
-      {picked && (
+      {editing && original && (
         <ImageEditorDialog
-          file={picked}
-          shapes={["story"]}
+          file={original}
+          shapes={PHOTO_SHAPES}
           maxPx={PHOTO_PX}
           maxBytes={PHOTO_MAX_BYTES}
-          onCancel={() => setPicked(null)}
+          onCancel={() => setEditing(false)}
           onConfirm={(blob) => {
-            setPicked(null);
+            setEditing(false);
             setPhoto(blob);
             setError(null);
           }}

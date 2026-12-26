@@ -134,12 +134,12 @@ describe("Home sections", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/explore?category=2");
   });
 
-  it("opens Explore from the categories' «عرض الكل»", async () => {
+  it("opens the categories page from «عرض الكل»", async () => {
     mockHomeFetch(withCategories());
     open();
     const section = (await screen.findByRole("heading", { name: S.sectionCategories })).closest("section");
     fireEvent.click(within(section).getByRole("button", { name: S.seeAll }));
-    expect(screen.getByTestId("where")).toHaveTextContent(/^\/explore$/);
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/categories$/);
   });
 
   it("opens the new-firm form from the add-firm card", async () => {

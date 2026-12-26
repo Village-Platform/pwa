@@ -4,9 +4,10 @@ import type { Envelope, StoriesFeed, StoriesMeta, Story, StoryGroup, StoryReport
 
 // Stories (docs/stories-api.md). Everything the apps show follows from the list: there is no flag to read.
 export const stories = {
-  /** Active stories by author. Not paginated. */
-  stories: async (): Promise<StoriesFeed> => {
-    const { data, meta } = await api<{ data: StoryGroup[]; meta?: StoriesMeta }>("stories");
+  /** A page of active stories by author: `limit` authors, after the `before` of an earlier page's `next_cursor`. */
+  stories: async (limit: number, before?: number): Promise<StoriesFeed> => {
+    const page = `limit=${limit}${before ? `&before=${before}` : ""}`;
+    const { data, meta } = await api<{ data: StoryGroup[]; meta?: StoriesMeta }>(`stories?${page}`);
     return { data, meta: meta ?? { can_post: false, next_post_at: null } };
   },
   /** Posts a story, one every 24 hours: text (at most 280 characters) over a background, a picture (up to 2 MB), or both. */

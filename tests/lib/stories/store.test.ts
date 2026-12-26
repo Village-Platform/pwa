@@ -2,7 +2,14 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { StoriesFeed, Story } from "@/api/types";
 import { session } from "@/lib/session";
-import { __setStoriesForTest, reloadFresh, removeStoryLocally, resetStories, useStories } from "@/lib/stories/store";
+import {
+  __setStoriesForTest,
+  loadMoreStories,
+  reloadFresh,
+  removeStoryLocally,
+  resetStories,
+  useStories,
+} from "@/lib/stories/store";
 import { json, testUser } from "../../helpers";
 
 const story = (id: number): Story => ({
@@ -151,5 +158,33 @@ describe("stories store", () => {
     await act(() => reloadFresh());
     expect(spy).toHaveBeenCalledTimes(1);
     expect(result.current.feed).toEqual(feed);
+  });
+
+  it("adds the next page once, without repeating an author", async () => {
+    const paged = (f: StoriesFeed, next_cursor: number | null) => ({ ...f, meta: { ...f.meta, next_cursor } });
+    __setStoriesForTest(paged(feed, 1));
+    const { spy, answer } = heldRequests();
+    const { result } = renderHook(() => useStories());
+    const both = Promise.all([loadMoreStories(), loadMoreStories()]);
+    const extra = { author: { ...feed.data[0].author, id: 99 }, stories: [story(4)] };
+    await act(async () => {
+      await answer(0, paged({ ...feed, data: [feed.data[0], extra] }, null));
+      expect(await both).toEqual([true, true]);
+    });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(ids(result.current.feed)).toEqual([1, 2, 3, 4]);
+    expect(await loadMoreStories()).toBe(false);
+  });
+
+  it("drops a page asked for by the previous account", async () => {
+    const paged = { ...feed, meta: { ...feed.meta, next_cursor: 1 } };
+    __setStoriesForTest(paged);
+    const { answer } = heldRequests();
+    const { result } = renderHook(() => useStories());
+    const more = loadMoreStories();
+    act(() => __setStoriesForTest(paged));
+    await answer(0, { ...feed, data: [{ ...feed.data[0], author: { ...feed.data[0].author, id: 99 } }] });
+    expect(await more).toBe(false);
+    expect(ids(result.current.feed)).toEqual([1, 2, 3]);
   });
 });

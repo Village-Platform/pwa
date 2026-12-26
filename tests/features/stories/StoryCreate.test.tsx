@@ -29,6 +29,15 @@ vi.mock("@/components/ImageEditorDialog", () => ({
   },
 }));
 
+// jsdom decodes no pictures: the whole photo as it is before any edit.
+const whole = new Blob(["whole"], { type: "image/webp" });
+const loadImage = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/images", async (original) => ({
+  ...(await original<typeof import("@/lib/images")>()),
+  loadImage,
+  encodeImage: vi.fn(async () => whole),
+}));
+
 // Lets the guard's delayed push, or a queued popstate, happen.
 const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
 
@@ -43,6 +52,7 @@ let fetchSpy: MockInstance<typeof fetch>;
 beforeEach(() => {
   meta = { can_post: true, next_post_at: null };
   fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => json(200, { data: [], meta }));
+  loadImage.mockResolvedValue({ width: 1600, height: 900, close: () => {} });
   FakeXhr.install();
   URL.createObjectURL = vi.fn(() => "blob:picked");
   URL.revokeObjectURL = vi.fn();
@@ -101,7 +111,6 @@ async function addPhoto() {
     target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
   });
   await tick();
-  await click("editor done");
 }
 
 describe("StoryCreate", () => {
@@ -156,9 +165,7 @@ describe("StoryCreate", () => {
     await open();
     await type("صورة");
     await addPhoto();
-    expect(editor).toHaveBeenLastCalledWith(
-      expect.objectContaining({ shapes: ["story"], maxPx: 1920, maxBytes: 2_000_000 }),
-    );
+    expect(editor).not.toHaveBeenCalled();
     expect(screen.queryByRole("radiogroup")).toBeNull();
     await click(S.removePhoto);
     expect(screen.getByRole("radiogroup", { name: S.storyBackgroundLabel })).toBeInTheDocument();
@@ -168,6 +175,36 @@ describe("StoryCreate", () => {
     expect(FakeXhr.last!.body!.get("story[image]")).toBeInstanceOf(Blob);
     expect(track).toHaveBeenCalledWith("story_posted", { has_image: true });
     await waitFor(() => expect(onHome()).toBe(true));
+  });
+
+  it("edits the photo before posting, each time from the picked file, and sends the edit", async () => {
+    await open();
+    expect(screen.queryByRole("button", { name: S.editPhoto })).toBeNull();
+    await addPhoto();
+    await click(S.editPhoto);
+    const first = editor.mock.lastCall![0];
+    expect(first).toMatchObject({ maxPx: 1920, maxBytes: 2_000_000 });
+    expect(first.shapes.slice(0, 2)).toEqual(["original", "story"]);
+    expect(first.file.name).toBe("a.jpg");
+    await click("editor done");
+    await click(S.editPhoto);
+    expect(editor.mock.lastCall![0].file).toBe(first.file);
+    // Cancelling keeps the edit made before.
+    await click("editor cancel");
+    created();
+    await click(S.storyPost);
+    expect((FakeXhr.last!.body!.get("story[image]") as Blob).type).toBe("image/jpeg");
+    await waitFor(() => expect(onHome()).toBe(true));
+  });
+
+  it("says a picture is unreadable and keeps the one before it", async () => {
+    await open();
+    await addPhoto();
+    loadImage.mockResolvedValue(null);
+    await addPhoto();
+    expect(screen.getByRole("alert")).toHaveTextContent(S.errorImageUnreadable);
+    expect(screen.getByRole("button", { name: S.editPhoto })).toBeInTheDocument();
+    expect(postButton()).toBeEnabled();
   });
 
   it("posts a photo without text, and needs one of the two", async () => {
@@ -439,6 +476,8 @@ describe("StoryCreate", () => {
       target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] },
     });
     await tick();
+    expect(history.state.storyDraft).toBeDefined();
+    await click(S.editPhoto);
     expect(history.state.storyDraft).toBeUndefined();
     await click("editor cancel");
     expect(history.state.storyDraft).toBeDefined();

@@ -10,6 +10,10 @@ import PagedList from "../../components/PagedList.jsx";
 import { ProfileAvatar } from "../../components/UserAvatar.jsx";
 import { CategoryImage, FilterChipsRow, ScreenTitle, SearchPill } from "../../components/ui.jsx";
 import FirmCard from "../../components/FirmCard.jsx";
+import FirmGridCard from "../../components/FirmGridCard.jsx";
+import ViewLayoutToggle from "../../components/ViewLayoutToggle";
+import { useViewLayout } from "../../lib/viewLayout";
+import { gridSkeleton, LISTING_GRID } from "../market/ListingCard.jsx";
 import { arabicNumber } from "../../lib/format";
 import FilterSheet from "./FilterSheet.jsx";
 import { formatCategoryIds, parseCategoryIds } from "./categoryIds";
@@ -24,6 +28,8 @@ export default function Explore() {
   const categoryKey = formatCategoryIds(parseCategoryIds(params.get("category")));
   const categoryIds = parseCategoryIds(categoryKey);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const grid = useViewLayout("firms") === "grid";
+  const Card = grid ? FirmGridCard : FirmCard;
   const foodOn = useFoodFlags().tab === true;
   // The search lives in the URL (?q=), so Back from a firm returns to the same results.
   const [q, setQ] = useState(() => params.get("q") ?? "");
@@ -99,15 +105,19 @@ export default function Explore() {
         scrollToSelected
       />
       {!list.loading && !list.error && list.items.length > 0 && (
-        <p className="px-4 text-sm text-muted mb-2">{S.exploreCount(arabicNumber(list.total))}</p>
+        <div className="flex items-center justify-between px-4 mb-1">
+          <p className="text-sm text-muted">{S.exploreCount(arabicNumber(list.total))}</p>
+          <ViewLayoutToggle section="firms" />
+        </div>
       )}
       {list.meta?.approximate && list.items.length > 0 && <CloseResultsNote className="px-4 mb-2" />}
       <PagedList
         list={list}
-        className="px-4 space-y-2.5"
+        className={grid ? LISTING_GRID : "px-4 space-y-2.5"}
         skeletons={[6, 2]}
+        skeleton={grid ? gridSkeleton : undefined}
         empty={<p className="text-center text-muted py-12 px-6 whitespace-pre-line">{S.exploreEmpty}</p>}
-        renderItem={(f) => <FirmCard key={f.id} firm={f} onClick={() => nav(`/firms/${f.id}`)} />}
+        renderItem={(f) => <Card key={f.id} firm={f} onClick={() => nav(`/firms/${f.id}`)} />}
       />
       {sheetOpen && (
         <FilterSheet
