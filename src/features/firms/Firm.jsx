@@ -6,9 +6,9 @@ import { useSession } from "../../lib/session";
 import { useFoodFlags } from "../../lib/food/flags";
 import { menuPath } from "../food/Cart.jsx";
 import { firmStatusLabel, firmStatusTone, whatsappUrl } from "../../lib/format";
-import { directionsUrl, mapShareUrl, placeUrl } from "../../lib/mapLinks";
+import { directionsUrl, placeUrl } from "../../lib/mapLinks";
 import { S } from "../../lib/strings";
-import { deepLink, firmShareText, shareSignature } from "../../lib/shareTexts";
+import { firmShareText, shareSignature, shareUrl } from "../../lib/shareTexts";
 import Icon from "../../components/Icon.jsx";
 import FavoriteButton from "../../components/FavoriteButton";
 import { track } from "../../lib/analytics";
@@ -95,9 +95,8 @@ export default function Firm() {
           category: firm.category?.name,
           address: firm.address,
           phone: firm.phone,
-          mapsLink: hasCoords ? mapShareUrl(firm.latitude, firm.longitude) : null,
         },
-        shareSignature(deepLink(`firms/${firm.id}`)),
+        shareSignature(shareUrl(`firms/${firm.id}`)),
       ),
       contentType: "firm",
       id: firm.id,

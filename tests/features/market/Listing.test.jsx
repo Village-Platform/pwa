@@ -5,6 +5,7 @@ import Listing from "@/features/market/Listing.jsx";
 import ToastHost from "@/components/Toast.jsx";
 import { engagement } from "@/lib/engagement";
 import { session } from "@/lib/session";
+import { shareUrl } from "@/lib/shareTexts";
 import { S } from "@/lib/strings";
 import { json, sent, testUser } from "../../helpers";
 
@@ -64,6 +65,18 @@ beforeEach(() => {
 });
 
 describe("Listing", () => {
+  it("shares the title, the price and the listing's own link", async () => {
+    const share = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    mockApi();
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: S.share }));
+    const { text } = share.mock.calls[0][0];
+    expect(text).toMatch(/^غسالة توشيبا\n/);
+    expect(text.endsWith(`${S.shareSignature}\n${shareUrl("market/7")}`)).toBe(true);
+    delete navigator.share;
+  });
+
   it("shows the details, the seller and the safety note", async () => {
     mockApi();
     open();

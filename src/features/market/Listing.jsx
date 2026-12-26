@@ -5,6 +5,7 @@ import { assetUrl } from "../../api/client";
 import { track } from "../../lib/analytics";
 import { arabicNumber, relativeTime } from "../../lib/format";
 import { useLoad, useShare } from "../../lib/hooks";
+import { shareSignature, shareUrl, withSignature } from "../../lib/shareTexts";
 import {
   dealLabel,
   formatMonthYear,
@@ -122,7 +123,17 @@ export default function Listing() {
           <>
             {!can.mine && <FavoriteButton kind="listing" id={listing.id} server={listing.is_favorite} overPhoto />}
             <Overlay
-              onClick={() => share({ title, text: [title, priceOf(listing)].join("\n") })}
+              onClick={() =>
+                share({
+                  title,
+                  text: withSignature(
+                    [title, priceOf(listing)].join("\n"),
+                    shareSignature(shareUrl(`market/${listing.id}`)),
+                  ),
+                  contentType: "listing",
+                  id: listing.id,
+                })
+              }
               label={S.share}
               icon="share"
             />
