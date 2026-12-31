@@ -211,7 +211,7 @@ function RateBanner({ count, onOpen, onDismiss }) {
     <SurfaceCard className="flex items-center overflow-hidden !border-brand">
       <button type="button" onClick={onOpen} className="flex min-h-14 flex-1 items-center gap-3 px-3.5 text-start">
         <Icon name="star" size={22} className="text-brand" />
-        <span className="flex-1 font-bold">{S.foodRatePast}</span>
+        <span className="font-bold">{S.foodRatePast}</span>
         <span className="grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-onPrimary">
           {arabicNumber(count)}
         </span>
