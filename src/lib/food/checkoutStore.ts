@@ -1,15 +1,18 @@
-import type { FoodOrderRequest, FoodOrderSummary, FoodOrderType } from "../../api/types";
+import type { FoodOrderRequest, FoodOrderSummary, FoodOrderType, FoodPaymentMethod } from "../../api/types";
 import { onUserChange } from "../session";
 
 /*
- * The last delivery address and the order in flight (Android data/food/CheckoutStore.kt).
+ * The last delivery address, the order in flight and the form being filled in (Android data/food/CheckoutStore.kt).
  *
  * The last address fills in the next checkout. The pending order is the Idempotency-Key and the exact
  * body of an order sent without a clear answer yet: written before the request goes out and removed
  * once DorfSys answers clearly, so a checkout opened later (after Back, after a reload) that sends the
  * same order reuses the key, and DorfSys answers with the first order instead of making a second.
  *
- * Both are personal data: saved with the user id, read back only for that user, and cleared when the
+ * The draft is everything typed in a checkout not placed yet: paying by transfer means leaving for the
+ * bank's app, and the page may be reloaded on the way back (pwa#65).
+ *
+ * All are personal data: saved with the user id, read back only for that user, and cleared when the
  * user signs out or another account signs in. A guest's are saved under GUEST_ID.
  *
  * A guest's name and phone (backend#372) are kept too, to fill in their next checkout and to ask for
@@ -30,10 +33,25 @@ export interface PendingOrder {
   body: FoodOrderRequest;
 }
 
+/** What is typed in a checkout of `slug`'s cart, not placed yet. */
+export interface CheckoutDraft {
+  userId: number;
+  slug: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  notes: string;
+  orderType: FoodOrderType | null;
+  method: FoodPaymentMethod | null;
+  guestName: string;
+  guestPhone: string;
+}
+
 const K = {
   last: "aghour.food.lastAddress",
   type: "aghour.food.lastOrderType",
   pending: "aghour.food.pendingOrder",
+  draft: "aghour.food.checkoutDraft",
   guest: "aghour.food.guestContact",
   guestOrders: "aghour.food.guestOrders",
   ratingLater: "aghour.food.ratingLater",
@@ -80,6 +98,13 @@ export const checkoutStore = {
   pending: (userId: number): PendingOrder | null => read<PendingOrder>(K.pending, userId),
   savePending: (order: PendingOrder) => write(K.pending, order),
   clearPending: () => write(K.pending, null),
+  /** What this user typed for this restaurant's cart. */
+  draft(userId: number, slug: string): CheckoutDraft | null {
+    const draft = read<CheckoutDraft>(K.draft, userId);
+    return draft?.slug === slug ? draft : null;
+  },
+  saveDraft: (draft: CheckoutDraft) => write(K.draft, draft),
+  clearDraft: () => write(K.draft, null),
   guestContact(): GuestContact | null {
     try {
       const v = JSON.parse(localStorage.getItem(K.guest) || "null");
@@ -119,6 +144,7 @@ export const checkoutStore = {
     write(K.last, null);
     write(K.type, null);
     write(K.pending, null);
+    write(K.draft, null);
     write(K.guest, null);
     write(K.guestOrders, null);
     write(K.ratingLater, null);

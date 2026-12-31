@@ -12,9 +12,14 @@ export const restaurantName = (r: Pick<FoodRestaurant, "name" | "name_ar">) => r
 export const restaurantOpen = (r: Pick<FoodRestaurant, "open_now" | "accepting_orders">) =>
   r.open_now && r.accepting_orders;
 
-/** Open, and offers a way to order this version knows. */
-export const restaurantCanOrder = (r: Pick<FoodRestaurant, "open_now" | "accepting_orders" | "order_types">) =>
-  restaurantOpen(r) && offered(r.order_types).length > 0;
+/** Offers a way to order and a way to pay this version knows; otherwise the menu is only browsed. */
+export const restaurantSupported = (r: Pick<FoodRestaurant, "order_types" | "payment_methods">) =>
+  offered(r.order_types).length > 0 && r.payment_methods?.length !== 0;
+
+/** Open, and this version can order from it. */
+export const restaurantCanOrder = (
+  r: Pick<FoodRestaurant, "open_now" | "accepting_orders" | "order_types" | "payment_methods">,
+) => restaurantOpen(r) && restaurantSupported(r);
 
 export const variantName = (v: Pick<FoodVariant, "name" | "name_ar">) => v.name_ar?.trim() || v.name;
 

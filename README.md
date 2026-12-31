@@ -157,6 +157,10 @@ reports, and import converted modules without an extension.
   (`src/lib/food/checkoutStore.ts`), so a retry never places a second order.
   A restaurant whose `order_types` has `pickup` (dorfsys/dorfsys#304) also takes pickup orders: no address, pin
   or delivery fee. Without `order_types` everything is delivery, as before.
+  A restaurant that sends `payment_methods` (pwa#65) is paid in cash, by InstaPay or by Vodafone Cash. The
+  customer sends a transfer straight to the restaurant before confirming; the delivery fee stays cash for the
+  driver. Where to send it comes fresh from DorfSys at each checkout and is left out of the offline copy.
+  What is typed at checkout is saved as it is typed, so a reload on the way back from the bank app loses nothing.
 - **Guest food ordering (backend#372):** while the `food_guest_ordering` flag is on for them, a guest
   orders without an account. Checkout asks for a name and phone (nobody checks the phone; the
   restaurant calls), saved on the device and sent for a guest DorfSys token. DorfSys lists no

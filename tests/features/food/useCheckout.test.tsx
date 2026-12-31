@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import type { FoodRestaurant } from "@/api/types";
+import type { FoodPaymentOption, FoodRestaurant } from "@/api/types";
 import { useCheckout } from "@/features/food/useCheckout";
 import { cartStore } from "@/lib/food/cart";
 import { GUEST_ID, checkoutStore } from "@/lib/food/checkoutStore";
 import { __setAppConfigForTest } from "@/lib/appConfig";
-import { placeOrder, type PlaceOrderResult } from "@/lib/food/dorfsys";
+import { placeOrder, restaurant, type PlaceOrderResult } from "@/lib/food/dorfsys";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { testUser } from "../../helpers";
@@ -13,8 +13,10 @@ import { testUser } from "../../helpers";
 vi.mock("@/lib/food/dorfsys", async (original) => ({
   ...(await original<typeof import("@/lib/food/dorfsys")>()),
   placeOrder: vi.fn(),
+  restaurant: vi.fn(),
 }));
 const send = vi.mocked(placeOrder);
+const ask = vi.mocked(restaurant);
 
 const pizza: FoodRestaurant = {
   slug: "pizza",
@@ -28,7 +30,15 @@ const pizza: FoodRestaurant = {
   service_fee_cents: 0,
   opening_hours: null,
   order_types: null,
+  payment_methods: null,
+  contact_phone: "+201001234567",
 };
+/** What DorfSys says of the cart's restaurant now. */
+const listed = (over: Partial<FoodRestaurant> = {}) =>
+  ask.mockImplementation(async () => ({
+    offline: false,
+    data: { ...pizza, order_types: cartStore.get()?.orderTypes ?? null, ...over },
+  }));
 const fillCart = () =>
   cartStore.add(pizza, {
     menuItemId: 1,
@@ -66,6 +76,7 @@ beforeEach(() => {
   cartStore.clear();
   fillCart();
   send.mockReset();
+  listed();
   events = { onPlaced: vi.fn(), onBackToCart: vi.fn(), onEditPhone: vi.fn() };
 });
 afterEach(() => session.clear());
@@ -322,6 +333,176 @@ describe("useCheckout", () => {
       act(() => session.clear());
       expect(checkoutStore.lastType(7)).toBeNull();
     });
+  });
+});
+
+describe("paying (pwa#65)", () => {
+  const cash: FoodPaymentOption = { method: "cash", transfer_to: null };
+  const instapay: FoodPaymentOption = { method: "instapay", transfer_to: "abuali@instapay" };
+  const body = (i = -1) => send.mock.calls.at(i)![1];
+  /** Checkout with DorfSys's answer in, the address typed and InstaPay picked. */
+  const openPaying = async (payment_methods: FoodPaymentOption[] | null = [cash, instapay]) => {
+    listed({ payment_methods });
+    setUrl();
+    const hook = open();
+    await act(async () => {});
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    return hook;
+  };
+  const setUrl = () => act(() => __setAppConfigForTest({ features: {}, dorfsys_api_url: "https://api.dorfsys.test" }));
+  afterEach(() => __setAppConfigForTest(null));
+
+  it("starts with the first method, and sends the one picked", async () => {
+    send.mockResolvedValue(rejected());
+    const hook = await openPaying();
+    expect(hook.result.current.payment).toEqual(cash);
+    await order(hook);
+    expect(body().payment_method).toBe("cash");
+    act(() => hook.result.current.setPaymentMethod("instapay"));
+    expect(hook.result.current.payment).toEqual(instapay);
+    // The total without the delivery fee, which the driver takes.
+    expect(hook.result.current).toMatchObject({ transferCents: 11000, deliveryCashCents: 1000 });
+    await order(hook);
+    expect(body().payment_method).toBe("instapay");
+  });
+
+  it("transfers everything for a pickup", async () => {
+    cartStore.updateRestaurant({ ...pizza, order_types: ["pickup"], service_fee_cents: 500 });
+    listed({ payment_methods: [instapay], service_fee_cents: 500 });
+    setUrl();
+    const hook = open();
+    await act(async () => {});
+    expect(hook.result.current).toMatchObject({ transferCents: 11500, deliveryCashCents: 0 });
+  });
+
+  it("says nothing of payment for a restaurant that sends no methods", async () => {
+    send.mockResolvedValue(rejected());
+    const hook = await openPaying(null);
+    expect(hook.result.current.payment).toBeNull();
+    await order(hook);
+    expect(body()).not.toHaveProperty("payment_method");
+  });
+
+  it("asks past the caches, takes today's delivery fee, and never uses the offline copy", async () => {
+    ask.mockResolvedValue({ offline: true, data: { ...pizza, payment_methods: [cash, instapay] } });
+    setUrl();
+    const hook = open();
+    await act(async () => {});
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    expect(ask).toHaveBeenCalledWith("pizza", true);
+    expect(hook.result.current.state.payments).toBeUndefined();
+    await order(hook);
+    expect(hook.result.current.state.error).toBe(S.networkError);
+    expect(send).not.toHaveBeenCalled();
+    listed({ payment_methods: [cash], delivery_fee_cents: 2000 });
+    await order(hook);
+    expect(hook.result.current.deliveryCashCents).toBe(2000);
+  });
+
+  it("asks the user to choose when the methods come only after the tap", async () => {
+    listed({ payment_methods: [cash, instapay] });
+    const hook = open(); // The app config, so DorfSys's address, isn't known yet.
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    expect(send).not.toHaveBeenCalled();
+    expect(hook.result.current.state.choosePayment).toBe(true);
+    act(() => hook.result.current.setPaymentMethod("instapay"));
+    expect(hook.result.current.state.choosePayment).toBe(false);
+    send.mockResolvedValue({ kind: "placed", trackingToken: "trk" });
+    await order(hook);
+    expect(body().payment_method).toBe("instapay");
+  });
+
+  it("places nothing where every method is unknown", async () => {
+    const hook = await openPaying([]);
+    await order(hook);
+    expect(send).not.toHaveBeenCalled();
+    expect(hook.result.current.state.placing).toBe(false);
+  });
+
+  it("keeps the method and the key on a retry, here and in a checkout opened later", async () => {
+    send.mockResolvedValue({ kind: "ambiguous", message: S.foodOrderNetworkError });
+    const first = await openPaying();
+    act(() => first.result.current.setPaymentMethod("instapay"));
+    await order(first);
+    act(() => first.result.current.setPaymentMethod("cash"));
+    await order(first);
+    first.unmount();
+    const later = open();
+    await act(async () => {});
+    await order(later);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(new Set(send.mock.calls.map((c) => c[2])).size).toBe(1);
+    expect(new Set(send.mock.calls.map((c) => JSON.stringify(c[1]))).size).toBe(1);
+  });
+
+  it("keeps everything typed over a reload, until the order is placed", async () => {
+    cartStore.updateRestaurant({ ...pizza, order_types: ["delivery", "pickup"] });
+    const first = await openPaying();
+    act(() => {
+      first.result.current.setNotes("من غير بصل");
+      first.result.current.setPin(30.1, 31.2);
+      first.result.current.setOrderType("delivery");
+      first.result.current.setPaymentMethod("instapay");
+    });
+    first.unmount();
+    const again = open();
+    await act(async () => {});
+    expect(again.result.current.state).toMatchObject({
+      address: "شارع المدرسة",
+      notes: "من غير بصل",
+      lat: 30.1,
+      lng: 31.2,
+      wantedType: "delivery",
+    });
+    expect(again.result.current.payment).toEqual(instapay);
+    send.mockResolvedValue({ kind: "placed", trackingToken: "trk" });
+    await order(again);
+    expect(checkoutStore.draft(7, "pizza")).toBeNull();
+  });
+
+  it("says what to do about the money when a transfer order is refused", async () => {
+    send.mockResolvedValue(rejected({ code: "restaurant_closed", message: "المطعم قفل" }));
+    const hook = await openPaying();
+    await order(hook);
+    expect(hook.result.current.state).toMatchObject({ error: "المطعم قفل", moneyHelp: false });
+    act(() => hook.result.current.setPaymentMethod("instapay"));
+    await order(hook);
+    expect(hook.result.current.state).toMatchObject({
+      error: "المطعم قفل",
+      moneyHelp: true,
+      restaurantPhone: "+201001234567",
+    });
+  });
+
+  it("stays to say so when a transfer order's items are refused, then goes back to the cart", async () => {
+    send.mockResolvedValue(rejected({ code: "item_unavailable", message: "صنف خلص", itemIds: [1] }));
+    const hook = await openPaying();
+    act(() => hook.result.current.setPaymentMethod("instapay"));
+    await order(hook);
+    expect(events.onBackToCart).not.toHaveBeenCalled();
+    expect(hook.result.current.state).toMatchObject({ error: "صنف خلص", moneyHelp: true, reviewCart: true });
+    act(() => hook.result.current.reviewCart());
+    expect(events.onBackToCart).toHaveBeenCalled();
+  });
+
+  it("shows what the restaurant takes now when it stopped taking the method", async () => {
+    send.mockResolvedValue(rejected({ code: "payment_method_unavailable", message: "مش متاح" }));
+    const hook = await openPaying();
+    act(() => hook.result.current.setPaymentMethod("instapay"));
+    listed({ payment_methods: [cash] });
+    await order(hook);
+    expect(hook.result.current.payment).toEqual(cash);
+    expect(hook.result.current.state).toMatchObject({ error: "مش متاح", moneyHelp: true });
+  });
+
+  it("keeps the money advice with a refused phone, for the way back from the profile", async () => {
+    send.mockResolvedValue(rejected({ message: "رقم الموبايل غلط", fields: ["phone"] }));
+    const hook = await openPaying();
+    act(() => hook.result.current.setPaymentMethod("instapay"));
+    await order(hook);
+    hook.unmount();
+    expect(open().result.current.state.error).toBe(`رقم الموبايل غلط ${S.foodTransferRefused}`);
   });
 });
 
