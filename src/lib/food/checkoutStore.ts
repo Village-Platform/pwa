@@ -55,6 +55,7 @@ const K = {
   guest: "aghour.food.guestContact",
   guestOrders: "aghour.food.guestOrders",
   ratingLater: "aghour.food.ratingLater",
+  rateBannerDismissed: "aghour.food.rateBannerDismissed",
 };
 
 /** The user id a guest's address, order type and pending order are saved under (no account has it). */
@@ -141,6 +142,22 @@ export const checkoutStore = {
     write(K.ratingLater, all.length ? all : null);
   },
   /**
+   * The delivered orders there were when `userId` closed the rating banner; null: never closed. Kept with
+   * the id: a guest who signs in keeps this device's storage, and the account's older orders are new to it.
+   */
+  rateBannerDismissed(userId: number): string[] | null {
+    try {
+      const v = JSON.parse(localStorage.getItem(K.rateBannerDismissed) || "null");
+      return v?.userId === userId && Array.isArray(v.tokens)
+        ? v.tokens.filter((t: unknown) => typeof t === "string")
+        : null;
+    } catch {
+      return null;
+    }
+  },
+  dismissRateBanner: (userId: number, tokens: string[]) =>
+    write(K.rateBannerDismissed, { userId, tokens: tokens.slice(0, 100) }),
+  /**
    * The next person on this device starts clean. Signing in empties the guest's orders once DorfSys has moved
    * them (./orderHistory.ts), so any still here are unclaimed: this device is the only place that has them,
    * and the guest's name and phone are what opens them.
@@ -155,6 +172,7 @@ export const checkoutStore = {
       write(K.guestOrders, null);
     }
     write(K.ratingLater, null);
+    write(K.rateBannerDismissed, null);
   },
 };
 

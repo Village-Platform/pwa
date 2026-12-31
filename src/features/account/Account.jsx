@@ -21,6 +21,7 @@ import { isReviewer } from "../../components/RequireReviewer.jsx";
 import ProfileCover from "../../components/ProfileCover.jsx";
 import { ProfileStat, ProfileTab } from "../../components/ProfileParts.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
+import { useToRateDot } from "../food/useToRateDot";
 import SupportCard from "../support/SupportCard.jsx";
 import {
   Badge,
@@ -52,6 +53,7 @@ function GuestProfile() {
   const guestOrdering = useFoodFlags().guestOrdering === true;
   const [about, setAbout] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const toRate = useToRateDot(guestOrdering, null);
   return (
     <>
       {/* A pushed screen (opened from the Home / Explore avatar), so it has a back button. */}
@@ -77,7 +79,12 @@ function GuestProfile() {
         <InstallBanner />
         {guestOrdering && (
           <SurfaceCard className="overflow-hidden">
-            <MenuRow icon="receipt" label={S.foodMyOrders} onClick={() => nav("/food/orders")} />
+            <MenuRow
+              icon="receipt"
+              label={S.foodMyOrders}
+              dot={toRate && S.foodToRate}
+              onClick={() => nav("/food/orders")}
+            />
           </SurfaceCard>
         )}
         <section className="space-y-2">
@@ -112,6 +119,7 @@ const settle = (p) =>
 function Profile({ user }) {
   const nav = useNavigate();
   const foodOrderingOn = useFoodFlags().ordering === true;
+  const toRate = useToRateDot(foodOrderingOn, user.id);
   const [tab, setTab] = useState("firms");
   const [viewing, setViewing] = useState(false);
   const back = () => (history.length > 1 ? nav(-1) : nav("/"));
@@ -232,7 +240,14 @@ function Profile({ user }) {
           </button>
         </div>
         <SurfaceCard className="overflow-hidden divide-y divide-line">
-          {foodOrderingOn && <MenuRow icon="receipt" label={S.foodMyOrders} onClick={() => nav("/food/orders")} />}
+          {foodOrderingOn && (
+            <MenuRow
+              icon="receipt"
+              label={S.foodMyOrders}
+              dot={toRate && S.foodToRate}
+              onClick={() => nav("/food/orders")}
+            />
+          )}
           <MenuRow icon="shoppingBag" label={S.marketMyListings} onClick={() => nav(MY_LISTINGS_PATH)} />
           <MenuRow icon="favoriteBorder" label={S.favoritesTitle} onClick={() => nav("/favorites")} />
           {isReviewer(user) && <MenuRow icon="verifiedOutline" label={S.reviewQueue} onClick={() => nav("/review")} />}

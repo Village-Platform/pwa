@@ -57,9 +57,6 @@ export default function Order() {
       order={order}
       watch={watch}
       hasMap={hasMap}
-      rate={location.state?.rate === true}
-      // Asked once: a reload keeps history's state, and must not undo a later «مش دلوقتي».
-      onRateAsked={() => nav(location.pathname, { replace: true, state: { restaurantName: routeName } })}
       onCancel={() => setConfirmCancel(true)}
       onReorder={() => (user ? reorder.start(token, order) : nav("/login", { state: { from: location.pathname } }))}
       reordering={reorder.busyToken != null}
@@ -179,7 +176,7 @@ function OrderArt({ order }) {
 }
 
 /** Everything about the order, most pressing first: on the sheet, and on the plain page. */
-function OrderDetails({ token, order, watch, hasMap, rate, onRateAsked, onCancel, onReorder, reordering }) {
+function OrderDetails({ token, order, watch, hasMap, onCancel, onReorder, reordering }) {
   const phone = order.restaurant_phone?.trim();
   const address = order.delivery_address?.trim();
   const pickup = order.order_type === PICKUP;
@@ -200,8 +197,6 @@ function OrderDetails({ token, order, watch, hasMap, rate, onRateAsked, onCancel
           key={token}
           token={token}
           order={order}
-          asked={rate}
-          onAsked={onRateAsked}
           onSaved={watch.rated}
           onMovedOn={() => watch.refresh(true)}
         />

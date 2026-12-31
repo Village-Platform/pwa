@@ -5,6 +5,7 @@ import { SurfaceCard } from "../../components/ui.jsx";
 import { track } from "../../lib/analytics";
 import { checkoutStore } from "../../lib/food/checkoutStore";
 import { CODE_NOT_FOUND, CODE_ORDER_NOT_DELIVERED, CODE_RATING_CLOSED, rateOrder } from "../../lib/food/dorfsys";
+import { saveGuestRating } from "../../lib/food/orderHistory";
 import { PICKUP } from "../../lib/food/orderType";
 import {
   MAX_COMMENT,
@@ -23,10 +24,11 @@ const MOVED_ON = [CODE_RATING_CLOSED, CODE_ORDER_NOT_DELIVERED, CODE_NOT_FOUND];
 
 interface Props {
   token: string;
-  order: FoodOrder;
-  /** Came here with «قيّم الطلب» from «طلباتي»: open even if it was put away before. */
+  order: Pick<FoodOrder, "can_rate" | "rating" | "status" | "order_type">;
+  /** Opened with «قيّم الطلب» in «طلباتي»: open even if it was put away before. */
   asked?: boolean;
-  onAsked?: () => void;
+  /** In a sheet: «مش دلوقتي» closes it instead of folding the card. */
+  onLater?: () => void;
   onSaved: (rating: FoodRating) => void;
   onMovedOn: () => void;
 }
@@ -37,7 +39,7 @@ interface Props {
  * one line, remembered on this device. It shows only while DorfSys says `can_rate`; a rating already
  * given stays on screen after that.
  */
-export default function RatingCard({ token, order, asked = false, onAsked, onSaved, onMovedOn }: Props) {
+export default function RatingCard({ token, order, asked = false, onLater, onSaved, onMovedOn }: Props) {
   const saved = order.rating ?? null;
   // DorfSys refused: no card, whatever the last order answer said.
   const [closed, setClosed] = useState(false);
@@ -65,8 +67,6 @@ export default function RatingCard({ token, order, asked = false, onAsked, onSav
   useEffect(() => {
     if (!asked) return;
     checkoutStore.saveRatingLater(token, false);
-    card.current?.scrollIntoView?.({ block: "nearest" });
-    onAsked?.();
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -99,6 +99,7 @@ export default function RatingCard({ token, order, asked = false, onAsked, onSav
       const rating = await rateOrder(token, request);
       track("rating_sent");
       checkoutStore.saveRatingLater(token, false);
+      saveGuestRating(token, rating);
       show(() => {
         setEditing(false);
         onSaved(rating);
@@ -252,7 +253,9 @@ export default function RatingCard({ token, order, asked = false, onAsked, onSav
             onClick={() => {
               if (editing) return show(() => setEditing(false));
               track("rating_dismissed");
-              fold(true);
+              if (!onLater) return fold(true);
+              checkoutStore.saveRatingLater(token, true);
+              onLater();
             }}
             className="h-11 text-muted"
           >

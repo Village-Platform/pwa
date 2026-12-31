@@ -583,7 +583,12 @@ async function authed(path: string, method = "GET", body?: unknown): Promise<Raw
 export async function myOrders(before?: string | null): Promise<FoodMyOrders> {
   const query = before ? `?${new URLSearchParams({ before })}` : "";
   const data = await authed(`aghour/me/orders${query}`);
-  return { orders: list<Raw>(data.orders).map(toSummary), next_before: text(data.next_before) || null };
+  const toRate = num(data.to_rate_count);
+  return {
+    orders: list<Raw>(data.orders).map(toSummary),
+    next_before: text(data.next_before) || null,
+    ...(toRate != null && Number.isInteger(toRate) && toRate >= 0 && { to_rate_count: toRate }),
+  };
 }
 
 /** One of the user's orders (another user's token is `not_found`). */

@@ -965,6 +965,11 @@ export const S = {
   foodOrdersEmpty: "لسه ماطلبتش أكل من أي مطعم.",
   // Rating a delivered order, and restaurants' ratings (dorfsys#416); the words are Android's (aghour#441).
   foodRate: "قيّم الطلب",
+  foodRatePast: "قيّم طلباتك اللي فاتت",
+  foodRatePastHide: "إخفاء",
+  foodRatePastDone: "خلصت، شكرًا على رأيك!",
+  foodAllOrders: "كل طلباتي",
+  foodToRate: "فيه طلبات مستنية تقييمك",
   foodRateFood: "الأكل كان عامل إيه؟",
   foodRateDelivery: "والتوصيل؟",
   foodRateStar: (n: number) => `${new Intl.NumberFormat("ar-EG").format(n)} من ٥`,
