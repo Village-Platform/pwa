@@ -4,7 +4,7 @@ import Icon from "../../components/Icon.jsx";
 import PullToRefresh from "../../components/PullToRefresh.jsx";
 import { Badge, GhostButton, MessageBox, Modal, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import { ApiError } from "../../api/client";
-import { checkoutStore } from "../../lib/food/checkoutStore";
+import { checkoutStore, GUEST_ID } from "../../lib/food/checkoutStore";
 import { awaitsRating } from "../../lib/food/rating";
 import { DELIVERED, isFinal, statusLabel, statusTone } from "../../lib/food/status";
 import { arabicNumber, egp, relativeTime } from "../../lib/format";
@@ -41,8 +41,11 @@ function OrderList({ user }) {
   const list = useMyOrders();
   const reorder = useReorder();
 
-  // Nothing to filter by for an account while DorfSys sends no count (rating off).
-  const filtering = params.get("rate") === "1" && (user == null || list.toRate != null);
+  // A rating was sent from here: what earns the thanks once none are left.
+  const [ratedHere, setRatedHere] = useState(false);
+  // Not while there is nothing to rate (rating off, or refused): then the whole list shows. A guest's
+  // count is unknown until DorfSys has been asked; an account's only while rating is off.
+  const filtering = params.get("rate") === "1" && (list.toRate == null ? user == null : list.toRate > 0 || ratedHere);
   const rateable = list.orders.filter(awaitsRating);
   const shown = filtering ? rateable : list.orders;
   const more = filtering && list.canLoadMore && (list.toRate == null || rateable.length < list.toRate);
@@ -61,7 +64,7 @@ function OrderList({ user }) {
     [list.orders.length, list.canLoadMore, filtering],
   );
 
-  const [dismissed, setDismissed] = useState(() => checkoutStore.rateBannerDismissed());
+  const [dismissed, setDismissed] = useState(() => checkoutStore.rateBannerDismissed(user?.id ?? GUEST_ID));
   // Closed once, it stays away until another order is delivered.
   const banner =
     !filtering &&
@@ -99,7 +102,7 @@ function OrderList({ user }) {
 
   const dismiss = () => {
     const tokens = list.orders.filter((o) => o.status === DELIVERED).map((o) => o.tracking_token);
-    checkoutStore.dismissRateBanner(tokens);
+    checkoutStore.dismissRateBanner(user?.id ?? GUEST_ID, tokens);
     setDismissed(tokens);
     focusAt.current = 0;
   };
@@ -189,6 +192,7 @@ function OrderList({ user }) {
               onSaved={(saved) => {
                 list.markRated(rating.tracking_token, saved);
                 setThanks(true);
+                setRatedHere(true);
                 closeAfter(rating.tracking_token);
               }}
               onMovedOn={() => {

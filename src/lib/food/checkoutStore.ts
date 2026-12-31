@@ -116,16 +116,22 @@ export const checkoutStore = {
     const all = (later ? [token, ...others] : others).slice(0, MAX_RATING_LATER);
     write(K.ratingLater, all.length ? all : null);
   },
-  /** The delivered orders there were when the rating banner was closed; null: never closed. */
-  rateBannerDismissed(): string[] | null {
+  /**
+   * The delivered orders there were when `userId` closed the rating banner; null: never closed. Kept with
+   * the id: a guest who signs in keeps this device's storage, and the account's older orders are new to it.
+   */
+  rateBannerDismissed(userId: number): string[] | null {
     try {
       const v = JSON.parse(localStorage.getItem(K.rateBannerDismissed) || "null");
-      return Array.isArray(v) ? v.filter((t) => typeof t === "string") : null;
+      return v?.userId === userId && Array.isArray(v.tokens)
+        ? v.tokens.filter((t: unknown) => typeof t === "string")
+        : null;
     } catch {
       return null;
     }
   },
-  dismissRateBanner: (tokens: string[]) => write(K.rateBannerDismissed, tokens.slice(0, 100)),
+  dismissRateBanner: (userId: number, tokens: string[]) =>
+    write(K.rateBannerDismissed, { userId, tokens: tokens.slice(0, 100) }),
   clearAll() {
     write(K.last, null);
     write(K.type, null);

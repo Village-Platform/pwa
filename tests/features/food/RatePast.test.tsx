@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { render } from "@testing-library/react";
 import Account from "@/features/account/Account.jsx";
 import { __setAppConfigForTest } from "@/lib/appConfig";
-import { checkoutStore } from "@/lib/food/checkoutStore";
+import { checkoutStore, GUEST_ID } from "@/lib/food/checkoutStore";
 import { saveGuestOrder } from "@/lib/food/orderHistory";
 import { invalidateDorfsysToken } from "@/lib/food/token";
 import { session } from "@/lib/session";
@@ -202,9 +202,48 @@ describe("Rating past orders", () => {
     fireEvent.click(await screen.findByRole("button", { name: S.foodRatePastHide }));
     expect(banner()).not.toBeInTheDocument();
     expect(rateButtons()[0]).toHaveFocus();
-    expect(checkoutStore.rateBannerDismissed()).toEqual(["a"]);
+    expect(checkoutStore.rateBannerDismissed(testUser().id)).toEqual(["a"]);
     act(() => void document.dispatchEvent(new Event("visibilitychange")));
     await waitFor(() => expect(banner()).toBeInTheDocument());
+  });
+
+  it("asks again after a guest who closed the banner signs in", async () => {
+    checkoutStore.dismissRateBanner(GUEST_ID, ["g"]);
+    signIn();
+    serve({
+      [LIST]: [() => page([summary("a")], { next_before: "c1", to_rate_count: 1 })],
+      [`${LIST}?before=c1`]: [() => page([due("old")])],
+    });
+    openAt("/food/orders");
+    await screen.findByText("مطعم a");
+    expect(banner()).toBeInTheDocument();
+  });
+
+  it("thanks nobody when the only order is refused", async () => {
+    signIn();
+    serve({
+      [LIST]: [() => page([due("a")], { to_rate_count: 1 }), () => page([summary("a")])],
+      [put("a")]: [() => json(409, { error: { code: "rating_closed", message: "x" } })],
+    });
+    openAt("/food/orders?rate=1");
+    fireEvent.click(await screen.findByRole("button", { name: S.foodRate }));
+    sendFive();
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByText("مطعم a")).toBeInTheDocument();
+    expect(screen.queryByText(S.foodRatePastDone)).not.toBeInTheDocument();
+  });
+
+  it("shows a guest the whole list on ?rate=1 while rating is off", async () => {
+    checkoutStore.saveGuestContact({ name: "سيد", phone: "+201000000000" });
+    setFood({ ordering: true, guests: true });
+    saveGuestOrder(summary("g"));
+    serve({
+      "GET aghour/orders/g": [() => json(200, { ...summary("g"), steps: {}, items: [] })],
+    });
+    openAt("/food/orders?rate=1");
+    await waitFor(() => expect(screen.getByRole("heading", { name: S.foodMyOrders })).toBeInTheDocument());
+    expect(screen.getByText("مطعم g")).toBeInTheDocument();
+    expect(screen.queryByText(S.foodRatePastDone)).not.toBeInTheDocument();
   });
 
   it("works for a guest's saved orders and keeps the rating on the device", async () => {
