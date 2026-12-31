@@ -1,4 +1,4 @@
-import type { FoodRating, FoodRestaurantRating } from "../../api/types";
+import type { FoodOrderSummary, FoodRating, FoodRestaurantRating } from "../../api/types";
 
 /*
  * Rating a delivered order (dorfsys#417, Android aghour#441). The reasons offered follow the score:
@@ -9,6 +9,9 @@ import type { FoodRating, FoodRestaurantRating } from "../../api/types";
 export type RatingSide = "food" | "delivery";
 
 export const MAX_COMMENT = 500;
+
+/** Waiting for its first rating. `can_rate` stays true for a day after one, to change it. */
+export const awaitsRating = (o: Pick<FoodOrderSummary, "can_rate" | "rating">) => o.can_rate === true && !o.rating;
 
 const TAGS: Record<RatingSide, { bad: readonly string[]; good: readonly string[] }> = {
   food: {

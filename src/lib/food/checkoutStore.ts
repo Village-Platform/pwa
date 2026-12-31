@@ -37,6 +37,7 @@ const K = {
   guest: "aghour.food.guestContact",
   guestOrders: "aghour.food.guestOrders",
   ratingLater: "aghour.food.ratingLater",
+  rateBannerDismissed: "aghour.food.rateBannerDismissed",
 };
 
 /** The user id a guest's address, order type and pending order are saved under (no account has it). */
@@ -115,6 +116,16 @@ export const checkoutStore = {
     const all = (later ? [token, ...others] : others).slice(0, MAX_RATING_LATER);
     write(K.ratingLater, all.length ? all : null);
   },
+  /** The delivered orders there were when the rating banner was closed; null: never closed. */
+  rateBannerDismissed(): string[] | null {
+    try {
+      const v = JSON.parse(localStorage.getItem(K.rateBannerDismissed) || "null");
+      return Array.isArray(v) ? v.filter((t) => typeof t === "string") : null;
+    } catch {
+      return null;
+    }
+  },
+  dismissRateBanner: (tokens: string[]) => write(K.rateBannerDismissed, tokens.slice(0, 100)),
   clearAll() {
     write(K.last, null);
     write(K.type, null);
@@ -122,6 +133,7 @@ export const checkoutStore = {
     write(K.guest, null);
     write(K.guestOrders, null);
     write(K.ratingLater, null);
+    write(K.rateBannerDismissed, null);
   },
 };
 

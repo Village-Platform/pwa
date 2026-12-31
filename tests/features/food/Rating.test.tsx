@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { checkoutStore } from "@/lib/food/checkoutStore";
 import { __clearDorfsysMemory } from "@/lib/food/dorfsys";
@@ -229,16 +229,6 @@ describe("rating a delivered order", () => {
     expect(checkoutStore.ratingLater()).toEqual([]);
   });
 
-  it("opens a folded card for whoever came with «قيّم الطلب»", async () => {
-    checkoutStore.saveRatingLater("trk", true);
-    serve(rateable());
-    await openOrder();
-    expect(screen.queryByText(S.foodRateFood)).toBeNull();
-    cleanupAndReopen();
-    expect(await screen.findByText(S.foodRateFood)).toBeInTheDocument();
-    expect(checkoutStore.ratingLater()).toEqual([]);
-  });
-
   it.each([
     ["an older DorfSys", { can_rate: undefined, rating: undefined }],
     ["rating closed or off", { can_rate: false }],
@@ -268,11 +258,6 @@ describe("rating a delivered order", () => {
   });
 });
 
-function cleanupAndReopen() {
-  cleanup();
-  openAt({ pathname: "/food/orders/trk", state: { rate: true } });
-}
-
 describe("«قيّم الطلب» in my orders", () => {
   it("is on the orders that can still be rated and weren't", async () => {
     serve({
@@ -288,15 +273,16 @@ describe("«قيّم الطلب» in my orders", () => {
             next_before: null,
           }),
       ],
-      "GET aghour/orders/a": [() => json(200, order())],
     });
     openAt("/food/orders");
     await screen.findByText("مطعم d");
     const rateButtons = screen.getAllByRole("button", { name: S.foodRate });
     expect(rateButtons).toHaveLength(1);
     fireEvent.click(rateButtons[0]);
-    expect(screen.getByTestId("where")).toHaveTextContent("/food/orders/a");
-    expect(await screen.findByText(S.foodRateFood)).toBeInTheDocument();
+    // In a sheet: the customer stays in the list.
+    expect(screen.getByTestId("where")).toHaveTextContent("/food/orders");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(S.foodRateFood)).toBeInTheDocument();
   });
 
   it("finds out for a guest's delivered orders, saved before rating existed", async () => {

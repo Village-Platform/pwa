@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { FoodOrderSummary } from "../../api/types";
+import type { FoodRating, FoodOrderSummary } from "../../api/types";
 import { orderHistory } from "../../lib/food/orderHistory";
+import { awaitsRating } from "../../lib/food/rating";
 import { session } from "../../lib/session";
 
 export interface MyOrdersState {
@@ -12,6 +13,10 @@ export interface MyOrdersState {
   refreshing: boolean;
   error: unknown;
   loadMoreError: unknown;
+  /** An account's `to_rate_count` (all pages); null while DorfSys doesn't send it. */
+  accountToRate: number | null;
+  /** A guest's orders have been asked whether they can be rated. */
+  guestChecked: boolean;
 }
 
 /** Not after a failed page: that waits for the retry tap, or the scroll trigger would loop. */
@@ -31,6 +36,8 @@ export function useMyOrders() {
     refreshing: false,
     error: null,
     loadMoreError: null,
+    accountToRate: null,
+    guestChecked: false,
   });
   const latest = useRef(state);
   latest.current = state;
@@ -38,6 +45,31 @@ export function useMyOrders() {
   const patch = useCallback((p: (s: MyOrdersState) => Partial<MyOrdersState>) => {
     if (alive.current) setState((s) => ({ ...s, ...p(s) }));
   }, []);
+
+  // What was rated (or refused) here: an answer asked for earlier must not bring the button back.
+  const rated = useRef(new Map<string, FoodRating>());
+  const closed = useRef(new Set<string>());
+  const changes = useRef(0);
+  const overlay = useCallback(
+    (orders: FoodOrderSummary[]) =>
+      orders.map((o) => {
+        const rating = rated.current.get(o.tracking_token);
+        if (rating) return { ...o, rating };
+        return closed.current.has(o.tracking_token) ? { ...o, can_rate: false } : o;
+      }),
+    [],
+  );
+
+  /** The newest page. Its count is taken only if nothing was rated while it was on the way. */
+  const newest = useCallback(async () => {
+    const before = changes.current;
+    const page = await orderHistory();
+    return {
+      ...page,
+      orders: overlay(page.orders),
+      count: before === changes.current ? { accountToRate: page.to_rate_count ?? null } : {},
+    };
+  }, [overlay]);
 
   /**
    * A guest's delivered orders say whether they can be rated only when asked one by one: done once the
@@ -47,16 +79,17 @@ export function useMyOrders() {
     if (session.get().user) return;
     try {
       const page = await orderHistory(null, { ratings: true });
-      patch(() => ({ orders: page.orders }));
+      patch(() => ({ orders: overlay(page.orders), guestChecked: true }));
     } catch {
       // Quiet: the list stays without the buttons.
     }
-  }, [patch]);
+  }, [patch, overlay]);
 
   const firstPage = useCallback(async () => {
     try {
-      const page = await orderHistory();
+      const page = await newest();
       patch(() => ({
+        ...page.count,
         loading: false,
         refreshing: false,
         orders: page.orders,
@@ -67,7 +100,7 @@ export function useMyOrders() {
     } catch (error) {
       patch(() => ({ loading: false, refreshing: false, error }));
     }
-  }, [patch, addRatings]);
+  }, [patch, newest, addRatings]);
 
   const load = useCallback(() => {
     patch(() => ({ loading: true, error: null }));
@@ -85,12 +118,13 @@ export function useMyOrders() {
     const s = latest.current;
     if (s.loading || s.refreshing || s.loadingMore || s.orders.length === 0) return;
     try {
-      const page = await orderHistory();
+      const page = await newest();
       patch((cur) => {
         // Keep the pages already loaded below the first one; only the newest page is replaced.
         const fresh = new Set(page.orders.map((o) => o.tracking_token));
         const older = cur.orders.slice(page.orders.length).filter((o) => !fresh.has(o.tracking_token));
         return {
+          ...page.count,
           orders: [...page.orders, ...older],
           nextBefore: older.length === 0 ? page.next_before : cur.nextBefore,
         };
@@ -99,7 +133,7 @@ export function useMyOrders() {
     } catch {
       // Quiet: what is on screen stays.
     }
-  }, [patch, addRatings]);
+  }, [patch, newest, addRatings]);
 
   const loadMore = useCallback(async () => {
     const s = latest.current;
@@ -114,20 +148,47 @@ export function useMyOrders() {
         const known = new Set(cur.orders.map((o) => o.tracking_token));
         return {
           loadingMore: false,
-          orders: [...cur.orders, ...page.orders.filter((o) => !known.has(o.tracking_token))],
+          orders: [...cur.orders, ...overlay(page.orders).filter((o) => !known.has(o.tracking_token))],
           nextBefore: page.next_before,
         };
       });
     } catch (loadMoreError) {
       patch(() => ({ loadingMore: false, loadMoreError }));
     }
-  }, [patch]);
+  }, [patch, overlay]);
 
   /** The retry under a failed page. */
   const retryMore = useCallback(() => {
     latest.current = { ...latest.current, loadMoreError: null };
     return loadMore();
   }, [loadMore]);
+
+  /** One fewer to rate, on screen at once. */
+  const dropOne = useCallback(() => {
+    changes.current++;
+    patch((cur) => ({
+      orders: overlay(cur.orders),
+      accountToRate: cur.accountToRate == null ? null : Math.max(0, cur.accountToRate - 1),
+    }));
+  }, [patch, overlay]);
+
+  const markRated = useCallback(
+    (token: string, rating: FoodRating) => {
+      rated.current.set(token, rating);
+      dropOne();
+    },
+    [dropOne],
+  );
+
+  /** DorfSys refused the rating: no button, then ask what else changed. */
+  const markClosed = useCallback(
+    (token: string) => {
+      closed.current.add(token);
+      dropOne();
+      void refreshSilently();
+    },
+    [dropOne, refreshSilently],
+  );
 
   useEffect(() => {
     alive.current = true;
@@ -140,5 +201,22 @@ export function useMyOrders() {
     };
   }, [firstPage, refreshSilently]);
 
-  return { ...state, canLoadMore: canLoadMore(state), load, refresh, loadMore, retryMore };
+  // Unrated orders: null when there is nothing to say (rating off, or not known yet).
+  const toRate = session.get().user
+    ? state.accountToRate
+    : state.guestChecked
+      ? state.orders.filter(awaitsRating).length
+      : null;
+
+  return {
+    ...state,
+    toRate,
+    canLoadMore: canLoadMore(state),
+    load,
+    refresh,
+    loadMore,
+    retryMore,
+    markRated,
+    markClosed,
+  };
 }
