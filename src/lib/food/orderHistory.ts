@@ -1,4 +1,4 @@
-import type { FoodMyOrders, FoodOrder, FoodOrderSummary } from "../../api/types";
+import type { FoodMyOrders, FoodOrder, FoodOrderSummary, FoodRating } from "../../api/types";
 import { session } from "../session";
 import { checkoutStore } from "./checkoutStore";
 import { CODE_NOT_FOUND, myOrders, order as fetchOrder } from "./dorfsys";
@@ -28,6 +28,13 @@ export function saveGuestOrder(placed: FoodOrderSummary) {
   checkoutStore.saveGuestOrders(tidy([placed, ...others]));
 }
 
+/** A rating just sent, kept with the guest's order (nothing to do for an account's). */
+export function saveGuestRating(token: string, rating: FoodRating) {
+  const saved = checkoutStore.guestOrders();
+  if (!saved.some((o) => o.tracking_token === token)) return;
+  checkoutStore.saveGuestOrders(saved.map((o) => (o.tracking_token === token ? { ...o, rating } : o)));
+}
+
 const updated = (saved: FoodOrderSummary, now: FoodOrder): FoodOrderSummary => ({
   tracking_token: saved.tracking_token,
   restaurant_slug: now.restaurant_slug || saved.restaurant_slug,
@@ -38,7 +45,8 @@ const updated = (saved: FoodOrderSummary, now: FoodOrder): FoodOrderSummary => (
   created_at: now.created_at ?? saved.created_at,
   order_type: now.order_type ?? null,
   can_rate: now.can_rate,
-  rating: now.rating,
+  // An answer asked for before the rating was sent must not take it away.
+  rating: now.rating ?? saved.rating,
 });
 
 /**

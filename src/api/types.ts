@@ -886,6 +886,8 @@ export interface FoodOrderSummary {
 export interface FoodMyOrders {
   orders: FoodOrderSummary[];
   next_before: string | null;
+  /** Delivered orders still unrated, on every page. Left out while rating is off (a guest has no list). */
+  to_rate_count?: number;
 }
 
 /** The ids are what ordering the same again needs: null once the item, size or extra left the menu. */
