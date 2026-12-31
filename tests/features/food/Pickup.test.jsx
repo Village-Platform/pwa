@@ -189,6 +189,7 @@ describe("a pickup order", () => {
     expect(await screen.findByText(S.foodHintPickup.ready)).toBeInTheDocument();
     expect(await screen.findByText("أجهور الكبرى")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: S.foodOrderCall })).toHaveAttribute("href", "tel:+201001234567");
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(S.foodTrackDetailsShow) }));
     const steps = within(screen.getByRole("list"))
       .getAllByRole("listitem")
       .map((li) => li.textContent);
@@ -215,7 +216,7 @@ describe("a pickup order", () => {
     expect(await screen.findByText(S.foodReadyAnyMinute)).toBeInTheDocument();
     late.unmount();
     openAt("/food/orders/delivery");
-    await screen.findByText(S.foodHint.preparing);
+    await screen.findByText(S.foodTrackPreparing);
     expect(screen.queryByText(/^هيجهز حوالي /)).toBeNull();
   });
 

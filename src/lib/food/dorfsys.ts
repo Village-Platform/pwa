@@ -1,6 +1,7 @@
 import { ApiError } from "../../api/client";
 import type {
   FoodOpeningHours,
+  FoodArrival,
   FoodCategory,
   FoodItem,
   FoodMenu,
@@ -9,6 +10,7 @@ import type {
   FoodOrder,
   FoodOrderRequest,
   FoodOrderSummary,
+  FoodPlace,
   FoodPosition,
   FoodRating,
   FoodRestaurant,
@@ -439,6 +441,29 @@ export const toSummary = (o: Raw): FoodOrderSummary => ({
   order_type: toOrderType(o.order_type),
 });
 
+const toPlace = (p: unknown): FoodPlace | null => {
+  if (!p || typeof p !== "object") return null;
+  const lat = num((p as Raw).lat);
+  const lng = num((p as Raw).lng);
+  return lat == null || lng == null ? null : { lat, lng };
+};
+
+/** All three times or nothing: half an estimate can't be shown. */
+const toArrival = (a: unknown): FoodArrival | null => {
+  if (!a || typeof a !== "object") return null;
+  const { at, from, to } = a as Raw;
+  const isTime = (v: unknown): v is string => typeof v === "string" && !Number.isNaN(Date.parse(v));
+  return isTime(at) && isTime(from) && isTime(to) ? { at, from, to } : null;
+};
+
+/** `[[lat, lng], …]`. One unreadable point makes it no route: a line with a gap would cut over houses. */
+const toRoute = (r: unknown): FoodPlace[] => {
+  const points = list<unknown>(r).map((p) =>
+    Array.isArray(p) && p.length === 2 ? toPlace({ lat: p[0], lng: p[1] }) : null,
+  );
+  return points.length > 1 && points.every((p) => p != null) ? (points as FoodPlace[]) : [];
+};
+
 export const toOrder = (o: Raw): FoodOrder => {
   const steps: Record<string, string | null> = {};
   if (o.steps && typeof o.steps === "object") {
@@ -486,6 +511,8 @@ export const toOrder = (o: Raw): FoodOrder => {
     transfer_cents: int(o.transfer_cents),
     payment_received_at: text(o.payment_received_at),
     cash_due_cents: int(o.cash_due_cents),
+    restaurant: toPlace(o.restaurant),
+    estimated_arrival: toArrival(o.estimated_arrival),
   };
 };
 
@@ -501,6 +528,9 @@ export const toTracking = (t: Raw): FoodTracking => ({
   driver: t.driver && typeof t.driver === "object" ? { first_name: text((t.driver as Raw).first_name) } : null,
   position: toPosition(t.position),
   distance_m: num(t.distance_m),
+  route: toRoute(t.route),
+  route_distance_m: num(t.route_distance_m),
+  estimated_arrival: toArrival(t.estimated_arrival),
 });
 
 /** One uncached DorfSys call. Throws a DorfsysError; a network failure or timeout is status 0. */
@@ -564,6 +594,15 @@ export async function myOrders(before?: string | null): Promise<FoodMyOrders> {
 /** One of the user's orders (another user's token is `not_found`). */
 export const order = async (token: string): Promise<FoodOrder> =>
   toOrder(await authed(`aghour/orders/${encodeURIComponent(token)}`));
+
+/**
+ * Gives the signed-in account the orders placed on this device as a guest (at most 20 tokens, which are the
+ * proof). Answers the ones it now owns: one it can't have is left out, not an error.
+ */
+export async function claimOrders(trackingTokens: string[]): Promise<string[]> {
+  const data = await authed("aghour/me/orders/claim", "POST", { tracking_tokens: trackingTokens });
+  return list<unknown>(data.claimed).filter((t): t is string => typeof t === "string");
+}
 
 /** The driver's first name and latest spot; `not_found` once the order is not out for delivery. */
 export async function tracking(token: string): Promise<FoodTracking> {

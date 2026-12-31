@@ -3,8 +3,8 @@
 /** A point on the map, in degrees. */
 export type LatLng = { lat: number; lng: number };
 
-/** Default centre for maps with no location yet: أجهور الكبرى, Qalyubia, Egypt. */
-export const AGHOUR_DEFAULT: LatLng = { lat: 30.3601, lng: 31.2173 };
+/** Default centre for maps with no location yet: أجهور الكبرى, Qalyubia (OpenStreetMap node 332495459). */
+export const AGHOUR_DEFAULT: LatLng = { lat: 30.2992, lng: 31.1491 };
 
 /** Six decimals is about 11 cm: finer than a phone's GPS, and what the server keeps. */
 const SCALE = 6;

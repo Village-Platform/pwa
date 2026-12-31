@@ -22,8 +22,8 @@ export default function FirmTile({ firm, onClick, badge, imageHeight = 118 }) {
         <div className="flex items-center gap-1 min-w-0">
           <p className="font-bold text-sm truncate">{firm.name}</p>
           {firm.verified === true && (
-            <span role="img" aria-label={S.verified} className="text-brand shrink-0">
-              <Icon name="verified" size={14} />
+            <span role="img" aria-label={S.badgeVerifiedFirm} className="text-brand shrink-0">
+              <Icon name="verifiedUser" size={14} />
             </span>
           )}
         </div>

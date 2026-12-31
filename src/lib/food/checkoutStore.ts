@@ -157,13 +157,20 @@ export const checkoutStore = {
   },
   dismissRateBanner: (userId: number, tokens: string[]) =>
     write(K.rateBannerDismissed, { userId, tokens: tokens.slice(0, 100) }),
+  /**
+   * The next person on this device starts clean. Signing in empties the guest's orders once DorfSys has moved
+   * them (./orderHistory.ts), so any still here are unclaimed: this device is the only place that has them,
+   * and the guest's name and phone are what opens them.
+   */
   clearAll() {
     write(K.last, null);
     write(K.type, null);
     write(K.pending, null);
     write(K.draft, null);
-    write(K.guest, null);
-    write(K.guestOrders, null);
+    if (!checkoutStore.guestOrders().length) {
+      write(K.guest, null);
+      write(K.guestOrders, null);
+    }
     write(K.ratingLater, null);
     write(K.rateBannerDismissed, null);
   },

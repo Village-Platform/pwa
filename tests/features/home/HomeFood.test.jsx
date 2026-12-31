@@ -7,14 +7,18 @@ import { Api } from "@/api/endpoints";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { track } from "@/lib/analytics";
 import { __reloadCartForTest } from "@/lib/food/cart";
-import { myOrders } from "@/lib/food/dorfsys";
+import { myOrders, order } from "@/lib/food/dorfsys";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { testUser } from "../../helpers";
 import { mockHomeFetch } from "./mockHome";
 
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
-vi.mock("@/lib/food/dorfsys", async (importOriginal) => ({ ...(await importOriginal()), myOrders: vi.fn() }));
+vi.mock("@/lib/food/dorfsys", async (importOriginal) => ({
+  ...(await importOriginal()),
+  myOrders: vi.fn(),
+  order: vi.fn(),
+}));
 
 const URL = "https://api.dorfsys.test";
 const SUPPORT = { instapay: "village@instapay", instapay_link: null, vodafone_cash: null, message: null };
@@ -78,6 +82,7 @@ beforeEach(() => {
   __reloadCartForTest();
   vi.mocked(track).mockClear();
   vi.mocked(myOrders).mockReset().mockResolvedValue({ orders: [], next_before: null });
+  vi.mocked(order).mockReset().mockRejectedValue(new Error("offline"));
   __resetEmergencyForTest();
   vi.spyOn(Api, "emergencyNumbers").mockRejectedValue(new Error("offline"));
   mockHomeFetch();
@@ -129,9 +134,9 @@ describe("Home food ordering", () => {
     vi.mocked(myOrders).mockResolvedValue({ orders: [ORDER], next_before: null });
     food({ ordering: true });
     open();
-    const strip = await screen.findByRole("button", { name: /طلبك من بيتزا حوا/ });
+    const strip = await screen.findByRole("button", { name: new RegExp(S.foodDriverOnWayUnnamed) });
     expect(screen.queryByText(/في السلة/)).toBeNull();
-    expect(myOrders).toHaveBeenCalledTimes(1);
+    expect(strip).toHaveTextContent("بيتزا حوا");
     fireEvent.click(strip);
     expect(track).toHaveBeenCalledWith("food_opened", { entry: "home_order" });
     expect(screen.getByTestId("where")).toHaveTextContent("/food/orders/tok%201");

@@ -12,7 +12,8 @@ import {
   SearchPill,
   SkeletonRows,
 } from "../../components/ui.jsx";
-import { MAX_ITEMS, cartStore, itemCount, subtotalCents, useCart } from "../../lib/food/cart";
+import { orderValue, track } from "../../lib/analytics";
+import { MAX_ITEMS, cartStore, itemCount, lineTotalCents, subtotalCents, useCart } from "../../lib/food/cart";
 import { useFoodFlags } from "../../lib/food/flags";
 import { initialChoice, isComplete, toLine } from "../../lib/food/itemChoice";
 import {
@@ -69,12 +70,17 @@ export default function Menu() {
   }, [data, offline]);
 
   const restaurant = data?.restaurant;
+  const shownSlug = restaurant?.slug;
+  useEffect(() => {
+    if (shownSlug) track("view_menu", { restaurant_slug: shownSlug });
+  }, [shownSlug]);
   const canOrder = !!restaurant && restaurantCanOrder(restaurant) && !offline && orderingOn;
 
   const add = (line, replace = false) => {
     if (!restaurant) return;
     const result = cartStore.add(restaurant, line, replace);
     if (result === "added") {
+      track("add_to_cart", { ...orderValue(restaurant.slug, lineTotalCents(line)), quantity: line.quantity });
       setChoosing(null);
       toast(S.foodAdded);
     } else if (result === "full") {

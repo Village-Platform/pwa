@@ -1,7 +1,10 @@
 import Icon from "../../components/Icon.jsx";
 import { arabicNumber } from "../../lib/format";
-import { statusLabel } from "../../lib/food/status";
+import { hasDriver, statusLabel } from "../../lib/food/status";
+import { orderProgress } from "../../lib/food/tracking";
 import { S } from "../../lib/strings";
+import OrderStepBar from "../food/OrderStepBar";
+import { arabicClock, statusTitle, useArrival, useReadyEstimate } from "../food/orderWords";
 
 // Food ordering's entry points on Home (Android ui/home/HomeFood.kt). Food has no tab: it opens from
 // the first slide of «الإعلانات الرئيسية» and from the strip under it.
@@ -43,7 +46,7 @@ export function HomeFoodSlide({ onOpen }) {
   );
 }
 
-/** One line under the carousel: the order on its way, the cart waiting to be ordered, or a way into food. */
+/** Under the carousel: the order on its way, the cart waiting to be ordered, or a way into food. */
 export function HomeFoodStrip({ strip, onOrder, onCart, onOpen }) {
   if (!strip) return null;
   if (strip.kind === "entry") {
@@ -65,28 +68,66 @@ export function HomeFoodStrip({ strip, onOrder, onCart, onOpen }) {
       </div>
     );
   }
-  const order = strip.kind === "order";
+  if (strip.kind === "order") return <ActiveOrderCard active={strip.active} onClick={() => onOrder(strip.active)} />;
   return (
     <div className="px-4 mt-2.5">
       <button
         type="button"
-        onClick={order ? () => onOrder(strip.order) : onCart}
+        onClick={onCart}
         className="w-full flex items-center gap-2 rounded-[14px] bg-highlight px-4 py-[11px] text-start active:opacity-80"
       >
         <span className="text-goldInk">
-          <Icon name={order ? "restaurant" : "cart"} size={18} />
+          <Icon name="cart" size={18} />
         </span>
         <span className="flex-1 min-w-0 truncate text-xs leading-[2.125] font-semibold text-ink">
-          {order
-            ? S.foodHomeActiveOrder(
-                strip.order.restaurant_name,
-                statusLabel(strip.order.status, strip.order.order_type),
-              )
-            : S.foodHomeCart(arabicNumber(strip.count), strip.restaurant)}
+          {S.foodHomeCart(arabicNumber(strip.count), strip.restaurant)}
         </span>
-        <span className="shrink-0 text-sm leading-[2.125] font-bold text-brand">
-          {order ? S.foodHomeTrack : S.foodHomeOpenCart}
+        <span className="shrink-0 text-sm leading-[2.125] font-bold text-brand">{S.foodHomeOpenCart}</span>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * «When does it arrive?», answered without opening the order (Android ActiveOrderCard): the time, or while
+ * there is none the status, then who has the food, over the tracking screen's own step bar.
+ */
+function ActiveOrderCard({ active, onClick }) {
+  const { order, tracking } = active;
+  const arrival = useArrival(order, tracking);
+  const ready = useReadyEstimate(order);
+  const time = arrival ? S.foodTrackArrival(arabicClock(arrival.at)) : ready;
+  const status = statusLabel(order.status, order.order_type);
+  const now = statusTitle(order, tracking);
+  const progress = orderProgress(order);
+  return (
+    <div className="px-4 mt-2.5">
+      <button
+        type="button"
+        onClick={onClick}
+        className="block w-full rounded-xl border border-line bg-surface p-4 text-start active:bg-surface2"
+      >
+        <span className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface2 text-brand">
+            <Icon name={hasDriver(order) ? "delivery" : "restaurant"} size={24} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-bold">{time ?? now}</span>
+            <span className="block truncate text-sm text-muted">
+              {time == null
+                ? order.restaurant_name
+                : hasDriver(order)
+                  ? now
+                  : S.foodHomeActiveOrder(order.restaurant_name, status)}
+            </span>
+          </span>
+          <span className="shrink-0 text-sm font-bold text-brand">{S.foodHomeTrack}</span>
         </span>
+        {progress && (
+          <span className="mt-3.5 block">
+            <OrderStepBar progress={progress} status={status} />
+          </span>
+        )}
       </button>
     </div>
   );

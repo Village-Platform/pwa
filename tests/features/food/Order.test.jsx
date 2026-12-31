@@ -6,6 +6,7 @@ import { checkoutStore } from "@/lib/food/checkoutStore";
 import { __clearDorfsysMemory } from "@/lib/food/dorfsys";
 import { invalidateDorfsysToken } from "@/lib/food/token";
 import { session } from "@/lib/session";
+import { arabicClock } from "@/features/food/orderWords";
 import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
 import { item, openAt, restaurant, setFood } from "./fixtures.jsx";
@@ -76,14 +77,22 @@ afterEach(() => {
   __setAppConfigForTest(null);
 });
 
+const openDetails = () => fireEvent.click(screen.getByRole("button", { name: new RegExp(S.foodTrackDetailsShow) }));
+const inMinutes = (n) => new Date(Date.now() + n * 60_000).toISOString();
+
 describe("Order screen", () => {
   it("shows the status, timeline, address, items and totals, with call and cancel while pending", async () => {
     serve({ "aghour/orders/trk": [() => json(200, order())] });
     openAt("/food/orders/trk");
-    expect(await screen.findByText(S.foodHint.pending)).toBeInTheDocument();
+    expect(await screen.findByText(S.foodTrackPending)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "بيتزا حوا" })).toBeInTheDocument();
-    expect(screen.getAllByText(S.foodStatus.pending).length).toBeGreaterThan(0);
+    expect(screen.getByRole("img", { name: S.foodTrackStep("١", "٤", S.foodStatus.pending) })).toBeInTheDocument();
     expect(screen.getByText("شارع المدرسة، الدور التاني")).toBeInTheDocument();
+    expect(screen.getByText(S.foodTrackCash("130 ج.م"))).toBeInTheDocument();
+    // Folded until asked for.
+    expect(screen.queryByText("2× مارجريتا")).toBeNull();
+    openDetails();
+    expect(screen.getAllByText(S.foodStatus.pending).length).toBeGreaterThan(0);
     expect(screen.getByText("2× مارجريتا")).toBeInTheDocument();
     expect(screen.getByText("كبير، جبنة زيادة")).toBeInTheDocument();
     expect(screen.getByText("130 ج.م")).toBeInTheDocument();
@@ -96,9 +105,9 @@ describe("Order screen", () => {
     const created = new Date(Date.now() - 4 * 60_000).toISOString();
     serve({ "aghour/orders/trk": [() => json(200, order({ created_at: created, steps: { pending: created } }))] });
     openAt("/food/orders/trk");
-    await screen.findByText(S.foodHint.pending);
+    await screen.findByText(S.foodTrackPending);
     // About six minutes left: the clock for the eye, minutes for a screen reader.
-    expect(screen.getByText(/^المطعم قدامه (6:00|5:5\d) /)).toBeInTheDocument();
+    expect(screen.getByText(/^المطعم قدامه (٦:٠٠|٥:٥[٠-٩]) /)).toBeInTheDocument();
     expect(screen.getByText(S.foodPendingTimeLeftSpoken(6))).toBeInTheDocument();
   });
 
@@ -128,7 +137,7 @@ describe("Order screen", () => {
     it("is not offered while the order is still on its way", async () => {
       serve({ "aghour/orders/trk": [() => json(200, order())] });
       openAt("/food/orders/trk");
-      await screen.findByText(S.foodHint.pending);
+      await screen.findByText(S.foodTrackPending);
       expect(screen.queryByRole("button", { name: S.foodReorder })).toBeNull();
     });
 
@@ -205,7 +214,7 @@ describe("Order screen", () => {
       ],
     });
     openAt("/food/orders/trk");
-    expect(await screen.findByText(S.foodHint.preparing)).toBeInTheDocument();
+    expect(await screen.findByText(S.foodTrackPreparing)).toBeInTheDocument();
     expect(screen.queryByText(S.foodAddress)).toBeNull();
     expect(screen.queryByRole("link", { name: S.foodOrderCall })).toBeNull();
     expect(screen.queryByRole("button", { name: S.foodOrderCancel })).toBeNull();
@@ -233,6 +242,7 @@ describe("Order screen", () => {
     });
     openAt("/food/orders/trk");
     expect(await screen.findByText(S.foodCancelReason.rejected)).toBeInTheDocument();
+    openDetails();
     const steps = within(screen.getByRole("list")).getAllByRole("listitem");
     expect(steps.map((li) => li.textContent.split(/\d/)[0])).toEqual([
       S.foodStatus.pending,
@@ -297,7 +307,6 @@ describe("Order screen", () => {
     openAt("/food/orders/trk");
     expect(await screen.findByText(S.foodDriverOnWay("محمود"))).toBeInTheDocument();
     expect(await screen.findByText("على بعد ١٫٣ كيلو")).toBeInTheDocument();
-    expect(screen.getByText(S.mapAttribution)).toBeInTheDocument();
   });
 
   it("waits for the driver's first fix", async () => {
@@ -307,7 +316,55 @@ describe("Order screen", () => {
     });
     openAt("/food/orders/trk");
     expect(await screen.findByText(S.foodDriverOnWayUnnamed)).toBeInTheDocument();
-    expect(screen.getByText(S.foodDriverWaiting)).toBeInTheDocument();
+    expect(screen.getByText(S.foodHint.out_for_delivery)).toBeInTheDocument();
+  });
+
+  it("leads with when it arrives, and moves what is happening now under it", async () => {
+    const estimated_arrival = { at: inMinutes(20), from: inMinutes(15), to: inMinutes(30) };
+    serve({ "aghour/orders/trk": [() => json(200, order({ status: "preparing", estimated_arrival }))] });
+    openAt("/food/orders/trk");
+    const headline = await screen.findByRole("heading", { level: 2 });
+    expect(headline).toHaveTextContent(S.foodTrackArrival(arabicClock(estimated_arrival.at)));
+    expect(
+      screen.getByText(S.foodTrackWindow(arabicClock(estimated_arrival.from), arabicClock(estimated_arrival.to))),
+    ).toBeInTheDocument();
+    expect(screen.getByText(S.foodTrackPreparing)).toBeInTheDocument();
+  });
+
+  it("prefers the distance along the streets", async () => {
+    serve({
+      "aghour/orders/trk": [() => json(200, order({ status: "out_for_delivery" }))],
+      "aghour/orders/trk/tracking": [
+        () =>
+          json(200, {
+            data: {
+              status: "out_for_delivery",
+              driver: null,
+              position: { lat: 30, lng: 31 },
+              distance_m: 1250,
+              route_distance_m: 2000,
+            },
+          }),
+      ],
+    });
+    openAt("/food/orders/trk");
+    expect(await screen.findByText("على بعد ٢ كيلو")).toBeInTheDocument();
+  });
+
+  it("is a plain page once delivered, with no later step after an undone delivery", async () => {
+    const steps = { pending: "2026-12-18T10:00:00Z", delivered: "2026-12-18T10:40:00Z" };
+    serve({ "aghour/orders/trk": [() => json(200, order({ status: "delivered", steps }))] });
+    const view = openAt("/food/orders/trk");
+    expect(await screen.findByText(S.foodTrackDelivered)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.back })).toBeInTheDocument();
+    expect(screen.queryByText(S.foodTrackCashDriver)).toBeNull();
+    view.unmount();
+
+    serve({ "aghour/orders/trk": [() => json(200, order({ status: "ready", steps }))] });
+    openAt("/food/orders/trk");
+    expect(await screen.findByText(S.foodTrackReady)).toBeInTheDocument();
+    openDetails();
+    expect(within(screen.getByRole("list")).getByText(S.foodStatus.delivered)).toHaveClass("text-muted");
   });
 
   it("says when the order is not the user's or does not exist", async () => {
@@ -333,7 +390,7 @@ describe("Order screen", () => {
     fireEvent.change(screen.getByLabelText(S.password), { target: { value: "test-password" } });
     fireEvent.click(screen.getByRole("button", { name: S.login }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/food/orders/trk"));
-    expect(await screen.findByText(S.foodHint.pending)).toBeInTheDocument();
+    expect(await screen.findByText(S.foodTrackPending)).toBeInTheDocument();
   });
 });
 
@@ -344,7 +401,7 @@ describe("Order for a guest (backend#372)", () => {
     checkoutStore.saveGuestContact({ name: "منى", phone: "01001112223" });
     serve({ "aghour/orders/trk": [() => json(200, order())] });
     openAt("/food/orders/trk");
-    expect(await screen.findByText(S.foodHint.pending)).toBeInTheDocument();
+    expect(await screen.findByText(S.foodTrackPending)).toBeInTheDocument();
   });
 
   it("sends a guest to sign in while guests may not order", () => {

@@ -54,7 +54,7 @@ describe("Home latest news", () => {
     expect(await screen.findByText(S.homeLatestNews)).toBeInTheDocument();
     expect(screen.getByText("سعيد")).toBeInTheDocument();
     expect(screen.getByText("منى")).toBeInTheDocument();
-    expect(screen.getAllByRole("img", { name: S.verified })).toHaveLength(1);
+    expect(screen.getAllByRole("img", { name: S.badgeVerifiedUser })).toHaveLength(1);
     expect(screen.getAllByTestId("comments-count")).toHaveLength(1);
     expect(screen.getByTestId("comments-count")).toHaveTextContent("٢");
     expect(screen.queryByText(S.kind.news)).toBeNull();

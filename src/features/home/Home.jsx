@@ -116,9 +116,9 @@ export default function Home() {
         <HomeFoodStrip
           strip={strip((banners.data ?? []).length > 0)}
           onOpen={() => openFood("home_card")}
-          onOrder={(o) =>
-            openFood("home_order", `/food/orders/${encodeURIComponent(o.tracking_token)}`, {
-              restaurantName: o.restaurant_name,
+          onOrder={({ token, order }) =>
+            openFood("home_order", `/food/orders/${encodeURIComponent(token)}`, {
+              restaurantName: order.restaurant_name,
             })
           }
           onCart={() => openFood("home_cart", "/food/cart")}

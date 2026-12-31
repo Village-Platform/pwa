@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { cartStore } from "@/lib/food/cart";
 import { __clearDorfsysMemory } from "@/lib/food/dorfsys";
@@ -140,7 +140,7 @@ describe("order", () => {
       },
     });
     openAt("/food/orders/trk");
-    await screen.findByText(S.foodOrderItems);
+    await screen.findByText(S.foodTrackDetailsShow);
   };
   const ARRIVED = { payment_received_at: "2026-12-18T10:05:00Z", cash_due_cents: 1000 };
 
@@ -179,8 +179,12 @@ describe("order", () => {
     expect(screen.getAllByRole("link", { name: S.foodOrderCall })[0]).toHaveAttribute("href", "tel:+201001234567");
   });
 
-  it("names cash and nothing more, and nothing at all for an order that doesn't say", async () => {
+  it("says how much cash to have ready, and names the method once it is paid", async () => {
     await show({ payment_method: "cash", transfer_to: null, transfer_cents: 0 });
+    expect(screen.getByText(S.foodTrackCashDriver)).toBeInTheDocument();
+    expect(screen.queryByText(S.foodOrderPayment)).toBeNull();
+    cleanup();
+    await show({ status: "delivered", payment_method: "cash", transfer_to: null, transfer_cents: 0 });
     expect(screen.getByText(S.foodPayment.cash)).toBeInTheDocument();
     expect(screen.queryByText(S.foodTransferWaiting)).toBeNull();
   });

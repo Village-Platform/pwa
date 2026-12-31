@@ -30,7 +30,7 @@ export default function PostCard({ post, onClick, onAuthor }) {
       </span>
       <span className="min-w-0 truncate text-sm font-bold text-ink">{author.name}</span>
       <span className="ms-1">
-        <VerifiedBadge verified={author.verified} size={16} />
+        <VerifiedBadge verified={author.verified} badge={author.badge} size={16} />
       </span>
       <span className="w-1.5 shrink-0" />
     </>

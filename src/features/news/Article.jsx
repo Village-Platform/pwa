@@ -129,7 +129,7 @@ export default function Article() {
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 min-w-0">
                     <span className="font-bold truncate">{a.author.name}</span>
-                    <VerifiedBadge verified={a.author.verified} />
+                    <VerifiedBadge verified={a.author.verified} badge={a.author.badge} />
                   </span>
                   <span className="block text-xs text-muted">{formatDate(a.published_at)}</span>
                 </span>

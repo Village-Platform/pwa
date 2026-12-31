@@ -33,6 +33,13 @@ export type AnalyticsEvent =
   | "listing_sold"
   /** Food ordering opened; `entry`: home_card | home_order | home_cart | explore | search | firm | qr (a printed code). */
   | "food_opened"
+  /** The food funnel, as Android sends it. `view_menu`: a restaurant's menu loaded, once per visit. */
+  | "view_menu"
+  | "add_to_cart"
+  | "begin_checkout"
+  | "purchase"
+  /** An attempt that did not end in an order; `reason`: not_sent | unclear | rejected, `code`: the server's. */
+  | "food_order_failed"
   /** An order's rating card appeared, its rating was sent, or «مش دلوقتي» folded it (aghour#441). */
   | "rating_shown"
   | "rating_sent"
@@ -79,6 +86,13 @@ export function track(event: AnalyticsEvent, params: EventParams = {}) {
     (logEvent as (a: Analytics, e: string, p?: EventParams) => void)(a, event, params);
   });
 }
+
+/** What a food event is worth, in GA4's own parameters. */
+export const orderValue = (restaurantSlug: string, cents: number): EventParams => ({
+  restaurant_slug: restaurantSlug,
+  value: cents / 100,
+  currency: "EGP",
+});
 
 /** One event per screen, with the route as its name (ids replaced so screens group together). */
 export function trackScreen(pathname: string) {

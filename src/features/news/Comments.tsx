@@ -261,7 +261,7 @@ function CommentCard({
             className="min-w-0 flex-1 flex items-center gap-2 text-start"
           >
             <UserAvatar user={author} size={36} round />
-            <CommentByline name={name} verified={author.verified} comment={comment} />
+            <CommentByline name={name} verified={author.verified} badge={author.badge} comment={comment} />
           </button>
         ) : (
           // A removed account: no picture and nothing to open.
@@ -289,12 +289,22 @@ function CommentCard({
 }
 
 /** The author's name with the check, then the time (and «متعدّل»). */
-function CommentByline({ name, verified, comment }: { name: string; verified?: boolean; comment: Comment }) {
+function CommentByline({
+  name,
+  verified,
+  badge,
+  comment,
+}: {
+  name: string;
+  verified?: boolean;
+  badge?: string | null;
+  comment: Comment;
+}) {
   return (
     <span className="min-w-0 flex-1">
       <span className="flex items-center gap-1">
         <span className="truncate text-sm font-bold">{name}</span>
-        <VerifiedBadge verified={verified} />
+        <VerifiedBadge verified={verified} badge={badge} />
       </span>
       <span className="block text-[11px] text-muted">
         {relativeTime(comment.created_at)}

@@ -195,7 +195,7 @@ function Profile({ user }) {
         <div className="flex items-center gap-1.5 mt-2 min-w-0">
           <h1 className="text-2xl font-extrabold truncate">{user.name}</h1>
           {/* From GET /me (refreshed above). */}
-          <VerifiedBadge verified={user.verified} size={22} />
+          <VerifiedBadge verified={user.verified} badge={user.badge} size={22} />
         </div>
         <p className="text-sm text-muted">
           <span dir="ltr" style={{ unicodeBidi: "isolate" }}>

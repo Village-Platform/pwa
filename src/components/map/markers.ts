@@ -6,7 +6,12 @@ import type { LatLng } from "../../lib/coordinates";
 export const MAP_PIN_COLOR = "#D1242F";
 
 /** One marker: where it is, its colour, and a name read by screen readers and shown on hover. */
-export type MarkerSpec = LatLng & { color?: string; title?: string; element?: HTMLElement };
+export type MarkerSpec = LatLng & {
+  color?: string;
+  title?: string;
+  element?: HTMLElement;
+  anchor?: "center" | "bottom";
+};
 
 /**
  * A small imperative layer of markers by id on one map: `set` adds or moves one, `remove` drops it.
@@ -33,7 +38,7 @@ export class MarkerLayer {
       const marker = new this.#lib.Marker({
         color: spec.color ?? MAP_PIN_COLOR,
         element: spec.element,
-        anchor: spec.element ? "center" : "bottom",
+        anchor: spec.anchor ?? (spec.element ? "center" : "bottom"),
       })
         .setLngLat(at)
         .addTo(this.#map);

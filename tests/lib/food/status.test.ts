@@ -3,9 +3,8 @@ import {
   cancelReasonText,
   hasDriver,
   isFinal,
-  orderHint,
+  reachedAt,
   statusHint,
-  statusIcon,
   statusLabel,
   statusTone,
   timelineSteps,
@@ -29,12 +28,10 @@ describe("order status", () => {
     expect(statusTone("teleported")).toBe("gray");
   });
 
-  it("has a hint per live status, and the cancel reason for a cancelled order", () => {
-    expect(statusHint("ready")).toBe("الطلب جاهز ومستني الطيار.");
+  it("has a hint per live status and none for a cancelled or unknown one", () => {
+    expect(statusHint("ready")).toBe("طلبك جاهز ومستني الطيار ياخده.");
     expect(statusHint("cancelled")).toBeNull();
     expect(statusHint("teleported")).toBeNull();
-    expect(orderHint({ status: "cancelled", cancel_reason: "rejected" })).toBe("المطعم اعتذر عن الطلب.");
-    expect(orderHint({ status: "delivered", cancel_reason: null })).toBe("بالهنا والشفا!");
   });
 
   it("explains every cancel reason, falling back to the generic one", () => {
@@ -60,12 +57,12 @@ describe("order status", () => {
     ]);
   });
 
-  it("picks the status card's icon", () => {
-    expect(statusIcon("pending").icon).toBe("hourglass");
-    expect(statusIcon("out_for_delivery").icon).toBe("delivery");
-    expect(statusIcon("delivered").icon).toBe("checkCircleOutline");
-    expect(statusIcon("cancelled")).toEqual({ icon: "cancel", className: "text-muted" });
-    expect(statusIcon("preparing").icon).toBe("restaurant");
+  it("does not count a step after the current status as reached: an undone delivery keeps its time", () => {
+    const steps = { pending: "2026-12-18T10:00:00Z", delivered: "2026-12-18T10:40:00Z", out_for_delivery: null };
+    expect(reachedAt({ steps, status: "ready" }, "pending")).toBe(steps.pending);
+    expect(reachedAt({ steps, status: "ready" }, "delivered")).toBeNull();
+    expect(reachedAt({ steps, status: "delivered" }, "delivered")).toBe(steps.delivered);
+    expect(reachedAt({ steps, status: "cancelled" }, "pending")).toBe(steps.pending);
   });
 
   it("draws the steps DorfSys sends, in order, and never sends a pickup order out for delivery", () => {
@@ -82,8 +79,6 @@ describe("order status", () => {
     expect(statusLabel("delivered", "pickup")).toBe("اتستلم");
     expect(statusLabel("preparing", "pickup")).toBe(S.foodStatus.preparing);
     expect(statusLabel("ready", "delivery")).toBe("جاهز");
-    expect(orderHint({ status: "ready", cancel_reason: null, order_type: "pickup" })).not.toContain("الطيار");
-    expect(orderHint({ status: "delivered", cancel_reason: null, order_type: "pickup" })).toBe("بالهنا والشفا!");
   });
 
   it("only a delivery on its way has a driver to follow", () => {

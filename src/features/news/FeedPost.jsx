@@ -49,7 +49,7 @@ export default function FeedPost({ post, onOpen, onAuthor, onReact, onComment, o
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1 min-w-0">
                 <span className="truncate text-sm font-bold text-ink">{author?.name}</span>
-                <VerifiedBadge verified={author?.verified} />
+                <VerifiedBadge verified={author?.verified} badge={author?.badge} />
               </span>
               <span className="block text-xs text-muted">{relativeTime(post.published_at || post.created_at)}</span>
             </span>

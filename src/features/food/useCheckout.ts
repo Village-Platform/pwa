@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { FoodOrderRequest, FoodOrderType, FoodPaymentMethod, FoodPaymentOption } from "../../api/types";
+import { orderValue, track } from "../../lib/analytics";
 import { useAppConfig } from "../../lib/appConfig";
 import { cartStore, totalCents, useCart, type Cart } from "../../lib/food/cart";
 import { GUEST_ID, checkoutStore } from "../../lib/food/checkoutStore";
 import { useFoodFlags } from "../../lib/food/flags";
-import { guestNameProblem, guestPhoneProblem, normalizedGuest } from "../../lib/food/guestContact";
+import { findProblems, type CheckoutField, type CheckoutForm, type SectionMark } from "../../lib/food/checkoutProblems";
+import { normalizedGuest } from "../../lib/food/guestContact";
 import { placeOrder as sendOrder, restaurant, type PlaceOrderResult } from "../../lib/food/dorfsys";
 import { canonicalBody, newIdempotencyKey, sameBody } from "../../lib/food/idempotency";
 import { saveGuestOrder } from "../../lib/food/orderHistory";
@@ -14,8 +16,6 @@ import { PENDING } from "../../lib/food/status";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 
-/** DorfSys's MaxDeliveryAddressLen, checked here to save a round trip. */
-export const MAX_ADDRESS_LENGTH = 500;
 const IDEMPOTENCY_KEY_FIELD = "Idempotency-Key";
 const PHONE_FIELD = "phone";
 /** The restaurant stopped taking the chosen method: show what it takes now. */
@@ -47,7 +47,12 @@ export interface CheckoutState {
   reviewCart: boolean;
   lat: number | null;
   lng: number | null;
-  addressError: string | null;
+  /** The user has tapped "order": from then on what is wrong shows, as it is typed. */
+  attempted: boolean;
+  /** Where the screen goes after a refused tap. `turn` makes each tap a new jump, even to the same field. */
+  jump: { field: CheckoutField; turn: number } | null;
+  /** A guest already has an order waiting for the restaurant: theirs to follow in «طلباتي». */
+  guestWaiting: boolean;
   placing: boolean;
   /** DorfSys's (or the backend's) message, shown as is. */
   error: string | null;
@@ -63,8 +68,9 @@ export interface CheckoutState {
   /** A guest's name and phone (backend#372), filled in from their last order. */
   guestName: string;
   guestPhone: string;
-  guestNameError: string | null;
-  guestPhoneError: string | null;
+  /** The backend's words for a name or phone it refused. */
+  nameRefused: string | null;
+  phoneRefused: string | null;
 }
 
 export interface CheckoutEvents {
@@ -98,6 +104,18 @@ function keepError(userId: number, error: string) {
     sessionStorage.setItem(KEPT_ERROR, JSON.stringify({ userId, error }));
   } catch {}
 }
+
+const formOf = (s: CheckoutState, type: FoodOrderType, guest: boolean): CheckoutForm => ({
+  type,
+  address: s.address,
+  guest,
+  guestName: s.guestName,
+  guestPhone: s.guestPhone,
+  payments: s.payments,
+});
+
+/** `food_order_failed`'s reasons, as Android sends them. */
+const FAILURE = { notSent: "not_sent", ambiguous: "unclear", rejected: "rejected" } as const;
 
 const orderBody = (
   cart: Cart,
@@ -167,7 +185,9 @@ export function useCheckout(events: CheckoutEvents) {
       reviewCart: false,
       lat: place?.lat ?? null,
       lng: place?.lng ?? null,
-      addressError: null,
+      attempted: false,
+      jump: null,
+      guestWaiting: false,
       placing: false,
       error: takeKeptError(user?.id),
       retryAfterSeconds: null,
@@ -175,8 +195,8 @@ export function useCheckout(events: CheckoutEvents) {
       done: false,
       guestName: draft?.guestName || contact?.name || "",
       guestPhone: draft?.guestPhone || contact?.phone || "",
-      guestNameError: null,
-      guestPhoneError: null,
+      nameRefused: null,
+      phoneRefused: null,
     };
   });
   // One key per checkout, for the screen's lifetime (a mutable box: it changes after a refusal).
@@ -199,6 +219,9 @@ export function useCheckout(events: CheckoutEvents) {
     latest.current.state = { ...latest.current.state, ...change };
     setState((s) => ({ ...s, ...change }));
   };
+  const jumpTo = (field: CheckoutField) => ({
+    jump: { field, turn: (latest.current.state.jump?.turn ?? 0) + 1 },
+  });
   /** Edits are ignored while the form is locked or an order is on its way. */
   const edit = (change: Partial<CheckoutState>) => {
     const s = latest.current.state;
@@ -247,6 +270,15 @@ export function useCheckout(events: CheckoutEvents) {
     if (slug && configured) loadPayments(slug);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug, configured]);
+  // Once per checkout, for whoever may place the order.
+  const begun = useRef(false);
+  const mayPlace = !!user || guest;
+  useEffect(() => {
+    if (begun.current || !mayPlace || !liveCart) return;
+    begun.current = true;
+    const total = totalCents(liveCart, pickType(liveCart.orderTypes, latest.current.state.wantedType));
+    track("begin_checkout", { ...orderValue(liveCart.restaurantSlug, total), guest: !user });
+  }, [mayPlace, liveCart, user]);
 
   const onResult = (
     result: PlaceOrderResult,
@@ -260,8 +292,21 @@ export function useCheckout(events: CheckoutEvents) {
     const ev = latest.current.events;
     // The money may be on its way already.
     const transfer = isTransfer(method);
+    if (result.kind !== "placed") {
+      track("food_order_failed", {
+        restaurant_slug: cart.restaurantSlug,
+        reason: FAILURE[result.kind],
+        code: (result.kind !== "ambiguous" && result.code) || undefined,
+      });
+    }
     switch (result.kind) {
       case "placed":
+        // Never the tracking token: it opens the order. The money is the restaurant's: this is order value.
+        track("purchase", {
+          ...orderValue(cart.restaurantSlug, totalCents(cart, type)),
+          order_type: type,
+          guest: userId === GUEST_ID,
+        });
         update({ placing: false, locked: false, done: true });
         setPlacedCart(cart);
         // This device is the only place a guest can find the order again (aghour#397).
@@ -293,8 +338,9 @@ export function useCheckout(events: CheckoutEvents) {
         if (userId === GUEST_ID && (fields.name || fields.phone)) {
           update({
             placing: false,
-            guestNameError: fields.name ?? null,
-            guestPhoneError: fields.phone ?? null,
+            nameRefused: fields.name ?? null,
+            phoneRefused: fields.phone ?? null,
+            ...jumpTo(fields.name ? "name" : "phone"),
           });
           return;
         }
@@ -329,7 +375,13 @@ export function useCheckout(events: CheckoutEvents) {
         if (toCart) cartStore.flag(result.itemIds);
         if (isGuest && badPhone) {
           // A guest's phone is typed here, not in a profile: shown on the field.
-          update({ placing: false, locked: false, guestPhoneError: result.message, moneyHelp: transfer });
+          update({
+            placing: false,
+            locked: false,
+            phoneRefused: result.message,
+            moneyHelp: transfer,
+            ...jumpTo("phone"),
+          });
           return;
         }
         update({
@@ -337,6 +389,7 @@ export function useCheckout(events: CheckoutEvents) {
           locked: false,
           // Shown as is, a refused address or account phone included (DorfSys names the field).
           error: toCart && !transfer ? null : waiting ? S.foodGuestWaiting : result.message,
+          guestWaiting: waiting,
           retryAfterSeconds: result.code === "rate_limited" && !waiting ? result.retryAfterSeconds : null,
           moneyHelp: transfer,
           reviewCart: toCart && transfer,
@@ -360,27 +413,13 @@ export function useCheckout(events: CheckoutEvents) {
     const ownerId = u ? u.id : GUEST_ID;
     const type = pickType(cart.orderTypes, s.wantedType);
     const address = s.address.trim();
-    const addressError =
-      type !== DELIVERY
-        ? null
-        : !address
-          ? S.foodAddressRequired
-          : address.length > MAX_ADDRESS_LENGTH
-            ? S.foodAddressTooLong
-            : null;
-    const contact = u ? null : normalizedGuest({ name: s.guestName, phone: s.guestPhone });
-    const nameProblem = u ? null : guestNameProblem(s.guestName);
-    const guestNameError =
-      nameProblem === "nameMissing"
-        ? S.errorNameRequired
-        : nameProblem === "nameTooLong"
-          ? S.foodGuestNameTooLong
-          : null;
-    const guestPhoneError = !u && guestPhoneProblem(s.guestPhone) ? S.errorPhoneInvalid : null;
-    if (addressError || guestNameError || guestPhoneError) {
-      update({ addressError, guestNameError, guestPhoneError });
+    // Checked here, before anything is sent: show what is missing and go to it.
+    const [first] = findProblems(formOf(s, type, !u));
+    if (first) {
+      update({ attempted: true, error: null, guestWaiting: false, ...jumpTo(first.field) });
       return;
     }
+    const contact = u ? null : normalizedGuest({ name: s.guestName, phone: s.guestPhone });
     // The guest DorfSys token is asked for what is saved here (lib/food/token.ts).
     if (contact) checkoutStore.saveGuestContact(contact);
     busy.current = true;
@@ -389,6 +428,7 @@ export function useCheckout(events: CheckoutEvents) {
       error: null,
       retryAfterSeconds: null,
       choosePayment: false,
+      guestWaiting: false,
       moneyHelp: false,
       reviewCart: false,
     });
@@ -396,16 +436,19 @@ export function useCheckout(events: CheckoutEvents) {
       if (s.payments === undefined) {
         const error = await loadPayments(cart.restaurantSlug);
         // Methods the user hasn't seen: they choose first, and tap again.
-        if (error || latest.current.state.payments) {
-          update({ placing: false, error, choosePayment: !error });
+        const loaded = latest.current.state.payments;
+        if (error || loaded) {
+          update({
+            placing: false,
+            attempted: true,
+            error,
+            choosePayment: !error && !!loaded?.length,
+            ...(error ? null : jumpTo("payment")),
+          });
           return;
         }
       }
       const { payments, wantedMethod } = latest.current.state;
-      if (payments?.length === 0) {
-        update({ placing: false }); // The screen says why.
-        return;
-      }
       const method = pickPayment(payments, wantedMethod)?.method;
       const body = orderBody(cart, s, type, address, method);
       // The same order already sent without an answer: same key, so DorfSys can't make it twice.
@@ -425,8 +468,29 @@ export function useCheckout(events: CheckoutEvents) {
   const orderType = pickType(cart?.orderTypes, state.wantedType);
   // The driver takes the delivery fee in cash, so the transfer is the total without it.
   const deliveryCashCents = cart && orderType === DELIVERY ? cart.deliveryFeeCents : 0;
+  const form = formOf(state, orderType, !user);
+  const missing = findProblems(form);
+  const problems = state.attempted ? missing : [];
+  const messageOf = (field: CheckoutField) => problems.find((p) => p.field === field)?.message ?? null;
+  const errors: Record<CheckoutField, string | null> = {
+    address: messageOf("address"),
+    name: messageOf("name") ?? state.nameRefused,
+    phone: messageOf("phone") ?? state.phoneRefused,
+    payment: messageOf("payment"),
+  };
   return {
     state,
+    errors,
+    /** What still stops the order, once it was tried. */
+    problems,
+    showFirstProblem: () => problems[0] && update(jumpTo(problems[0].field)),
+    /** The state of a section holding `fields`: wrong only after a try, done as soon as it is right. */
+    mark: (...fields: CheckoutField[]): SectionMark =>
+      fields.some((f) => errors[f] != null)
+        ? "wrong"
+        : missing.some((p) => fields.includes(p.field))
+          ? "plain"
+          : "done",
     user,
     guest,
     cart,
@@ -436,11 +500,11 @@ export function useCheckout(events: CheckoutEvents) {
     deliveryCashCents,
     setPaymentMethod: (wantedMethod: FoodPaymentMethod) => edit({ wantedMethod, choosePayment: false }),
     reviewCart: () => latest.current.events.onBackToCart(),
-    setOrderType: (wantedType: FoodOrderType) => edit({ wantedType, addressError: null }),
-    setAddress: (address: string) => edit({ address, addressError: null }),
+    setOrderType: (wantedType: FoodOrderType) => edit({ wantedType }),
+    setAddress: (address: string) => edit({ address }),
     setNotes: (notes: string) => edit({ notes }),
-    setGuestName: (guestName: string) => edit({ guestName, guestNameError: null }),
-    setGuestPhone: (guestPhone: string) => edit({ guestPhone, guestPhoneError: null }),
+    setGuestName: (guestName: string) => edit({ guestName, nameRefused: null }),
+    setGuestPhone: (guestPhone: string) => edit({ guestPhone, phoneRefused: null }),
     setPin: (lat: number, lng: number) => edit({ lat, lng }),
     clearPin: () => edit({ lat: null, lng: null }),
     placeOrder,

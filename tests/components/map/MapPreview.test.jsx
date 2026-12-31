@@ -13,7 +13,7 @@ describe("MapPreview", () => {
   it("offers satellite, credits Esri under it and keeps the pick, without opening the place", () => {
     const onOpen = vi.fn();
     render(preview({ onOpen }));
-    expect(screen.getByText(S.mapAttribution)).toBeInTheDocument();
+    expect(screen.getByText(S.mapAttributionVillage)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: S.mapStylePick }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: S.mapStyleSatellite }));
     expect(localStorage.getItem("aghour.mapStyle")).toBe("satellite");

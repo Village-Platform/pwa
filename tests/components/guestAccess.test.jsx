@@ -134,7 +134,7 @@ describe("a guest who may order", () => {
     placed();
     setFood({ guests: true });
     openAt("/");
-    fireEvent.click(await screen.findByRole("button", { name: /طلبك من بيتزا حوا/ }));
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(S.foodTrackPending) }));
     expect(where()).toHaveTextContent("/food/orders/trk");
   });
 

@@ -88,9 +88,9 @@ describe("ReactionsSheet", () => {
     expect(screen.getByRole("dialog", { name: S.reactionsTitle })).toBeInTheDocument();
     const saeed = await screen.findByRole("button", { name: /سعيد/ });
     expect(saeed).toHaveAccessibleName(new RegExp(S.reactLove));
-    expect(within(saeed).getByRole("img", { name: S.verified })).toBeInTheDocument();
+    expect(within(saeed).getByRole("img", { name: S.badgeVerifiedUser })).toBeInTheDocument();
     expect(row("منى")).toHaveAccessibleName(new RegExp(S.reactLike));
-    expect(within(row("منى")!).queryByRole("img", { name: S.verified })).toBeNull();
+    expect(within(row("منى")!).queryByRole("img", { name: S.badgeVerifiedUser })).toBeNull();
     expect(screen.getByText("سعيد")).toHaveAttribute("dir", "auto");
   });
 
