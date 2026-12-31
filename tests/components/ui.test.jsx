@@ -107,17 +107,26 @@ describe("toggle buttons", () => {
 
 describe("VerifiedBadge / FirmVerifiedBadge", () => {
   it.each([
-    ["VerifiedBadge", VerifiedBadge, "text-gold"],
-    ["FirmVerifiedBadge", FirmVerifiedBadge, "text-brand"],
-  ])("%s is an icon named «موثّق» only when verified is true", (_, Badge, tint) => {
+    ["VerifiedBadge", VerifiedBadge, S.badgeVerifiedUser],
+    ["FirmVerifiedBadge", FirmVerifiedBadge, S.badgeVerifiedFirm],
+  ])("%s is a green icon with its own name only when verified is true", (_, Badge, name) => {
     const { rerender } = render(<Badge verified />);
-    const img = screen.getByRole("img", { name: S.verified });
-    expect(img).toHaveClass(tint);
-    expect(img).not.toHaveTextContent(S.verified);
+    const img = screen.getByRole("img", { name });
+    expect(img).toHaveClass("text-brand");
+    expect(img).not.toHaveTextContent(name);
     for (const verified of [false, undefined]) {
       rerender(<Badge verified={verified} />);
-      expect(screen.queryByRole("img", { name: S.verified })).toBeNull();
+      expect(screen.queryByRole("img")).toBeNull();
     }
+  });
+
+  it("is gold for the app's team, and green for a kind it does not know", () => {
+    const { rerender } = render(<VerifiedBadge verified badge="staff" />);
+    expect(screen.getByRole("img", { name: S.badgeStaff })).toHaveClass("text-gold");
+    rerender(<VerifiedBadge verified badge="mayor" />);
+    expect(screen.getByRole("img", { name: S.badgeVerifiedUser })).toHaveClass("text-brand");
+    rerender(<VerifiedBadge verified={false} badge="staff" />);
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });
 
@@ -127,13 +136,13 @@ describe("FirmRow", () => {
   it("shows the ad tag and the firm badge from the API flags", () => {
     render(<FirmRow firm={{ ...firm, advertised: true, verified: true }} />);
     expect(screen.getByText(S.adTag)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: S.verified })).toHaveClass("text-brand");
+    expect(screen.getByRole("img", { name: S.badgeVerifiedFirm })).toHaveClass("text-brand");
   });
 
   it("shows neither without the flags", () => {
     render(<FirmRow firm={firm} />);
     expect(screen.queryByText(S.adTag)).toBeNull();
-    expect(screen.queryByRole("img", { name: S.verified })).toBeNull();
+    expect(screen.queryByRole("img", { name: S.badgeVerifiedFirm })).toBeNull();
   });
 });
 

@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FoodOrder, FoodOrderSummary } from "@/api/types";
 import { checkoutStore } from "@/lib/food/checkoutStore";
-import { DorfsysError, myOrders, order as fetchOrder } from "@/lib/food/dorfsys";
-import { MAX_GUEST_ORDERS, orderHistory, saveGuestOrder } from "@/lib/food/orderHistory";
+import { DorfsysError, claimOrders, myOrders, order as fetchOrder } from "@/lib/food/dorfsys";
+import { MAX_GUEST_ORDERS, openOrder, orderHistory, saveGuestOrder } from "@/lib/food/orderHistory";
 import { session } from "@/lib/session";
 import { testUser } from "../../helpers";
 
 vi.mock("@/lib/food/dorfsys", async (original) => ({
   ...(await original<typeof import("@/lib/food/dorfsys")>()),
+  claimOrders: vi.fn(),
   myOrders: vi.fn(),
   order: vi.fn(),
 }));
@@ -32,6 +33,7 @@ const storedTokens = () => checkoutStore.guestOrders().map((o) => o.tracking_tok
 beforeEach(() => {
   session.clear();
   localStorage.clear();
+  vi.mocked(claimOrders).mockReset().mockRejectedValue(new DorfsysError("offline"));
   vi.mocked(myOrders).mockReset();
   vi.mocked(fetchOrder).mockReset().mockRejectedValue(new DorfsysError("offline"));
 });
@@ -88,7 +90,7 @@ describe("a guest's order history", () => {
   it("does not bring back orders cleared while it asked", async () => {
     saveGuestOrder(summary("a"));
     vi.mocked(fetchOrder).mockImplementation(async () => {
-      checkoutStore.clearAll();
+      checkoutStore.saveGuestOrders([]);
       return answer({ status: "preparing" });
     });
     expect(await tokens()).toEqual([]);
@@ -105,11 +107,16 @@ describe("a guest's order history", () => {
     expect(storedTokens()).toEqual(["a"]);
   });
 
-  it("is cleared on sign-out, and unreadable storage is an empty list", () => {
-    saveGuestOrder(summary("a"));
-    session.signIn({ token: "t", user: testUser() });
-    session.clear();
-    expect(storedTokens()).toEqual([]);
+  it("asks again about a finished order of the last day when told to: DorfSys can undo a delivery", async () => {
+    saveGuestOrder(summary("old", { status: "delivered", created_at: new Date(Date.now() - 25 * HOUR).toISOString() }));
+    saveGuestOrder(summary("undone", { status: "delivered" }));
+    vi.mocked(fetchOrder).mockResolvedValue(answer({ status: "ready" }));
+    const { orders } = await orderHistory(null, { recent: true });
+    expect(vi.mocked(fetchOrder).mock.calls).toEqual([["undone"]]);
+    expect(orders.map((o) => o.status)).toEqual(["ready", "delivered"]);
+  });
+
+  it("is an empty list when storage is unreadable", () => {
     for (const bad of ["{bad", "{}", '[null, {"status": 1}]']) {
       localStorage.setItem("aghour.food.guestOrders", bad);
       expect(storedTokens()).toEqual([]);
@@ -117,7 +124,66 @@ describe("a guest's order history", () => {
   });
 });
 
-it("gives an account its own orders from DorfSys only", async () => {
+describe("signing in with orders placed as a guest (aghour#434)", () => {
+  const signIn = () => session.signIn({ token: "t", user: testUser() });
+  const accountHas = (...orders: FoodOrderSummary[]) =>
+    vi.mocked(myOrders).mockResolvedValue({ orders, next_before: null });
+
+  it("moves them to the account at once, and forgets every one sent", async () => {
+    saveGuestOrder(summary("a"));
+    saveGuestOrder(summary("b"));
+    vi.mocked(claimOrders).mockResolvedValue(["a"]);
+    signIn();
+    await vi.waitFor(() => expect(storedTokens()).toEqual([]));
+    expect(vi.mocked(claimOrders).mock.calls).toEqual([[["b", "a"]]]);
+  });
+
+  it("keeps and lists them, newest first, until DorfSys answers, and asks again next time", async () => {
+    saveGuestOrder(summary("guest", { created_at: new Date(Date.now() - 2 * HOUR).toISOString() }));
+    accountHas(summary("new"), summary("old", { created_at: new Date(Date.now() - 3 * HOUR).toISOString() }));
+    signIn();
+    expect(await tokens()).toEqual(["new", "guest", "old"]);
+    expect(storedTokens()).toEqual(["guest"]);
+    vi.mocked(claimOrders).mockResolvedValue(["guest"]);
+    accountHas(summary("guest"));
+    expect(await tokens()).toEqual(["guest"]);
+    expect(storedTokens()).toEqual([]);
+  });
+
+  it("claims once for everyone who asks meanwhile", async () => {
+    saveGuestOrder(summary("a"));
+    let answerClaim = (_: string[]) => {};
+    vi.mocked(claimOrders).mockImplementation(() => new Promise((r) => (answerClaim = r)));
+    accountHas(summary("a"));
+    signIn();
+    const listed = tokens();
+    vi.mocked(fetchOrder).mockResolvedValue(answer({ status: "ready" }));
+    const opened = openOrder("a");
+    expect(fetchOrder).not.toHaveBeenCalled();
+    answerClaim(["a"]);
+    expect(await listed).toEqual(["a"]);
+    expect((await opened).status).toBe("ready");
+    expect(claimOrders).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the unclaimed ones, and the contact that opens them, over a sign-out", async () => {
+    checkoutStore.saveGuestContact({ name: "منى", phone: "01001112223" });
+    saveGuestOrder(summary("a"));
+    signIn();
+    session.clear();
+    expect(storedTokens()).toEqual(["a"]);
+    expect(checkoutStore.guestContact()).not.toBeNull();
+  });
+});
+
+it("keeps a guest's row as new as the order just opened", async () => {
+  saveGuestOrder(summary("a"));
+  vi.mocked(fetchOrder).mockResolvedValue(answer({ status: "preparing" }));
+  await openOrder("a");
+  expect(checkoutStore.guestOrders()[0].status).toBe("preparing");
+});
+
+it("reads an account's later pages from DorfSys only", async () => {
   saveGuestOrder(summary("guest"));
   session.signIn({ token: "t", user: testUser() });
   const page = { orders: [summary("account")], next_before: "cursor" };

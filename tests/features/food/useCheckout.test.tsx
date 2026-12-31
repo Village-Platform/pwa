@@ -7,9 +7,14 @@ import { GUEST_ID, checkoutStore } from "@/lib/food/checkoutStore";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { placeOrder, restaurant, type PlaceOrderResult } from "@/lib/food/dorfsys";
 import { session } from "@/lib/session";
+import { track } from "@/lib/analytics";
 import { S } from "@/lib/strings";
 import { testUser } from "../../helpers";
 
+vi.mock("@/lib/analytics", async (original) => ({
+  ...(await original<typeof import("@/lib/analytics")>()),
+  track: vi.fn(),
+}));
 vi.mock("@/lib/food/dorfsys", async (original) => ({
   ...(await original<typeof import("@/lib/food/dorfsys")>()),
   placeOrder: vi.fn(),
@@ -93,12 +98,43 @@ describe("useCheckout", () => {
   it("checks the address before sending", async () => {
     const hook = open();
     await order(hook);
-    expect(hook.result.current.state.addressError).toBe(S.foodAddressRequired);
+    expect(hook.result.current.errors.address).toBe(S.foodAddressRequired);
     act(() => hook.result.current.setAddress("x".repeat(501)));
-    expect(hook.result.current.state.addressError).toBeNull();
+    // Said as it is typed, once tried.
+    expect(hook.result.current.errors.address).toBe(S.foodAddressTooLong);
     await order(hook);
-    expect(hook.result.current.state.addressError).toBe(S.foodAddressTooLong);
+    expect(hook.result.current.errors.address).toBe(S.foodAddressTooLong);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("shows nothing wrong before a tap, then jumps to the first field on every one", async () => {
+    const hook = open();
+    expect(hook.result.current.problems).toEqual([]);
+    expect(hook.result.current.mark("address")).toBe("plain");
+    await order(hook);
+    expect(hook.result.current.mark("address")).toBe("wrong");
+    const first = hook.result.current.state.jump;
+    await order(hook);
+    expect(hook.result.current.state.jump).toEqual({ field: "address", turn: first!.turn + 1 });
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    expect(hook.result.current.problems).toEqual([]);
+    expect(hook.result.current.mark("address")).toBe("done");
+  });
+
+  it("counts the checkout and the order, and never sends the tracking token", async () => {
+    vi.mocked(track).mockClear();
+    send.mockResolvedValueOnce({ kind: "ambiguous", message: S.foodOrderServerError });
+    send.mockResolvedValueOnce({ kind: "placed", trackingToken: "trk" });
+    const hook = open();
+    act(() => hook.result.current.setAddress("شارع المدرسة"));
+    await order(hook);
+    await order(hook);
+    const value = { restaurant_slug: "pizza", value: 120, currency: "EGP" };
+    expect(vi.mocked(track).mock.calls).toEqual([
+      ["begin_checkout", { ...value, guest: false }],
+      ["food_order_failed", { restaurant_slug: "pizza", reason: "unclear", code: undefined }],
+      ["purchase", { ...value, order_type: "delivery", guest: false }],
+    ]);
   });
 
   it("places the order: cart and pending cleared, address saved, order screen opened", async () => {
@@ -304,7 +340,7 @@ describe("useCheckout", () => {
       fillFrom(["delivery", "pickup"]);
       const hook = open();
       await order(hook);
-      expect(hook.result.current.state.addressError).toBe(S.foodAddressRequired);
+      expect(hook.result.current.errors.address).toBe(S.foodAddressRequired);
       act(() => hook.result.current.setAddress("شارع المدرسة"));
       await order(hook);
       expect(send.mock.calls[0][1]).toMatchObject({ order_type: "delivery", delivery_address: "شارع المدرسة" });
@@ -413,11 +449,12 @@ describe("paying (pwa#65)", () => {
     expect(body().payment_method).toBe("instapay");
   });
 
-  it("places nothing where every method is unknown", async () => {
+  it("says so and goes there on a tap where every method is unknown", async () => {
     const hook = await openPaying([]);
     await order(hook);
     expect(send).not.toHaveBeenCalled();
-    expect(hook.result.current.state.placing).toBe(false);
+    expect(hook.result.current.state).toMatchObject({ placing: false, jump: { field: "payment" } });
+    expect(hook.result.current.problems).toEqual([{ field: "payment", message: S.foodPaymentNone }]);
   });
 
   it("keeps the method and the key on a retry, here and in a checkout opened later", async () => {
@@ -535,19 +572,19 @@ describe("useCheckout for a guest (backend#372)", () => {
     expect(hook.result.current.guest).toBe(true);
     act(() => hook.result.current.setAddress("شارع المدرسة"));
     await order(hook);
-    expect(hook.result.current.state).toMatchObject({
-      guestNameError: S.errorNameRequired,
-      guestPhoneError: S.errorPhoneInvalid,
+    expect(hook.result.current.errors).toMatchObject({
+      name: S.errorNameRequired,
+      phone: S.foodGuestPhoneRequired,
     });
     act(() => hook.result.current.setGuestName("x".repeat(121)));
     await order(hook);
-    expect(hook.result.current.state.guestNameError).toBe(S.foodGuestNameTooLong);
+    expect(hook.result.current.errors.name).toBe(S.foodGuestNameTooLong);
     expect(send).not.toHaveBeenCalled();
     act(() => {
       hook.result.current.setGuestName("  منى  أحمد ");
       hook.result.current.setGuestPhone("+20 100 111 2223");
     });
-    expect(hook.result.current.state.guestPhoneError).toBeNull();
+    expect(hook.result.current.errors.phone).toBeNull();
     await order(hook);
     expect(send).toHaveBeenCalledTimes(1);
     expect(checkoutStore.guestContact()).toEqual({ name: "منى أحمد", phone: "01001112223" });
@@ -590,7 +627,7 @@ describe("useCheckout for a guest (backend#372)", () => {
     const first = open();
     act(() => first.result.current.setOrderType("pickup"));
     await order(first);
-    expect(first.result.current.state).toMatchObject({ addressError: null, guestNameError: S.errorNameRequired });
+    expect(first.result.current.errors).toMatchObject({ address: null, name: S.errorNameRequired });
     expect(send).not.toHaveBeenCalled();
     act(() => {
       first.result.current.setGuestName("منى");
@@ -618,10 +655,11 @@ describe("useCheckout for a guest (backend#372)", () => {
     });
     const hook = ready();
     await order(hook);
-    expect(hook.result.current.state).toMatchObject({ guestPhoneError: "الرقم غلط", error: null });
+    expect(hook.result.current.errors.phone).toBe("الرقم غلط");
+    expect(hook.result.current.state).toMatchObject({ error: null, jump: { field: "phone" } });
     send.mockResolvedValueOnce(rejected({ fields: ["phone"], message: "رقم الموبايل غلط" }));
     await order(hook);
-    expect(hook.result.current.state.guestPhoneError).toBe("رقم الموبايل غلط");
+    expect(hook.result.current.errors.phone).toBe("رقم الموبايل غلط");
     expect(events.onEditPhone).not.toHaveBeenCalled();
   });
 
@@ -629,10 +667,14 @@ describe("useCheckout for a guest (backend#372)", () => {
     send.mockResolvedValueOnce(rejected({ code: "rate_limited", message: "استنى", retryAfterSeconds: 60 }));
     const hook = ready();
     await order(hook);
-    expect(hook.result.current.state).toMatchObject({ error: S.foodGuestWaiting, retryAfterSeconds: null });
+    expect(hook.result.current.state).toMatchObject({
+      error: S.foodGuestWaiting,
+      guestWaiting: true,
+      retryAfterSeconds: null,
+    });
     // The daily cap is a long wait: DorfSys's message and the countdown, as for anyone.
     send.mockResolvedValueOnce(rejected({ code: "rate_limited", message: "بكرة", retryAfterSeconds: 36000 }));
     await order(hook);
-    expect(hook.result.current.state).toMatchObject({ error: "بكرة", retryAfterSeconds: 36000 });
+    expect(hook.result.current.state).toMatchObject({ error: "بكرة", guestWaiting: false, retryAfterSeconds: 36000 });
   });
 });

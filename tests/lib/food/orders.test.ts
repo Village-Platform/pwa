@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { __setAppConfigForTest } from "@/lib/appConfig";
-import { DorfsysError, cancelOrder, myOrders, order, tracking } from "@/lib/food/dorfsys";
+import { DorfsysError, cancelOrder, claimOrders, myOrders, order, tracking } from "@/lib/food/dorfsys";
 import { invalidateDorfsysToken } from "@/lib/food/token";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
@@ -155,13 +155,54 @@ describe("one order", () => {
       driver: { first_name: "محمود" },
       position: { lat: 30, lng: 31, recorded_at: null },
       distance_m: 420,
+      route: [],
+      route_distance_m: null,
+      estimated_arrival: null,
     });
     expect(String(dorfsysCalls()[0][0])).toBe(`${BASE}/aghour/orders/trk/tracking`);
+  });
+
+  it("reads the route and the arrival, and drops either when a part of it can't be read", async () => {
+    const at = "2026-12-18T10:20:00Z";
+    const arrival = { at, from: at, to: at };
+    const answer = (over: object) =>
+      json(200, { data: { status: "out_for_delivery", driver: null, position: null, ...over } });
+    const route = [
+      [30.1, 31.1],
+      [30.2, 31.2],
+    ];
+    serve(
+      answer({ route, route_distance_m: 900, estimated_arrival: arrival }),
+      answer({ route: [...route, [30.3]], estimated_arrival: { ...arrival, to: "soon" } }),
+      answer({ route: route.slice(1) }),
+    );
+    expect(await tracking("trk")).toMatchObject({
+      route: [
+        { lat: 30.1, lng: 31.1 },
+        { lat: 30.2, lng: 31.2 },
+      ],
+      route_distance_m: 900,
+      estimated_arrival: arrival,
+    });
+    // Never a line with a gap: it would cut over the houses.
+    expect(await tracking("trk")).toMatchObject({ route: [], estimated_arrival: null });
+    expect(await tracking("trk")).toMatchObject({ route: [] });
   });
 
   it("reads a tracking answer with no fix as no position", async () => {
     serve(json(200, { data: { status: "out_for_delivery", driver: null, position: null } }));
     expect(await tracking("trk")).toMatchObject({ position: null, driver: null, distance_m: null });
+  });
+});
+
+describe("claimOrders", () => {
+  it("sends the guest's tokens and answers the ones the account now has", async () => {
+    serve(json(200, { claimed: ["a", 7] }));
+    expect(await claimOrders(["a", "b"])).toEqual(["a"]);
+    const { url, init } = lastDorfsys();
+    expect(url.href).toBe(`${BASE}/aghour/me/orders/claim`);
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ tracking_tokens: ["a", "b"] });
   });
 });
 

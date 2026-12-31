@@ -130,13 +130,16 @@ describe("map styles", () => {
   });
 
   it("relabels the other styles without adding imagery", () => {
-    expect(transformMapStyle("streets", STYLE)).toEqual(withArabicLabels(STYLE));
-    expect(transformMapStyle("dark", STYLE)).toEqual(withArabicLabels(STYLE, true));
+    expect(transformMapStyle("light", STYLE)).toEqual(withArabicLabels(STYLE));
+    // Our own style is already in Arabic, in its own colours.
+    for (const own of ["streets", "dark"] as const) expect(transformMapStyle(own, STYLE)).toBe(STYLE);
     expect(transformMapStyle("light", STYLE).layers).toHaveLength(5);
   });
 
   it("credits Esri as well under the imagery", () => {
-    expect(mapAttribution("streets")).toBe("© OpenStreetMap contributors");
+    expect(mapAttribution("light")).toBe("© OpenStreetMap contributors");
+    for (const own of ["streets", "dark"] as const)
+      expect(mapAttribution(own)).toBe("© OpenStreetMap contributors · © Overture Maps Foundation");
     expect(mapAttribution("satellite")).toBe("© Esri, Maxar, Earthstar Geographics · © OpenStreetMap contributors");
   });
 

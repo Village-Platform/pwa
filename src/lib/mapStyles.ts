@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
+import type { StyleSpecification } from "maplibre-gl";
 import { S } from "./strings";
+import { villageMapStyle } from "./villageMapStyle";
 
-// The looks a map can take, like Android's ui/components/MapStyles.kt. Streets, light and dark are
-// OpenStreetMap data drawn from OpenFreeMap styles (free, no key). Satellite is Esri World Imagery
+// The looks a map can take, like Android's ui/components/MapStyles.kt. Streets and dark are our own style
+// (villageMapStyle.ts) over OpenFreeMap's tiles; light is OpenFreeMap's own (free, no key). Satellite is Esri World Imagery
 // (public tile service, no key) under the streets style's Arabic place and road names. Credit
 // `mapAttribution(style)` wherever a map shows.
 
@@ -14,17 +16,21 @@ const FILE: Record<MapStyle, string> = { streets: "liberty", light: "positron", 
 
 /** The credits a map in this style must show (OpenStreetMap's ODbL, and Esri's for the imagery). */
 export const mapAttribution = (style: MapStyle) =>
-  style === "satellite" ? S.mapAttributionSatellite : S.mapAttribution;
+  style === "satellite" ? S.mapAttributionSatellite : style === "light" ? S.mapAttribution : S.mapAttributionVillage;
 
-/**
- * The style document's URL. `base` is a folder of OpenFreeMap-compatible styles (VITE_MAP_STYLES_URL,
- * OpenFreeMap's public server by default), so a self-hosted copy can take over without a code change.
- */
-export function mapStyleUrl(
-  style: MapStyle,
-  base: string = import.meta.env.VITE_MAP_STYLES_URL || "https://tiles.openfreemap.org/styles",
-) {
+/** A folder of OpenFreeMap-compatible styles, so a self-hosted copy can take over without a code change. */
+const stylesBase = (): string => import.meta.env.VITE_MAP_STYLES_URL || "https://tiles.openfreemap.org/styles";
+
+/** The OpenFreeMap style document's URL. */
+export function mapStyleUrl(style: MapStyle, base: string = stylesBase()) {
   return `${base.replace(/\/+$/, "")}/${FILE[style]}`;
+}
+
+/** What MapLibre loads for a style: our own document for streets and dark, else OpenFreeMap's URL. */
+export function mapStyleSource(style: MapStyle, base: string = stylesBase()): string | StyleSpecification {
+  if (style === "streets") return villageMapStyle("day", base);
+  if (style === "dark") return villageMapStyle("night", base);
+  return mapStyleUrl(style, base);
 }
 
 /** The saved choice if it is still a style; otherwise the default, which follows the app's theme. */
@@ -98,11 +104,12 @@ export function withSatelliteImagery<T>(style: T): T {
 }
 
 /**
- * What every style the app loads goes through: Arabic names first; on the dark style and over the
- * imagery, bright names on a dark halo.
+ * What every style the app loads goes through: Arabic names first; over the imagery, bright names on a
+ * dark halo. Our own style (streets, dark) is already as it should be.
  */
 export function transformMapStyle<T>(style: MapStyle, next: T): T {
-  const relabelled = withArabicLabels(next, style === "dark" || style === "satellite");
+  if (style === "streets" || style === "dark") return next;
+  const relabelled = withArabicLabels(next, style === "satellite");
   return style === "satellite" ? withSatelliteImagery(relabelled) : relabelled;
 }
 

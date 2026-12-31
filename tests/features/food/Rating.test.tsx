@@ -93,7 +93,7 @@ const noCard = () => {
   expect(screen.queryByText(S.foodRateFood)).toBeNull();
   expect(screen.queryByRole("button", { name: S.foodRate })).toBeNull();
 };
-const loaded = () => screen.findByText(S.foodOrderItems);
+const loaded = () => screen.findByText(S.foodTrackDetailsShow);
 
 async function openOrder(state?: object) {
   openAt(state ? { pathname: "/food/orders/trk", state } : "/food/orders/trk");
@@ -214,7 +214,7 @@ describe("rating a delivered order", () => {
     rate(S.foodRateFood, 5);
     fireEvent.click(button(S.foodRateSend));
     await waitFor(noCard);
-    expect(screen.getByText(S.foodOrderItems)).toBeInTheDocument();
+    expect(screen.getByText(S.foodTrackDetailsShow)).toBeInTheDocument();
   });
 
   it("folds to one line with «مش دلوقتي», and stays folded on this device", async () => {

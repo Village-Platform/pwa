@@ -64,7 +64,7 @@ describe("news feed", () => {
     renderNews();
     const post = await screen.findByTestId("feed-post");
     expect(within(post).getByText("سعيد")).toBeInTheDocument();
-    expect(within(post).getByRole("img", { name: S.verified })).toBeInTheDocument();
+    expect(within(post).getByRole("img", { name: S.badgeVerifiedUser })).toBeInTheDocument();
     expect(within(post).getByText("2026/01/01")).toBeInTheDocument();
     expect(within(post).getByText(POST.body)).toBeInTheDocument();
     expect(within(post).getByTestId("post-images").querySelector('img[src$="/abc/a.jpg"]')).not.toBeNull();

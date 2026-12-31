@@ -79,6 +79,28 @@ export default defineConfig({
             },
           },
           {
+            // The village's buildings (870 KB), drawn under our own map styles: not downloaded at install, only
+            // by those who open a map. The last copy at once, refreshed in the background.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith("/map/aghour-buildings.geojson"),
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "map-buildings",
+              expiration: { maxEntries: 1 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
+            // What the tiles are and where they live now: OpenFreeMap changes their address with each week's
+            // map, so a copy kept for a month would ask for tiles that are gone. Must come before the tiles rule.
+            urlPattern: ({ url }) => url.hostname === "tiles.openfreemap.org" && url.pathname === "/planet",
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "map-tilejson",
+              expiration: { maxEntries: 1 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+          {
             // Map styles (OpenFreeMap liberty / positron / dark): the last copy at once, refreshed in the
             // background, like Android's style disk cache. Must come before the tiles rule.
             urlPattern: ({ url }) => url.hostname === "tiles.openfreemap.org" && url.pathname.startsWith("/styles/"),

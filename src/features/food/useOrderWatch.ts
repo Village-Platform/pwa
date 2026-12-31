@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
 import type { FoodOrder, FoodPosition, FoodRating, FoodTracking } from "../../api/types";
-import {
-  CODE_NOT_CANCELLABLE,
-  CODE_NOT_FOUND,
-  cancelOrder,
-  order as fetchOrder,
-  tracking,
-} from "../../lib/food/dorfsys";
+import { CODE_NOT_CANCELLABLE, CODE_NOT_FOUND, cancelOrder, tracking } from "../../lib/food/dorfsys";
+import { openOrder } from "../../lib/food/orderHistory";
 import { onFoodOrderUpdate } from "../../lib/food/orderUpdates";
 import { hasDriver, isFinal } from "../../lib/food/status";
 import { S } from "../../lib/strings";
@@ -51,7 +46,8 @@ const errorCode = (e: unknown) => (e instanceof ApiError ? e.code : null);
 
 /**
  * One order's live status (Android FoodOrderViewModel). While the page is visible: a fetch at once, then
- * every 20 s until the order is final or not found; coming back to the page fetches again. A push for
+ * every 20 s until the order is final or not found; coming back to the page fetches again. Any answer that is
+ * not final starts the polling again: DorfSys can undo a delivery marked by mistake (aghour#430). A push for
  * this order refreshes it at once, final or not. One request at a time: a poll skips while one is out,
  * a push waits its turn (the one in flight may have left before the change it reports). A failing poll
  * never replaces an order on screen with an error.
@@ -75,6 +71,7 @@ export function useOrderWatch(token: string) {
   const inFlight = useRef<Promise<void> | null>(null);
   // Final or not found: polling stops. Set with the answer, before React renders it.
   const stopped = useRef(false);
+  const schedule = useRef<() => void>(() => {});
   const update = useCallback(
     (patch: (s: OrderWatchState) => Partial<OrderWatchState>) => setState((s) => ({ ...s, ...patch(s) })),
     [],
@@ -86,7 +83,7 @@ export function useOrderWatch(token: string) {
         if (!wait) return;
         await inFlight.current;
       }
-      const run = fetchOrder(token).then(
+      const run = openOrder(token).then(
         (order) => {
           stopped.current = isFinal(order.status);
           update(() => ({ order, loading: false, error: null, notFound: false }));
@@ -107,6 +104,7 @@ export function useOrderWatch(token: string) {
         await run;
       } finally {
         if (inFlight.current === run) inFlight.current = null;
+        schedule.current();
       }
     },
     [token, update],
@@ -116,21 +114,19 @@ export function useOrderWatch(token: string) {
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const schedule = () => {
+    schedule.current = () => {
       clearTimeout(timer);
       if (alive && visibleNow() && !stopped.current) timer = setTimeout(tick, POLL_MS);
     };
     const tick = async () => {
       await refresh();
-      schedule();
+      // Also when it skipped: one was already out.
+      schedule.current();
     };
     const onVisibility = () => (visibleNow() ? tick() : clearTimeout(timer));
     if (visibleNow()) tick();
     document.addEventListener("visibilitychange", onVisibility);
-    const off = onFoodOrderUpdate(token, async () => {
-      await refresh(true);
-      schedule();
-    });
+    const off = onFoodOrderUpdate(token, () => refresh(true));
     return () => {
       alive = false;
       clearTimeout(timer);

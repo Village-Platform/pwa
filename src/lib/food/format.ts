@@ -12,7 +12,7 @@ export function retryAfterText(seconds: number | null | undefined): string | nul
 }
 
 /**
- * How far the driver is (Android DriverMapCard.distanceText): under a kilometre in metres rounded to
+ * How far the driver is (Android FoodOrderScreen.distanceText): under a kilometre in metres rounded to
  * 10, else kilometres with one decimal ("1.0" → "1"), the Arabic decimal separator and Arabic digits.
  */
 export function distanceText(meters: number): string {

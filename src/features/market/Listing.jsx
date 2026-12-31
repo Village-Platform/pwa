@@ -341,7 +341,7 @@ function SellerCard({ seller, onClick }) {
             <p dir="auto" className="font-bold truncate">
               {seller.first_name}
             </p>
-            <VerifiedBadge verified={seller.verified} />
+            <VerifiedBadge verified={seller.verified} badge={seller.badge} />
           </div>
           <p className="text-[13px] text-muted">{details}</p>
           <p className="text-sm text-brand">{S.viewProfile}</p>

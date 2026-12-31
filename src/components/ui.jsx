@@ -125,26 +125,35 @@ export function Badge({ children, tone = "green", icon }) {
 }
 
 /**
- * The verified check beside a person's name: an icon only, gold (Android `VerifiedBadge`). Pass the
- * API's `verified` flag (a super admin's grant, backend #236); `undefined` from an older API renders
- * nothing.
+ * The check beside a person's name (Android `VerifiedBadge`): gold for the app's team, green for anyone else
+ * the API's `verified` flag says (a super admin's grant, backend #236). `badge` says which; an API without
+ * it, or a kind this version does not know, still gets the green one. No flag, no badge.
  */
-export function VerifiedBadge({ verified, size = 16 }) {
+export function VerifiedBadge({ verified, badge, size = 16 }) {
+  if (verified !== true) return null;
+  const staff = badge === "staff";
+  return (
+    <NameBadge
+      icon="verified"
+      label={staff ? S.badgeStaff : S.badgeVerifiedUser}
+      className={staff ? "text-gold" : "text-brand"}
+      size={size}
+    />
+  );
+}
+
+/** A shield beside a place's name, so it is not taken for a person's (Android `FirmVerifiedBadge`). */
+export function FirmVerifiedBadge({ verified, size = 16 }) {
   return verified === true ? (
-    <span role="img" aria-label={S.verified} title={S.verified} className="inline-flex shrink-0 text-gold">
-      <Icon name="verified" size={size} />
-    </span>
+    <NameBadge icon="verifiedUser" label={S.badgeVerifiedFirm} className="text-brand" size={size} />
   ) : null;
 }
 
-/** The same check beside a place's name, in brand green (Android `FirmVerifiedBadge`, `Firm.verified`). */
-export function FirmVerifiedBadge({ verified, size = 16 }) {
-  return verified === true ? (
-    <span role="img" aria-label={S.verified} title={S.verified} className="inline-flex shrink-0 text-brand">
-      <Icon name="verified" size={size} />
-    </span>
-  ) : null;
-}
+const NameBadge = ({ icon, label, className, size }) => (
+  <span role="img" aria-label={label} title={label} className={`inline-flex shrink-0 ${className}`}>
+    <Icon name={icon} size={size} />
+  </span>
+);
 
 /** The light end of the ad's gold: the label's sheen and the ad card's border (Android AdGoldLight). */
 export const AD_GOLD_LIGHT = "#E9C46A";

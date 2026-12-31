@@ -333,7 +333,7 @@ function OwnerCard({ owner, onClick }) {
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 min-w-0">
               <p className="font-bold truncate">{owner.name}</p>
-              <VerifiedBadge verified={owner.verified} />
+              <VerifiedBadge verified={owner.verified} badge={owner.badge} />
             </div>
             <p className="text-sm text-brand">{S.viewProfile}</p>
           </div>

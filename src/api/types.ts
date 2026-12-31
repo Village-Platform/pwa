@@ -47,6 +47,8 @@ export interface User {
   created_at?: string;
   /** Granted by a super admin only (backend #236). Missing on older API versions: treat as false. */
   verified?: boolean;
+  /** Which badge: "staff" or "verified"; null without one, missing on older API versions. */
+  badge?: string | null;
   /** The profile picture, relative to the API host (`assetUrl`). Null without one. */
   avatar_url?: string | null;
 }
@@ -58,6 +60,8 @@ export interface PublicUser {
   avatar_url?: string | null;
   /** Granted by a super admin only (backend #236). Missing on older API versions: treat as false. */
   verified?: boolean;
+  /** Which badge: "staff" or "verified"; null without one, missing on older API versions. */
+  badge?: string | null;
 }
 
 /** One person on `GET /articles/:id/reactions`, newest first. */
@@ -561,6 +565,7 @@ export interface ListingDetails extends Listing {
     id: number;
     first_name: string | null;
     verified: boolean;
+    badge?: string | null;
     member_since: string | null;
     active_listings_count: number;
   } | null;
@@ -936,6 +941,22 @@ export interface FoodOrder {
   payment_received_at: string | null;
   /** What is left to pay in cash. */
   cash_due_cents: number;
+  /** Where the restaurant is. Null without a pin, or from a DorfSys that doesn't send it. */
+  restaurant: FoodPlace | null;
+  /** When a delivery should arrive; null for pickup and whenever DorfSys has nothing to base it on. */
+  estimated_arrival: FoodArrival | null;
+}
+
+export interface FoodPlace {
+  lat: number;
+  lng: number;
+}
+
+/** The likely time, and the window to promise: an estimate that moves. */
+export interface FoodArrival {
+  at: string;
+  from: string;
+  to: string;
 }
 
 /** GET aghour/orders/{token}/tracking (inside `data`): only while the order is out for delivery. */
@@ -947,6 +968,11 @@ export interface FoodTracking {
   position: FoodPosition | null;
   /** Straight line to the delivery pin; null without a pin or a position. */
   distance_m: number | null;
+  /** The way ahead along the streets; empty when there is no line to draw (never a straight one). */
+  route: FoodPlace[];
+  route_distance_m: number | null;
+  /** As on the order, and fresher. */
+  estimated_arrival: FoodArrival | null;
 }
 
 export interface FoodPosition {

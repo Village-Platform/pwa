@@ -29,6 +29,15 @@ export function timelineSteps(order: Pick<FoodOrder, "steps" | "order_type">): s
   );
 }
 
+/**
+ * When the order reached `step`, or null. DorfSys can undo a delivery marked by mistake and keeps the old
+ * "delivered" time (aghour#430), so a step after the current status is not reached, whatever its time says.
+ */
+export function reachedAt(order: Pick<FoodOrder, "steps" | "status">, step: string): string | null {
+  const now = STEPS.indexOf(order.status);
+  return now >= 0 && STEPS.indexOf(step) > now ? null : (order.steps[step] ?? null);
+}
+
 /** DorfSys cancels a `pending` order the restaurant has not answered after this long (`expired`). */
 export const PENDING_EXPIRY_SECONDS = 10 * 60;
 
@@ -68,32 +77,6 @@ export const statusHint = (status: string, type?: FoodOrderType | null): string 
 /** Why an order was cancelled; a reason DorfSys adds later falls back to the generic sentence. */
 export const cancelReasonText = (reason: string | null | undefined) =>
   reason && Object.hasOwn(S.foodCancelReason, reason) ? S.foodCancelReason[reason] : S.foodCancelGeneric;
-
-/** The status card's hint: the cancel reason for a cancelled order, else the status's own line. */
-export const orderHint = (order: {
-  status: string;
-  cancel_reason: string | null;
-  order_type?: FoodOrderType | null;
-}) => (order.status === CANCELLED ? cancelReasonText(order.cancel_reason) : statusHint(order.status, order.order_type));
-
-/**
- * The status card's icon and its colour class: gold while waiting on the restaurant, brand on its way,
- * ok when delivered, muted when cancelled (never red).
- */
-export function statusIcon(status: string): { icon: string; className: string } {
-  switch (status) {
-    case PENDING:
-      return { icon: "hourglass", className: "text-gold" };
-    case OUT_FOR_DELIVERY:
-      return { icon: "delivery", className: "text-brand" };
-    case DELIVERED:
-      return { icon: "checkCircleOutline", className: "text-ok" };
-    case CANCELLED:
-      return { icon: "cancel", className: "text-muted" };
-    default:
-      return { icon: "restaurant", className: "text-brand" };
-  }
-}
 
 /** A driver is on the way, so there is something to follow on the map. Never for pickup. */
 export const hasDriver = (order: Pick<FoodOrder, "status" | "order_type">): boolean =>

@@ -8,9 +8,11 @@
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();
 let listening = false;
+/** Stands for every order. No tracking token is empty. */
+const ANY = "";
 
 export function emitFoodOrderUpdate(token: string) {
-  listeners.get(token)?.forEach((l) => l());
+  for (const key of [token, ANY]) listeners.get(key)?.forEach((l) => l());
 }
 
 function listen() {
@@ -33,3 +35,6 @@ export function onFoodOrderUpdate(token: string, cb: Listener) {
     if (!set.size) listeners.delete(token);
   };
 }
+
+/** Calls `cb` whenever a push names any order (Home's card). Returns the unsubscribe function. */
+export const onAnyFoodOrderUpdate = (cb: Listener) => onFoodOrderUpdate(ANY, cb);

@@ -153,7 +153,7 @@ export default function ReactionsSheet({
                 <span dir="auto" className="truncate font-semibold">
                   {user.name}
                 </span>
-                <VerifiedBadge verified={user.verified} />
+                <VerifiedBadge verified={user.verified} badge={user.badge} />
               </span>
               <span
                 role="img"

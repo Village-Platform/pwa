@@ -111,7 +111,7 @@ function ProfileBody({ profile, onBack }) {
           <h1 dir="auto" className="text-2xl font-extrabold truncate">
             {profile.name}
           </h1>
-          <VerifiedBadge verified={profile.verified} />
+          <VerifiedBadge verified={profile.verified} badge={profile.badge} />
         </div>
         {profile.joined_at && <p className="text-sm text-muted">{S.joinedOn(formatDate(profile.joined_at))}</p>}
         {tabs.length > 0 && (

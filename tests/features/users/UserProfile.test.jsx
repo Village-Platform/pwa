@@ -81,7 +81,7 @@ describe("UserProfile", () => {
     serve();
     open();
     expect(await screen.findByRole("heading", { name: "سعيد" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: S.verified })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: S.badgeVerifiedUser })).toBeInTheDocument();
     expect(screen.getByText(S.joinedOn("2024/03/05"))).toBeInTheDocument();
     expect(screen.getByText("١")).toBeInTheDocument();
   });

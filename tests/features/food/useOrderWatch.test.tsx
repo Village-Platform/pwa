@@ -31,6 +31,8 @@ const anOrder = (status: string, over: Partial<FoodOrder> = {}): FoodOrder => ({
   transfer_cents: 0,
   payment_received_at: null,
   cash_due_cents: 0,
+  restaurant: null,
+  estimated_arrival: null,
   ...over,
 });
 const fix = (lat: number): FoodTracking => ({
@@ -38,6 +40,9 @@ const fix = (lat: number): FoodTracking => ({
   driver: { first_name: "محمود" },
   position: { lat, lng: 31, recorded_at: null },
   distance_m: 300,
+  route: [],
+  route_distance_m: null,
+  estimated_arrival: null,
 });
 const notFound = () => new ApiError("مش موجود", { status: 404, code: "not_found" });
 
@@ -73,6 +78,18 @@ describe("useOrderWatch", () => {
     expect(result.current.order?.status).toBe("delivered");
     await advance(POLL_MS * 3);
     expect(api.order).toHaveBeenCalledTimes(2);
+  });
+
+  it("polls again when a delivery marked by mistake is undone (aghour#430)", async () => {
+    api.order.mockResolvedValueOnce(anOrder("delivered")).mockResolvedValue(anOrder("ready"));
+    const { result } = renderHook(() => useOrderWatch("trk"));
+    await flush();
+    await advance(POLL_MS * 2);
+    expect(api.order).toHaveBeenCalledTimes(1);
+    await act(() => result.current.refresh());
+    expect(result.current.order?.status).toBe("ready");
+    await advance(POLL_MS);
+    expect(api.order).toHaveBeenCalledTimes(3);
   });
 
   it("does not poll while hidden, and fetches at once when shown again", async () => {

@@ -18,7 +18,7 @@ describe("MapPickerDialog", () => {
 
   it("opens on Aghour without a point", () => {
     render(<MapPickerDialog initial={null} onConfirm={() => {}} onDismiss={() => {}} />);
-    expect(screen.getByText("30.360100, 31.217300")).toBeInTheDocument();
+    expect(screen.getByText("30.299200, 31.149100")).toBeInTheDocument();
   });
 
   it("closes with the close button (through the history entry it added)", async () => {

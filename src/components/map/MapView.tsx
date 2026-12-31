@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { loadMapLibre, type MapLibre } from "../../lib/maplibre";
-import { mapStyleUrl, satelliteOnlyStyle, transformMapStyle, useMapStyle, type MapStyle } from "../../lib/mapStyles";
+import { mapStyleSource, satelliteOnlyStyle, transformMapStyle, useMapStyle, type MapStyle } from "../../lib/mapStyles";
 import type { LatLng } from "../../lib/coordinates";
 import { MarkerLayer } from "./markers";
 import { S } from "../../lib/strings";
@@ -27,7 +27,7 @@ type Props = {
 /** How long the first draw may take before the map is reported as unavailable. */
 const LOAD_TIMEOUT_MS = 15_000;
 
-/** Every style the app loads is relabelled in Arabic (lib/mapStyles transformMapStyle). */
+/** Every style the app loads from OpenFreeMap is relabelled in Arabic (lib/mapStyles transformMapStyle). */
 const relabel = (style: MapStyle) => (_prev: unknown, next: StyleSpecification) => transformMapStyle(style, next);
 
 /**
@@ -60,7 +60,7 @@ export default function MapView({ center, zoom, interactive = true, onReady, fal
         if (cancelled || !container.current) return;
         map = new lib.Map({
           container: container.current,
-          style: mapStyleUrl(style),
+          style: mapStyleSource(style),
           transformStyle: relabel(style),
           center: [center.lng, center.lat],
           zoom,
@@ -124,7 +124,8 @@ export default function MapView({ center, zoom, interactive = true, onReady, fal
     if (!map || shownStyle.current === style) return;
     shownStyle.current = style;
     styleArrived.current = false;
-    map.setStyle(mapStyleUrl(style), { transformStyle: relabel(style) });
+    // Whole, not patched: a patch keeps no layers a screen drew itself, and never says "style.load".
+    map.setStyle(mapStyleSource(style), { transformStyle: relabel(style), diff: false });
   }, [style]);
 
   return (

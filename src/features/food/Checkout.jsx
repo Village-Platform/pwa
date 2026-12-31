@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
 import {
@@ -11,9 +11,11 @@ import {
   TextArea,
 } from "../../components/ui.jsx";
 import { itemCount, lineDetails, lineKey, lineTotalCents, totalCents } from "../../lib/food/cart";
+import { FIELD_LABEL } from "../../lib/food/checkoutProblems";
 import { PICKUP } from "../../lib/food/orderType";
 import { retryAfterText } from "../../lib/food/format";
 import { arabicNumber, egp } from "../../lib/format";
+import { prefersReducedMotion } from "../../lib/motion";
 import { S } from "../../lib/strings";
 import DeliveryPin from "./DeliveryPin.jsx";
 import { MoneyBack, PaymentChoice, PaymentNote, TransferDetails } from "./Payment.jsx";
@@ -29,6 +31,9 @@ export const orderPath = (token) => `/food/orders/${encodeURIComponent(token)}`;
  * takes them from the DorfSys token), notes, and the order. A guest types a name and phone instead
  * while guests may order (backend#372); otherwise a guest is sent to sign in first. Signing out here
  * goes back to the cart.
+ *
+ * The button always answers a tap: when something is missing the screen goes to the first such field, and a
+ * bar over the button names the rest.
  */
 export default function Checkout() {
   const nav = useNavigate();
@@ -39,7 +44,8 @@ export default function Checkout() {
     onBackToCart: () => nav("/food/cart", { replace: true }),
     onEditPhone: () => nav("/edit-profile"),
   });
-  const { state, user, guest, cart, orderType } = co;
+  const { state, user, guest, cart, orderType, errors } = co;
+  const form = useJump(state.jump);
   // Without pickup there is nothing to choose, and checkout is as it always was.
   const offersPickup = !!cart?.orderTypes?.includes(PICKUP);
   const [hadUser] = useState(!!user);
@@ -56,8 +62,11 @@ export default function Checkout() {
   const message = state.error && [state.error, retryAfterText(state.retryAfterSeconds)].filter(Boolean).join(" ");
 
   return (
-    // The bar at the bottom is taller with what to do about the money: leave room to scroll past it.
-    <div className={`compose-text ${state.moneyHelp ? "pb-96" : "pb-44"}`}>
+    // The bar at the bottom is taller with what to fix or do about the money: leave room to scroll past it.
+    <div
+      ref={form}
+      className={`compose-text ${state.moneyHelp ? "pb-96" : co.problems.length || state.guestWaiting ? "pb-72" : "pb-44"}`}
+    >
       <ScreenTitle title={S.foodCheckout} subtitle={cart ? S.foodCartFrom(cart.restaurantName) : null} />
       {!cart ? (
         <MessageBox text={S.foodCartGone} />
@@ -81,17 +90,19 @@ export default function Checkout() {
               </>
             ) : (
               <>
-                <CheckoutSection icon="place" title={S.foodWhereTo} />
-                <TextArea
-                  label={S.foodAddress}
-                  placeholder={S.foodAddressHint}
-                  rows={3}
-                  style={FIELD_LINE}
-                  value={state.address}
-                  readOnly={!editable}
-                  onChange={(e) => co.setAddress(e.target.value)}
-                  error={state.addressError}
-                />
+                <CheckoutSection icon="place" title={S.foodWhereTo} mark={co.mark("address")} />
+                <div data-field="address">
+                  <TextArea
+                    label={S.foodAddress}
+                    placeholder={S.foodAddressHint}
+                    rows={3}
+                    style={FIELD_LINE}
+                    value={state.address}
+                    readOnly={!editable}
+                    onChange={(e) => co.setAddress(e.target.value)}
+                    error={errors.address}
+                  />
+                </div>
                 <DeliveryPin
                   lat={state.lat}
                   lng={state.lng}
@@ -102,7 +113,7 @@ export default function Checkout() {
               </>
             )}
 
-            <CheckoutSection icon="person" title={S.foodYourDetails} />
+            <CheckoutSection icon="person" title={S.foodYourDetails} mark={user ? "plain" : co.mark("name", "phone")} />
             {!user ? (
               <GuestDetails
                 co={co}
@@ -168,13 +179,21 @@ export default function Checkout() {
 
             {/* Last, under the total it is about. A restaurant that sends no methods is paid as before. */}
             {state.payments && (
-              <PaymentChoice
-                title={<CheckoutSection icon="wallet" title={S.foodPaymentTitle} />}
-                options={state.payments}
-                value={co.payment?.method}
-                enabled={editable}
-                onChange={co.setPaymentMethod}
-              />
+              <div data-field="payment">
+                <PaymentChoice
+                  title={
+                    <CheckoutSection
+                      icon="wallet"
+                      title={S.foodPaymentTitle}
+                      mark={errors.payment ? "wrong" : "plain"}
+                    />
+                  }
+                  options={state.payments}
+                  value={co.payment?.method}
+                  enabled={editable}
+                  onChange={co.setPaymentMethod}
+                />
+              </div>
             )}
             {co.payment?.transfer_to && (
               <SurfaceCard className="p-3.5 space-y-2">
@@ -191,7 +210,14 @@ export default function Checkout() {
 
           <div className="fixed inset-x-0 bottom-0 z-30 bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <div className="mx-auto max-w-xl space-y-2">
+              <ProblemBar problems={co.problems} onShow={co.showFirstProblem} />
               {message && <AlertText>{message}</AlertText>}
+              {/* The order in the way is theirs to follow. */}
+              {state.guestWaiting && (
+                <GhostButton className="w-full" onClick={() => nav("/food/orders")}>
+                  {S.foodMyOrders}
+                </GhostButton>
+              )}
               {state.choosePayment && <PaymentNote>{S.foodPaymentChoose}</PaymentNote>}
               {state.moneyHelp && <MoneyBack text={S.foodTransferRefused} phone={state.restaurantPhone} />}
               {state.reviewCart && (
@@ -205,7 +231,7 @@ export default function Checkout() {
                 <GoldButton
                   className="flex-1 inline-flex items-center justify-center gap-2"
                   onClick={co.placeOrder}
-                  disabled={state.placing || state.payments?.length === 0}
+                  disabled={state.placing}
                   aria-busy={state.placing || undefined}
                 >
                   {state.placing && (
@@ -230,18 +256,20 @@ export default function Checkout() {
  * says the restaurant will call. They are kept on this device for the next order.
  */
 function GuestDetails({ co, editable, onSignIn }) {
-  const { state } = co;
+  const { state, errors } = co;
   return (
     <div className="space-y-3">
       <FormField
+        data-field="name"
         label={S.foodGuestName}
         autoComplete="name"
         value={state.guestName}
         readOnly={!editable}
         onChange={(e) => co.setGuestName(e.target.value)}
-        error={state.guestNameError}
+        error={errors.name}
       />
       <FormField
+        data-field="phone"
         label={S.foodGuestPhone}
         type="tel"
         inputMode="tel"
@@ -251,7 +279,7 @@ function GuestDetails({ co, editable, onSignIn }) {
         value={state.guestPhone}
         readOnly={!editable}
         onChange={(e) => co.setGuestPhone(e.target.value)}
-        error={state.guestPhoneError}
+        error={errors.phone}
       />
       <p className="text-xs text-muted">{S.foodGuestNote}</p>
       <button
@@ -301,17 +329,68 @@ function OrderTypeChoice({ cart, value, enabled, onChange }) {
   );
 }
 
-/** A checkout part's title: an icon in a soft green circle, then the words. */
-function CheckoutSection({ icon, title }) {
+/** A checkout part's title: an icon in a soft circle, the words, and whether it is filled in or needs fixing. */
+function CheckoutSection({ icon, title, mark = "plain" }) {
+  const wrong = mark === "wrong";
   return (
     <h2 className="flex items-center gap-2 pt-1.5 text-base font-extrabold">
       <span
         aria-hidden="true"
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/12 text-brand"
+        className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${wrong ? "bg-bad/12 text-bad" : "bg-primary/12 text-brand"}`}
       >
         <Icon name={icon} size={16} />
       </span>
-      {title}
+      <span className="flex-1">{title}</span>
+      {mark !== "plain" && (
+        <span
+          role="img"
+          aria-label={wrong ? S.foodSectionWrong : S.foodSectionDone}
+          className={wrong ? "text-bad" : "text-ok"}
+        >
+          <Icon name={wrong ? "error" : "checkCircle"} size={22} />
+        </span>
+      )}
     </h2>
   );
 }
+
+/** Over the button: which fields still need fixing, fewer as they are fixed. A tap goes to the first. */
+function ProblemBar({ problems, onShow }) {
+  return (
+    <div role="status">
+      {problems.length > 0 && (
+        <button
+          type="button"
+          onClick={onShow}
+          className="flex min-h-12 w-full items-center gap-2 rounded-xl bg-bad/10 px-3 py-2 text-start text-sm font-bold text-bad active:opacity-80"
+        >
+          <Icon name="error" size={20} />
+          <span className="flex-1">{S.foodFix(problems.map((p) => FIELD_LABEL[p.field]).join("، "))}</span>
+          <span className="shrink-0 text-[13px]">{S.foodFixShow}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * After a tap that could not go through: scrolls to the field, puts the cursor in it, and shakes it once.
+ * Without this the message could be off the screen, and the button looked dead. Returns the form's ref.
+ */
+function useJump(jump) {
+  const form = useRef(null);
+  useEffect(() => {
+    if (!jump) return;
+    // The attribute is on the field itself, or on a box around it.
+    const at = form.current?.querySelector(`[data-field="${jump.field}"]`);
+    if (!at) return;
+    const calm = prefersReducedMotion();
+    at.scrollIntoView?.({ block: "center", behavior: calm ? "auto" : "smooth" });
+    if (jump.field !== "payment")
+      (at.matches("input") ? at : at.querySelector("textarea"))?.focus({ preventScroll: true });
+    if (!calm) at.animate?.(SHAKE, 360);
+  }, [jump]);
+  return form;
+}
+
+const SHAKE = [0, -8, 8, -5, 3, 0].map((x) => ({ transform: `translateX(${x}px)` }));

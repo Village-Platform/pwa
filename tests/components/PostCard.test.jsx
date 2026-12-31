@@ -19,7 +19,7 @@ describe("PostCard", () => {
     const onClick = vi.fn();
     const { container } = render(<PostCard post={article} onClick={onClick} />);
     expect(screen.getByText("سعيد")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: S.verified })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: S.badgeVerifiedUser })).toBeInTheDocument();
     expect(screen.getByText(S.ago.now)).toBeInTheDocument();
     expect(screen.getByTestId("comments-count")).toHaveTextContent("٤");
     expect(screen.getByRole("heading", { name: "افتتاح المدرسة" })).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe("PostCard", () => {
     expect(screen.queryByRole("heading")).toBeNull();
     expect(screen.getByText("النهارده اتفتحت المدرسة الجديدة")).toHaveClass("line-clamp-3");
     expect(screen.queryByTestId("comments-count")).toBeNull();
-    expect(screen.queryByRole("img", { name: S.verified })).toBeNull();
+    expect(screen.queryByRole("img", { name: S.badgeVerifiedUser })).toBeNull();
     expect(container.querySelector("img[loading=lazy]")).toBeNull();
   });
 

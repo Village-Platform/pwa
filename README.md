@@ -165,11 +165,21 @@ reports, and import converted modules without an extension.
   orders without an account. Checkout asks for a name and phone (nobody checks the phone; the
   restaurant calls), saved on the device and sent for a guest DorfSys token. DorfSys lists no
   orders for a guest, so the ones they place are kept on the device (`src/lib/food/orderHistory.ts`: the last
-  20, up to 90 days, gone on sign-out) and fill «طلباتي» and Home's strip, with each status read by the
-  order's token (aghour#397). The flag changes ordering only: guests view every screen, and every other
+  20, up to 90 days) and fill «طلباتي» and Home's strip, with each status read by the order's token
+  (aghour#397). Signing in moves them to the account (`claimGuestOrders`); any DorfSys has not moved yet are kept
+  through a sign-out, so none is lost. The flag changes ordering only: guests view every screen, and every other
   action (comment, react, save, add, edit, report) asks them to sign in (the `user` route guard, or
   `src/lib/requireUser.ts` for a button). The backend answers a guest there 401 `sign_in_required`,
   and the client keeps the guest token on that answer.
+- **Order tracking:** an order under way opens on a map (`src/features/food/TrackingMap.tsx`) with the restaurant,
+  the home, the route and the driver's scooter, then a step bar and the expected arrival
+  (`orderWords.ts`). An order with nothing to draw gets the plain page. Home shows the same order as a card
+  (`src/features/home/homeFood.ts`). Everything drawn comes from DorfSys: a missing arrival, route or
+  driver position is left out, never guessed.
+- **Checkout checks** (`src/lib/food/checkoutProblems.ts`): «تأكيد الطلب» can always be tapped. A tap with something
+  missing marks each field and jumps to the first one; nothing is sent until the list is empty.
+- **Village map** (`src/lib/villageMapStyle.ts`): the street and dark maps are OpenFreeMap restyled with the village's
+  buildings from `public/map/aghour-buildings.geojson`, the same file Android ships. Update both together.
 - **Ratings (dorfsys#416):** a delivered or picked-up order can be rated from its screen
   (`src/features/food/RatingCard.tsx`), and restaurants show their average. All of it follows what DorfSys
   says: the card needs `can_rate` (a rating already given stays visible), a restaurant's `rating: null` reads
