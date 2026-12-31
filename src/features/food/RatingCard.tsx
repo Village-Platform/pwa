@@ -106,10 +106,9 @@ export default function RatingCard({ token, order, asked = false, onAsked, onSav
     } catch (error) {
       const code = error instanceof ApiError ? error.code : null;
       if (code != null && MOVED_ON.includes(code)) {
-        if (code === CODE_RATING_CLOSED) {
-          setClosed(true);
-          setEditing(false);
-        }
+        // The form goes now: the order may not answer again (not_found), and would leave it up.
+        setClosed(true);
+        setEditing(false);
         onMovedOn();
       } else {
         setFailed(true);

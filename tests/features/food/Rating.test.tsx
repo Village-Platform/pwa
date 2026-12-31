@@ -207,6 +207,16 @@ describe("rating a delivered order", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("takes the card away when the order is gone, and keeps the page", async () => {
+    const gone = () => json(404, { error: { code: "not_found", message: "مش موجود" } });
+    serve({ [GET]: [() => json(200, order()), gone], [PUT]: [gone] });
+    await openOrder();
+    rate(S.foodRateFood, 5);
+    fireEvent.click(button(S.foodRateSend));
+    await waitFor(noCard);
+    expect(screen.getByText(S.foodOrderItems)).toBeInTheDocument();
+  });
+
   it("folds to one line with «مش دلوقتي», and stays folded on this device", async () => {
     serve(rateable());
     await openOrder();
@@ -303,6 +313,19 @@ describe("«قيّم الطلب» in my orders", () => {
     expect(await screen.findByRole("button", { name: S.foodRate })).toBeInTheDocument();
     // A finished order DorfSys no longer answers for stays listed, as before.
     expect(screen.getByText("مطعم gone")).toBeInTheDocument();
+  });
+});
+
+describe("a guest's «طلباتي»", () => {
+  it("lists the orders without waiting to learn which can be rated", async () => {
+    session.clear();
+    checkoutStore.saveGuestContact({ name: "سيد", phone: "+201000000000" });
+    setFood({ ordering: true, guests: true });
+    saveGuestOrder({ ...summary("slow"), order_type: "delivery" });
+    serve({ "GET aghour/orders/slow": [() => new Promise<Response>(() => {})] });
+    openAt("/food/orders");
+    expect(await screen.findByText("مطعم slow")).toBeInTheDocument();
+    await waitFor(() => expect(calls.map((c) => c.call)).toContain("GET aghour/orders/slow"));
   });
 });
 
