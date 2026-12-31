@@ -10,6 +10,7 @@ import type {
   FoodOrderRequest,
   FoodOrderSummary,
   FoodPosition,
+  FoodRating,
   FoodRestaurant,
   FoodTracking,
   FoodVariant,
@@ -18,6 +19,7 @@ import { appConfigValue } from "../appConfig";
 import { fieldErrors } from "../errors";
 import { S } from "../strings";
 import { canonicalBody } from "./idempotency";
+import { toRating, toRestaurantRating, type RatingRequest } from "./rating";
 import { toOrderType, toOrderTypes } from "./orderType";
 import { restaurantCanOrder } from "./model";
 import { dorfsysToken, invalidateDorfsysToken } from "./token";
@@ -205,6 +207,7 @@ type Raw = Record<string, unknown>;
 
 export const toRestaurant = (r: Raw): FoodRestaurant => ({
   slug: String(r.slug ?? ""),
+  rating: toRestaurantRating(r.rating),
   name: String(r.name ?? ""),
   name_ar: text(r.name_ar),
   logo_url: text(r.logo_url),
@@ -251,6 +254,7 @@ const toItem = (i: Raw): FoodItem => ({
 
 export const toMenu = (m: Raw): FoodMenu => ({
   restaurant_slug: String(m.restaurant_slug ?? ""),
+  rating: toRestaurantRating(m.rating),
   categories: list<Raw>(m.categories).map((c): FoodCategory => ({
     id: int(c.id),
     name: String(c.name ?? ""),
@@ -411,11 +415,15 @@ async function postOrder(url: string, payload: string, token: string, key: strin
 /** DorfSys error codes the order screens branch on. */
 export const CODE_NOT_FOUND = "not_found";
 export const CODE_NOT_CANCELLABLE = "not_cancellable";
+export const CODE_RATING_CLOSED = "rating_closed";
+export const CODE_ORDER_NOT_DELIVERED = "order_not_delivered";
 
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 export const toSummary = (o: Raw): FoodOrderSummary => ({
   tracking_token: String(o.tracking_token ?? ""),
+  can_rate: o.can_rate === true,
+  rating: toRating(o.rating),
   restaurant_slug: String(o.restaurant_slug ?? ""),
   restaurant_name: String(o.restaurant_name ?? ""),
   status: String(o.status ?? ""),
@@ -431,6 +439,8 @@ export const toOrder = (o: Raw): FoodOrder => {
     for (const [status, at] of Object.entries(o.steps as Raw)) steps[status] = text(at);
   }
   return {
+    can_rate: o.can_rate === true,
+    rating: toRating(o.rating),
     status: String(o.status ?? ""),
     cancel_reason: text(o.cancel_reason),
     restaurant_slug: String(o.restaurant_slug ?? ""),
@@ -483,12 +493,17 @@ export const toTracking = (t: Raw): FoodTracking => ({
 });
 
 /** One uncached DorfSys call. Throws a DorfsysError; a network failure or timeout is status 0. */
-async function call(url: string, init: { method?: string; token?: string } = {}): Promise<Raw> {
+async function call(url: string, init: { method?: string; token?: string; body?: unknown } = {}): Promise<Raw> {
   let res: Response;
   try {
     res = await fetch(url, {
       method: init.method ?? "GET",
-      headers: init.token ? { ...dorfsysHeaders(), Authorization: `Bearer ${init.token}` } : dorfsysHeaders(),
+      headers: {
+        ...dorfsysHeaders(),
+        ...(init.token ? { Authorization: `Bearer ${init.token}` } : null),
+        ...(init.body !== undefined ? { "Content-Type": "application/json" } : null),
+      },
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(DORFSYS_TIMEOUT_MS),
     });
@@ -507,12 +522,12 @@ async function call(url: string, init: { method?: string; token?: string } = {})
  * A call that needs the DorfSys token. A 401 `unauthorized` (a stale or rotated token) gets a fresh
  * token and one more try, as placeOrder does. The backend's refusal of a token throws its ApiError.
  */
-async function authed(path: string, method = "GET"): Promise<Raw> {
+async function authed(path: string, method = "GET", body?: unknown): Promise<Raw> {
   const url = dorfsysUrl(path);
   for (let attempt = 0; ; attempt++) {
     const token = await dorfsysToken();
     try {
-      return await call(url, { method, token });
+      return await call(url, { method, token, body });
     } catch (e) {
       if (attempt === 0 && e instanceof DorfsysError && e.code === UNAUTHORIZED) {
         invalidateDorfsysToken();
@@ -546,3 +561,13 @@ export async function tracking(token: string): Promise<FoodTracking> {
  */
 export const cancelOrder = async (token: string): Promise<FoodOrder> =>
   toOrder(await authed(`aghour/orders/${encodeURIComponent(token)}/cancel`, "POST"));
+
+/**
+ * Rates one of the user's (or guest's) delivered orders, or changes the rating within its first 24
+ * hours, so a retry is safe. Answers what was saved.
+ */
+export async function rateOrder(token: string, request: RatingRequest): Promise<FoodRating> {
+  const saved = await authed(`aghour/orders/${encodeURIComponent(token)}/rating`, "PUT", request);
+  // Saved, whatever it answered: what was sent stands in for an answer this version can't read.
+  return toRating(saved) ?? { ...request, delivery: request.delivery ?? null };
+}

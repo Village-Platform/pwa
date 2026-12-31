@@ -166,6 +166,12 @@ reports, and import converted modules without an extension.
   action (comment, react, save, add, edit, report) asks them to sign in (the `user` route guard, or
   `src/lib/requireUser.ts` for a button). The backend answers a guest there 401 `sign_in_required`,
   and the client keeps the guest token on that answer.
+- **Ratings (dorfsys#416):** a delivered or picked-up order can be rated from its screen
+  (`src/features/food/RatingCard.tsx`), and restaurants show their average. All of it follows what DorfSys
+  says: the card needs `can_rate` (a rating already given stays visible), a restaurant's `rating: null` reads
+  «جديد» and a missing `rating` shows nothing. A reason code this version doesn't know is not shown, nor
+  sent again when the rating is edited. A guest's «طلباتي» asks for each delivered, unrated order to learn
+  whether it can be rated.
 - **Auth:** bearer JWT in `localStorage` (guest token when signed out, like Android's `AuthInterceptor`;
   a 401 on the user token signs out). Trade-off: readable by any script on the origin (XSS), unlike an
   httpOnly cookie. Cookie auth (same-site `app.`/`api.` subdomains, or a Vercel `/api` rewrite) needs

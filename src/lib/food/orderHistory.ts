@@ -2,7 +2,7 @@ import type { FoodMyOrders, FoodOrder, FoodOrderSummary } from "../../api/types"
 import { session } from "../session";
 import { checkoutStore } from "./checkoutStore";
 import { CODE_NOT_FOUND, myOrders, order as fetchOrder } from "./dorfsys";
-import { isFinal } from "./status";
+import { DELIVERED, isFinal } from "./status";
 
 /*
  * «طلباتي» for whoever uses this browser (Android data/food/FoodOrderHistory.kt, aghour#397). An
@@ -37,20 +37,29 @@ const updated = (saved: FoodOrderSummary, now: FoodOrder): FoodOrderSummary => (
   total_cents: now.total_cents,
   created_at: now.created_at ?? saved.created_at,
   order_type: now.order_type ?? null,
+  can_rate: now.can_rate,
+  rating: now.rating,
 });
 
-async function guestOrders(): Promise<FoodOrderSummary[]> {
+/**
+ * A finished order that may still be rated: what was saved can't say (a rating switched on since, or
+ * an order saved before this version), so it is asked for again while it has no rating.
+ */
+const unrated = (o: FoodOrderSummary) => o.status === DELIVERED && !o.rating;
+
+async function guestOrders(ratings: boolean): Promise<FoodOrderSummary[]> {
   const saved = tidy(checkoutStore.guestOrders());
   /** The order as DorfSys has it now, or null when it no longer does. No answer: not in here. */
   const answers = new Map<string, FoodOrder | null>();
   await Promise.all(
     saved
-      .filter((o) => !isFinal(o.status))
-      .map(async ({ tracking_token: token }) => {
+      .filter((o) => !isFinal(o.status) || (ratings && unrated(o)))
+      .map(async ({ tracking_token: token, status }) => {
         try {
           answers.set(token, await fetchOrder(token));
         } catch (e) {
-          if ((e as { code?: string | null }).code === CODE_NOT_FOUND) answers.set(token, null);
+          // A finished order stays in the list, whatever DorfSys says to the ask about its rating.
+          if ((e as { code?: string | null }).code === CODE_NOT_FOUND && !isFinal(status)) answers.set(token, null);
         }
       }),
   );
@@ -65,8 +74,11 @@ async function guestOrders(): Promise<FoodOrderSummary[]> {
   return current;
 }
 
-/** Newest first. A guest's come in one page, and with no network as they were last seen. */
-export async function orderHistory(before?: string | null): Promise<FoodMyOrders> {
+/**
+ * Newest first. A guest's come in one page, and with no network as they were last seen. `ratings`:
+ * also find out which of a guest's delivered orders can be rated (one request each; «طلباتي» only).
+ */
+export async function orderHistory(before?: string | null, { ratings = false } = {}): Promise<FoodMyOrders> {
   if (session.get().user) return myOrders(before);
-  return { orders: await guestOrders(), next_before: null };
+  return { orders: await guestOrders(ratings), next_before: null };
 }

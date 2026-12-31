@@ -71,6 +71,9 @@ describe("my orders", () => {
       total_cents: 100,
       created_at: null,
       order_type: null,
+      // An older DorfSys says nothing about rating.
+      can_rate: false,
+      rating: null,
     });
     const { url, init } = lastDorfsys();
     expect(url.href).toBe(`${BASE}/aghour/me/orders`);

@@ -36,10 +36,13 @@ const K = {
   pending: "aghour.food.pendingOrder",
   guest: "aghour.food.guestContact",
   guestOrders: "aghour.food.guestOrders",
+  ratingLater: "aghour.food.ratingLater",
 };
 
 /** The user id a guest's address, order type and pending order are saved under (no account has it). */
 export const GUEST_ID = -1;
+
+const MAX_RATING_LATER = 50;
 
 /** What a guest typed at checkout, as sent (lib/food/guestContact.ts normalizes it). */
 export interface GuestContact {
@@ -98,12 +101,27 @@ export const checkoutStore = {
     }
   },
   saveGuestOrders: (orders: FoodOrderSummary[]) => write(K.guestOrders, orders.length ? orders : null),
+  /** The orders whose rating card was put away with «مش دلوقتي», the newest first. */
+  ratingLater(): string[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(K.ratingLater) || "[]");
+      return Array.isArray(v) ? v.filter((t) => typeof t === "string") : [];
+    } catch {
+      return [];
+    }
+  },
+  saveRatingLater: (token: string, later: boolean) => {
+    const others = checkoutStore.ratingLater().filter((t) => t !== token);
+    const all = (later ? [token, ...others] : others).slice(0, MAX_RATING_LATER);
+    write(K.ratingLater, all.length ? all : null);
+  },
   clearAll() {
     write(K.last, null);
     write(K.type, null);
     write(K.pending, null);
     write(K.guest, null);
     write(K.guestOrders, null);
+    write(K.ratingLater, null);
   },
 };
 

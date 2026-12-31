@@ -40,7 +40,7 @@ export function useMyOrders() {
 
   const firstPage = useCallback(async () => {
     try {
-      const page = await orderHistory();
+      const page = await orderHistory(null, { ratings: true });
       patch(() => ({
         loading: false,
         refreshing: false,
@@ -69,7 +69,7 @@ export function useMyOrders() {
     const s = latest.current;
     if (s.loading || s.refreshing || s.loadingMore || s.orders.length === 0) return;
     try {
-      const page = await orderHistory();
+      const page = await orderHistory(null, { ratings: true });
       patch((cur) => {
         // Keep the pages already loaded below the first one; only the newest page is replaced.
         const fresh = new Set(page.orders.map((o) => o.tracking_token));
@@ -92,7 +92,7 @@ export function useMyOrders() {
     latest.current = { ...s, loadingMore: true, loadMoreError: null };
     patch(() => ({ loadingMore: true, loadMoreError: null }));
     try {
-      const page = await orderHistory(cursor);
+      const page = await orderHistory(cursor, { ratings: true });
       patch((cur) => {
         const known = new Set(cur.orders.map((o) => o.tracking_token));
         return {

@@ -13,6 +13,7 @@ import Icon from "../../components/Icon.jsx";
 import { CartButton, OfflineBanner, OpenBadge, RestaurantLogo, errorText } from "./parts.jsx";
 import { useRestaurants } from "./useFood";
 import { useQrEntry } from "./useQrEntry";
+import RestaurantRating from "./RestaurantRating";
 
 /**
  * The restaurants: the DorfSys restaurants listed in Aghour, open ones first (Android FoodScreen).
@@ -112,7 +113,10 @@ export function RestaurantRow({ restaurant, onClick }) {
       <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
         <RestaurantLogo url={restaurant.logo_url} size={56} />
         <div className="flex-1 min-w-0 space-y-1">
-          <p className="font-bold truncate">{restaurantName(restaurant)}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-bold truncate">{restaurantName(restaurant)}</p>
+            <RestaurantRating rating={restaurant.rating} />
+          </div>
           {restaurant.address?.trim() && (
             <p dir="auto" className="text-[13px] text-muted truncate">
               {restaurant.address}
