@@ -40,6 +40,7 @@ import {
 } from "./parts.jsx";
 import { useMenu } from "./useFood";
 import { useQrEntry } from "./useQrEntry";
+import RestaurantRating from "./RestaurantRating";
 
 /**
  * One restaurant's menu (Android MenuScreen). Category chips jump to their section and follow the
@@ -195,7 +196,11 @@ function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, inCart, 
         </div>
       )}
       <div className="px-4 pt-2 space-y-2">
-        <RestaurantHeader restaurant={restaurant} />
+        {/* The menu's own rating is the fresher one; an offline or older list may have another. */}
+        <RestaurantHeader
+          restaurant={restaurant}
+          rating={menu.rating !== undefined ? menu.rating : restaurant.rating}
+        />
         {offline && <OfflineBanner />}
         {note && <p className="rounded-xl bg-highlight px-3 py-2.5 text-[13px]">{note}</p>}
         {categories.length === 0 ? (
@@ -294,12 +299,17 @@ function useScrollSpy(categories) {
 }
 
 /** The restaurant as a card: logo, name, address, and whether it takes orders and what delivery costs. */
-function RestaurantHeader({ restaurant }) {
+function RestaurantHeader({ restaurant, rating }) {
   return (
     <div className="flex items-center gap-3.5 rounded-[18px] border border-line bg-surface p-[13px]">
       <RestaurantLogo url={restaurant.logo_url} size={68} />
       <div className="flex-1 min-w-0 space-y-1">
         <p className="truncate text-lg font-extrabold">{restaurantName(restaurant)}</p>
+        {rating !== undefined && (
+          <div className="flex">
+            <RestaurantRating rating={rating} />
+          </div>
+        )}
         {restaurant.address?.trim() && (
           <p className="flex items-center gap-[3px] text-[13px] text-muted">
             <Icon name="place" size={14} />

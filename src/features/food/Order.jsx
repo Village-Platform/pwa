@@ -22,6 +22,7 @@ import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
 import DriverMapCard from "./DriverMapCard.jsx";
 import { AlertText, ORDER_TYPE_ICON, errorText } from "./parts.jsx";
+import RatingCard from "./RatingCard";
 import { useRestaurants } from "./useFood";
 import { useOrderWatch } from "./useOrderWatch";
 import { useReorder } from "./useReorder.jsx";
@@ -49,6 +50,10 @@ export default function Order() {
       <ScreenTitle title={order?.restaurant_name?.trim() || routeName || S.foodOrderTitle} />
       {order ? (
         <OrderBody
+          token={token}
+          rate={location.state?.rate === true}
+          // Asked once: a reload keeps history's state, and must not undo a later «مش دلوقتي».
+          onRateAsked={() => nav(location.pathname, { replace: true, state: { restaurantName: routeName } })}
           order={order}
           watch={watch}
           onCancel={() => {
@@ -83,13 +88,22 @@ export default function Order() {
   );
 }
 
-function OrderBody({ order, watch, onCancel, onReorder, reordering }) {
+function OrderBody({ token, order, watch, rate, onRateAsked, onCancel, onReorder, reordering }) {
   const phone = order.restaurant_phone?.trim();
   const address = order.delivery_address?.trim();
   return (
     <div className="px-4 pt-2 space-y-3.5">
       {watch.message && <AlertText>{watch.message}</AlertText>}
       <StatusCard order={order} onExpired={watch.refresh} />
+      <RatingCard
+        key={token}
+        token={token}
+        order={order}
+        asked={rate}
+        onAsked={onRateAsked}
+        onSaved={watch.rated}
+        onMovedOn={() => watch.refresh(true)}
+      />
       {hasDriver(order) && (
         <DriverMapCard
           tracking={watch.tracking}

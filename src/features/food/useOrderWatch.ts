@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../api/client";
-import type { FoodOrder, FoodPosition, FoodTracking } from "../../api/types";
+import type { FoodOrder, FoodPosition, FoodRating, FoodTracking } from "../../api/types";
 import {
   CODE_NOT_CANCELLABLE,
   CODE_NOT_FOUND,
@@ -184,10 +184,20 @@ export function useOrderWatch(token: string) {
     }
   }, [token, refresh, update]);
 
+  /** A rating DorfSys took: on screen at once, then as the order answers it. */
+  const rated = useCallback(
+    (rating: FoodRating) => {
+      update((s) => (s.order ? { order: { ...s.order, rating } } : {}));
+      // Waits its turn, so an answer asked for before the rating cannot be the last one.
+      refresh(true);
+    },
+    [refresh, update],
+  );
+
   const retry = useCallback(() => {
     update(() => ({ loading: true, error: null }));
     refresh();
   }, [refresh, update]);
 
-  return { ...state, stale: driverStale(state), retry, cancel, refresh };
+  return { ...state, stale: driverStale(state), retry, cancel, refresh, rated };
 }

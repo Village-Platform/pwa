@@ -721,6 +721,21 @@ export type ListingPhotoPart = number | Blob;
 // DorfSys is another company's server: no { data } envelope, each route answers its own object.
 // Money is in piasters (cents). lib/food/dorfsys.ts fills the defaults Android's DTOs have.
 
+/** A restaurant's public food average of the last 90 days (dorfsys#418), from 5 ratings. */
+export interface FoodRestaurantRating {
+  average: number;
+  count: number;
+}
+
+/** A customer's rating of one order (dorfsys#417). `delivery` is null when not given, and for pickup. */
+export interface FoodRating {
+  food: number;
+  delivery: number | null;
+  /** Reason codes. DorfSys may add more later: lib/food/rating.ts shows only the ones it knows. */
+  tags: string[];
+  comment: string;
+}
+
 /** One opening period of a day, in Cairo time ("HH:MM"). A close earlier than the open runs past midnight. */
 export interface FoodTimeRange {
   open: string;
@@ -736,6 +751,8 @@ export type FoodOrderType = "delivery" | "pickup";
 /** GET aghour/restaurants (each item). */
 export interface FoodRestaurant {
   slug: string;
+  /** Null: too few ratings to show. Missing: unknown (rating is off, or an older DorfSys). */
+  rating?: FoodRestaurantRating | null;
   name: string;
   name_ar: string | null;
   logo_url: string | null;
@@ -752,6 +769,8 @@ export interface FoodRestaurant {
 
 /** GET aghour/restaurants/{slug}/menu: only what can be ordered right now is listed. */
 export interface FoodMenu {
+  /** As on FoodRestaurant. */
+  rating?: FoodRestaurantRating | null;
   restaurant_slug: string;
   categories: FoodCategory[];
 }
@@ -833,6 +852,10 @@ export type FoodOrderStatus = string;
 
 /** One row of GET aghour/me/orders. */
 export interface FoodOrderSummary {
+  /** Whether rating it, or changing the rating, would be taken now. Missing: no. */
+  can_rate?: boolean;
+  /** What the customer already said, if anything. */
+  rating?: FoodRating | null;
   tracking_token: string;
   restaurant_slug: string;
   restaurant_name: string;
@@ -866,6 +889,10 @@ export interface FoodOrderLine {
  * only from the aghour route.
  */
 export interface FoodOrder {
+  /** Whether rating it, or changing the rating, would be taken now. Missing: no. */
+  can_rate?: boolean;
+  /** What the customer already said, if anything. */
+  rating?: FoodRating | null;
   status: FoodOrderStatus;
   cancel_reason: string | null;
   restaurant_slug: string;

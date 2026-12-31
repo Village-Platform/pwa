@@ -932,6 +932,47 @@ export const S = {
   // Food orders (my orders, the live order screen, the driver)
   foodMyOrders: "طلباتي",
   foodOrdersEmpty: "لسه ماطلبتش أكل من أي مطعم.",
+  // Rating a delivered order, and restaurants' ratings (dorfsys#416); the words are Android's (aghour#441).
+  foodRate: "قيّم الطلب",
+  foodRateFood: "الأكل كان عامل إيه؟",
+  foodRateDelivery: "والتوصيل؟",
+  foodRateStar: (n: number) => `${new Intl.NumberFormat("ar-EG").format(n)} من ٥`,
+  foodRateTags: { food: "إيه رأيك في الأكل؟", delivery: "إيه رأيك في التوصيل؟" },
+  /** By DorfSys's code. */
+  foodRatingTag: {
+    food_cold: "الأكل بارد",
+    food_missing_items: "ناقص حاجة",
+    food_wrong_order: "الطلب غلط",
+    food_bad_taste: "الطعم مش حلو",
+    food_small_portion: "الكمية قليلة",
+    food_tasty: "طعمه حلو",
+    food_hot: "وصل سخن",
+    food_portion_good: "الكمية حلوة",
+    food_well_packed: "متغلف كويس",
+    delivery_late: "اتأخر",
+    delivery_rude: "الدليفري مش ذوق",
+    delivery_lost: "تاه عن العنوان",
+    delivery_fast: "وصل بسرعة",
+    delivery_polite: "الدليفري محترم",
+  } as Record<string, string>,
+  foodRateComment: "عايز تقول حاجة تانية؟ (اختياري)",
+  foodRateNote: "المطعم هيشوف تقييمك ومعاه رقم الطلب.",
+  foodRateSend: "ابعت التقييم",
+  foodRateLater: "مش دلوقتي",
+  foodRateFailed: "التقييم ما اتبعتش. اتأكد من النت وجرّب تاني.",
+  foodRateRetry: "جرّب تاني",
+  foodRateThanks: "شكرًا! رأيك وصل للمطعم",
+  foodRateEdit: "عدّل التقييم",
+  foodRatingNew: "جديد",
+  /** Arabic plural forms as in `commentsCount`; the number in Arabic digits. */
+  foodRatingCount: (n: number) => {
+    if (n === 1) return "تقييم واحد";
+    if (n === 2) return "تقييمين";
+    const digits = new Intl.NumberFormat("ar-EG").format(n);
+    return new Intl.PluralRules("ar").select(n) === "few" ? `${digits} تقييمات` : `${digits} تقييم`;
+  },
+  /** For a screen reader: the star, the average and the count as one phrase. */
+  foodRatingSpoken: (average: string, count: string) => `التقييم ${average} من ٥، ${count}`,
   foodStatus: {
     pending: "مستني التأكيد",
     received: "المطعم قبل الطلب",

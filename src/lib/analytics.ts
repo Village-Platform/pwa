@@ -33,6 +33,10 @@ export type AnalyticsEvent =
   | "listing_sold"
   /** Food ordering opened; `entry`: home_card | home_order | home_cart | explore | search | firm | qr (a printed code). */
   | "food_opened"
+  /** An order's rating card appeared, its rating was sent, or «مش دلوقتي» folded it (aghour#441). */
+  | "rating_shown"
+  | "rating_sent"
+  | "rating_dismissed"
   /** A story went up; `has_image`: with a photo. */
   | "story_posted"
   /** The story viewer opened, once per visit; `own`: on the user's own story. */

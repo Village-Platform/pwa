@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FoodOrderSummary } from "../../api/types";
 import { orderHistory } from "../../lib/food/orderHistory";
+import { session } from "../../lib/session";
 
 export interface MyOrdersState {
   orders: FoodOrderSummary[];
@@ -38,6 +39,20 @@ export function useMyOrders() {
     if (alive.current) setState((s) => ({ ...s, ...p(s) }));
   }, []);
 
+  /**
+   * A guest's delivered orders say whether they can be rated only when asked one by one: done once the
+   * list is on screen, so it never waits for that. An account's page already says.
+   */
+  const addRatings = useCallback(async () => {
+    if (session.get().user) return;
+    try {
+      const page = await orderHistory(null, { ratings: true });
+      patch(() => ({ orders: page.orders }));
+    } catch {
+      // Quiet: the list stays without the buttons.
+    }
+  }, [patch]);
+
   const firstPage = useCallback(async () => {
     try {
       const page = await orderHistory();
@@ -48,10 +63,11 @@ export function useMyOrders() {
         nextBefore: page.next_before,
         loadMoreError: null,
       }));
+      void addRatings();
     } catch (error) {
       patch(() => ({ loading: false, refreshing: false, error }));
     }
-  }, [patch]);
+  }, [patch, addRatings]);
 
   const load = useCallback(() => {
     patch(() => ({ loading: true, error: null }));
@@ -79,10 +95,11 @@ export function useMyOrders() {
           nextBefore: older.length === 0 ? page.next_before : cur.nextBefore,
         };
       });
+      void addRatings();
     } catch {
       // Quiet: what is on screen stays.
     }
-  }, [patch]);
+  }, [patch, addRatings]);
 
   const loadMore = useCallback(async () => {
     const s = latest.current;

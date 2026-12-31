@@ -55,6 +55,9 @@ function OrderList({ user }) {
                   }
                   reordering={reorder.busyToken === o.tracking_token}
                   reorderDisabled={reorder.busyToken != null}
+                  onRate={() =>
+                    nav(orderPath(o.tracking_token), { state: { restaurantName: o.restaurant_name, rate: true } })
+                  }
                 />
               ))}
             </div>
@@ -82,7 +85,9 @@ function OrderList({ user }) {
  * The row opens the order. A finished one also has «اطلب تاني» under it: a second button, so it sits
  * beside the row's button in the card, not inside it.
  */
-function OrderRow({ order, onClick, onReorder, reordering, reorderDisabled }) {
+function OrderRow({ order, onClick, onReorder, reordering, reorderDisabled, onRate }) {
+  // `can_rate` stays true for a day after rating, to change it: only an unrated order asks.
+  const rate = order.can_rate === true && !order.rating;
   return (
     <SurfaceCard className="overflow-hidden">
       <button
@@ -102,7 +107,16 @@ function OrderRow({ order, onClick, onReorder, reordering, reorderDisabled }) {
         <Icon name="chevron" size={20} className="text-muted" />
       </button>
       {isFinal(order.status) && (
-        <div className="flex justify-end border-t border-line px-2">
+        <div className="flex items-center justify-end gap-2 border-t border-line px-2">
+          {rate && (
+            <button
+              type="button"
+              onClick={onRate}
+              className="me-auto my-1 h-9 rounded-full border border-brand px-3.5 text-sm font-bold text-brand"
+            >
+              {S.foodRate}
+            </button>
+          )}
           <button
             type="button"
             onClick={onReorder}
