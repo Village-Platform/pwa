@@ -33,6 +33,31 @@ describe("checkout store", () => {
   });
 });
 
+describe("checkout draft", () => {
+  const draft = {
+    userId: 1,
+    slug: "pizza",
+    address: "شارع المدرسة",
+    lat: null,
+    lng: null,
+    notes: "",
+    orderType: null,
+    method: "instapay" as const,
+    guestName: "",
+    guestPhone: "",
+  };
+
+  it("is read back for its user and restaurant only, and cleared on sign-out", () => {
+    session.signIn({ token: "t", user: testUser({ id: 1 }) });
+    checkoutStore.saveDraft(draft);
+    expect(checkoutStore.draft(1, "pizza")).toEqual(draft);
+    expect(checkoutStore.draft(2, "pizza")).toBeNull();
+    expect(checkoutStore.draft(1, "koshary")).toBeNull();
+    session.clear();
+    expect(checkoutStore.draft(1, "pizza")).toBeNull();
+  });
+});
+
 describe("guest contact", () => {
   it("is kept until sign-out, and an unreadable one is none", () => {
     session.clear();

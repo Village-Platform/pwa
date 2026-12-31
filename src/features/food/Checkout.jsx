@@ -1,13 +1,22 @@
 import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import Icon from "../../components/Icon.jsx";
-import { FormField, GoldButton, MessageBox, ScreenTitle, SurfaceCard, TextArea } from "../../components/ui.jsx";
+import {
+  FormField,
+  GhostButton,
+  GoldButton,
+  MessageBox,
+  ScreenTitle,
+  SurfaceCard,
+  TextArea,
+} from "../../components/ui.jsx";
 import { itemCount, lineDetails, lineKey, lineTotalCents, totalCents } from "../../lib/food/cart";
 import { PICKUP } from "../../lib/food/orderType";
 import { retryAfterText } from "../../lib/food/format";
 import { arabicNumber, egp } from "../../lib/format";
 import { S } from "../../lib/strings";
 import DeliveryPin from "./DeliveryPin.jsx";
+import { MoneyBack, PaymentChoice, PaymentNote, TransferDetails } from "./Payment.jsx";
 import { AlertText, BarTotal, ORDER_TYPE_ICON, Totals } from "./parts.jsx";
 import { useCheckout } from "./useCheckout";
 
@@ -47,7 +56,8 @@ export default function Checkout() {
   const message = state.error && [state.error, retryAfterText(state.retryAfterSeconds)].filter(Boolean).join(" ");
 
   return (
-    <div className="compose-text pb-44">
+    // The bar at the bottom is taller with what to do about the money: leave room to scroll past it.
+    <div className={`compose-text ${state.moneyHelp ? "pb-96" : "pb-44"}`}>
       <ScreenTitle title={S.foodCheckout} subtitle={cart ? S.foodCartFrom(cart.restaurantName) : null} />
       {!cart ? (
         <MessageBox text={S.foodCartGone} />
@@ -155,18 +165,47 @@ export default function Checkout() {
               ))}
             </SurfaceCard>
             <Totals cart={cart} orderType={orderType} />
+
+            {/* Last, under the total it is about. A restaurant that sends no methods is paid as before. */}
+            {state.payments && (
+              <PaymentChoice
+                title={<CheckoutSection icon="wallet" title={S.foodPaymentTitle} />}
+                options={state.payments}
+                value={co.payment?.method}
+                enabled={editable}
+                onChange={co.setPaymentMethod}
+              />
+            )}
+            {co.payment?.transfer_to && (
+              <SurfaceCard className="p-3.5 space-y-2">
+                <TransferDetails
+                  method={co.payment.method}
+                  to={co.payment.transfer_to}
+                  transferCents={co.transferCents}
+                  driverCashCents={co.deliveryCashCents}
+                />
+                <PaymentNote>{S.foodTransferCheckoutNote}</PaymentNote>
+              </SurfaceCard>
+            )}
           </div>
 
           <div className="fixed inset-x-0 bottom-0 z-30 bg-surface px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <div className="mx-auto max-w-xl space-y-2">
               {message && <AlertText>{message}</AlertText>}
+              {state.choosePayment && <PaymentNote>{S.foodPaymentChoose}</PaymentNote>}
+              {state.moneyHelp && <MoneyBack text={S.foodTransferRefused} phone={state.restaurantPhone} />}
+              {state.reviewCart && (
+                <GhostButton className="w-full" onClick={co.reviewCart}>
+                  {S.foodTransferReviewCart}
+                </GhostButton>
+              )}
               {state.locked && <p className="text-xs text-muted">{S.foodLockedNote}</p>}
               <div className="flex items-center gap-3.5">
                 <BarTotal cents={totalCents(cart, orderType)} />
                 <GoldButton
                   className="flex-1 inline-flex items-center justify-center gap-2"
                   onClick={co.placeOrder}
-                  disabled={state.placing}
+                  disabled={state.placing || state.payments?.length === 0}
                   aria-busy={state.placing || undefined}
                 >
                   {state.placing && (

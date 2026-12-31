@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { articleShareText, deepLink, firmShareText, shareSignature, withSignature } from "@/lib/shareTexts";
+import { API_BASE } from "@/api/client";
+import { articleShareText, firmShareText, shareSignature, shareUrl, withSignature } from "@/lib/shareTexts";
 
 // Ported from Android ShareTextsTest.kt.
 const signature = "من تطبيق أجهور الكبرى\nhttps://example.test/news/1";
@@ -9,9 +10,11 @@ describe("share texts", () => {
     expect(shareSignature("https://x.test/firms/3")).toBe("من تطبيق أجهور الكبرى\nhttps://x.test/firms/3");
   });
 
-  it("makes deep links under the app's base", () => {
-    expect(deepLink("news/5")).toBe(new URL(import.meta.env.BASE_URL + "news/5", location.origin).href);
-    expect(deepLink("/firms/2")).toBe(deepLink("firms/2"));
+  it("makes share links on the API's server", () => {
+    const server = new URL(API_BASE).origin;
+    expect(shareUrl("news/5")).toBe(`${server}/s/news/5`);
+    expect(shareUrl("firms/2")).toBe(`${server}/s/firms/2`);
+    expect(shareUrl("market/7")).toBe(`${server}/s/market/7`);
   });
 
   it("puts the signature after a blank line", () => {
@@ -48,13 +51,5 @@ describe("share texts", () => {
       signature,
     );
     expect(text).toBe(`صيدلية الشفاء\nصيدليات\n01012345678\n\n${signature}`);
-  });
-
-  it("adds a maps link when one is given", () => {
-    const text = firmShareText(
-      { name: "مخبز", category: null, address: "الشارع الرئيسي", mapsLink: "https://maps.google.com/?q=30.1,31.2" },
-      signature,
-    );
-    expect(text).toBe(`مخبز\nالشارع الرئيسي\nhttps://maps.google.com/?q=30.1,31.2\n\n${signature}`);
   });
 });

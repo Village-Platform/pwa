@@ -33,5 +33,7 @@ describe("idempotency", () => {
       '{"delivery_address":"x","delivery_lat":null,"delivery_lng":null,"notes":"","items":[{"menu_item_id":1,"quantity":1,"variant_id":null,"option_ids":[1,2,3]}]}',
     );
     expect(sameBody(a, { ...a, notes: "بدون بصل" })).toBe(false);
+    expect(sameBody({ ...a, payment_method: "cash" }, { ...a, payment_method: "instapay" })).toBe(false);
+    expect(canonicalBody({ ...a, payment_method: "cash" }).payment_method).toBe("cash");
   });
 });

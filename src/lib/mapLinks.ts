@@ -12,6 +12,3 @@ export const placeUrl = (lat: number, lng: number) =>
 /** A route to the place from where the user is (Android MapMode.Directions). */
 export const directionsUrl = (lat: number, lng: number) =>
   `https://www.google.com/maps/dir/?api=1&destination=${point(lat, lng)}`;
-
-/** A Google Maps link to put in shared text. */
-export const mapShareUrl = (lat: number, lng: number) => `https://maps.google.com/?q=${point(lat, lng)}`;

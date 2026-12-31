@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import type { FoodOrderRequest, FoodOrderType } from "../../api/types";
+import type { FoodOrderRequest, FoodOrderType, FoodPaymentMethod, FoodPaymentOption } from "../../api/types";
+import { useAppConfig } from "../../lib/appConfig";
 import { cartStore, totalCents, useCart, type Cart } from "../../lib/food/cart";
 import { GUEST_ID, checkoutStore } from "../../lib/food/checkoutStore";
 import { useFoodFlags } from "../../lib/food/flags";
 import { guestNameProblem, guestPhoneProblem, normalizedGuest } from "../../lib/food/guestContact";
-import { placeOrder as sendOrder, type PlaceOrderResult } from "../../lib/food/dorfsys";
+import { placeOrder as sendOrder, restaurant, type PlaceOrderResult } from "../../lib/food/dorfsys";
 import { canonicalBody, newIdempotencyKey, sameBody } from "../../lib/food/idempotency";
 import { saveGuestOrder } from "../../lib/food/orderHistory";
 import { DELIVERY, pickType } from "../../lib/food/orderType";
+import { isTransfer, pickPayment } from "../../lib/food/payment";
 import { PENDING } from "../../lib/food/status";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
@@ -16,6 +18,8 @@ import { S } from "../../lib/strings";
 export const MAX_ADDRESS_LENGTH = 500;
 const IDEMPOTENCY_KEY_FIELD = "Idempotency-Key";
 const PHONE_FIELD = "phone";
+/** The restaurant stopped taking the chosen method: show what it takes now. */
+const PAYMENT_UNAVAILABLE = "payment_method_unavailable";
 const TO_CART = ["item_unavailable", "invalid_options"];
 /** A guest's pending-order wait (DorfSys's rate_limited with a short Retry-After, backend#372). */
 const GUEST_WAIT_MAX_SECONDS = 60;
@@ -27,6 +31,20 @@ export interface CheckoutState {
   notes: string;
   /** The way the user picked; `orderType` in the result is the one in force here. */
   wantedType: FoodOrderType | null;
+  /**
+   * The ways to pay, asked from DorfSys at each checkout and never saved. Undefined until it answers,
+   * null when it sends none (the order then says nothing of payment).
+   */
+  payments: FoodPaymentOption[] | null | undefined;
+  /** The method the user picked; `payment` in the result is the one in force here. */
+  wantedMethod: FoodPaymentMethod | null;
+  /** The ways to pay came only after the user tapped: ask them to choose. */
+  choosePayment: boolean;
+  restaurantPhone: string | null;
+  /** A transfer order was refused: say what to do if the money was already sent. */
+  moneyHelp: boolean;
+  /** Refused items of a transfer order: the user goes back to the cart after reading that. */
+  reviewCart: boolean;
   lat: number | null;
   lng: number | null;
   addressError: string | null;
@@ -81,7 +99,13 @@ function keepError(userId: number, error: string) {
   } catch {}
 }
 
-const orderBody = (cart: Cart, s: CheckoutState, type: FoodOrderType, address: string): FoodOrderRequest =>
+const orderBody = (
+  cart: Cart,
+  s: CheckoutState,
+  type: FoodOrderType,
+  address: string,
+  method: FoodPaymentMethod | undefined,
+): FoodOrderRequest =>
   canonicalBody({
     // A DorfSys that doesn't send `order_types` doesn't know the field.
     order_type: cart.orderTypes ? type : undefined,
@@ -89,6 +113,7 @@ const orderBody = (cart: Cart, s: CheckoutState, type: FoodOrderType, address: s
     delivery_lat: s.lat,
     delivery_lng: s.lng,
     notes: s.notes.trim(),
+    payment_method: method,
     items: cart.lines.map((l) => ({
       menu_item_id: l.menuItemId,
       quantity: l.quantity,
@@ -111,33 +136,45 @@ const orderBody = (cart: Cart, s: CheckoutState, type: FoodOrderType, address: s
  * - no clear answer (network, 5xx): the same key, and the form is locked so the retry sends the same
  *   body. A checkout opened later with the same body (after Back, after a reload) finds the record and
  *   reuses the key; DorfSys then answers with the first order.
+ *
+ * **Paying by transfer (pwa#65)** means leaving for the bank's app before tapping: what is typed is saved
+ * as it is typed, and a refusal says what to do about money already sent.
  */
 export function useCheckout(events: CheckoutEvents) {
   const { user } = useSession();
   const guestOrdering = useFoodFlags().guestOrdering === true;
   const guest = !user && guestOrdering;
   const liveCart = useCart();
+  const configured = useAppConfig() != null;
   const [state, setState] = useState<CheckoutState>(() => {
     const ownerId = user ? user.id : GUEST_ID;
     const last = checkoutStore.lastAddress(ownerId);
     const contact = user ? null : checkoutStore.guestContact();
+    const draft = liveCart ? checkoutStore.draft(ownerId, liveCart.restaurantSlug) : null;
     // An order of this cart still without an answer: start as it was, so sending it again is the same order.
-    const pending = checkoutStore.pending(ownerId);
-    const pendingType = pending && pending.slug === liveCart?.restaurantSlug ? pending.body.order_type : null;
+    const saved = checkoutStore.pending(ownerId);
+    const pending = saved && saved.slug === liveCart?.restaurantSlug ? saved.body : null;
+    const place = draft ?? last;
     return {
-      address: last?.address ?? "",
-      notes: "",
-      wantedType: pendingType ?? checkoutStore.lastType(ownerId),
-      lat: last?.lat ?? null,
-      lng: last?.lng ?? null,
+      address: place?.address ?? "",
+      notes: draft?.notes ?? "",
+      wantedType: pending?.order_type ?? draft?.orderType ?? checkoutStore.lastType(ownerId),
+      payments: undefined,
+      wantedMethod: pending?.payment_method ?? draft?.method ?? null,
+      choosePayment: false,
+      restaurantPhone: null,
+      moneyHelp: false,
+      reviewCart: false,
+      lat: place?.lat ?? null,
+      lng: place?.lng ?? null,
       addressError: null,
       placing: false,
       error: takeKeptError(user?.id),
       retryAfterSeconds: null,
       locked: false,
       done: false,
-      guestName: contact?.name ?? "",
-      guestPhone: contact?.phone ?? "",
+      guestName: draft?.guestName || contact?.name || "",
+      guestPhone: draft?.guestPhone || contact?.phone || "",
       guestNameError: null,
       guestPhoneError: null,
     };
@@ -167,7 +204,49 @@ export function useCheckout(events: CheckoutEvents) {
     const s = latest.current.state;
     if (s.locked || s.placing) return;
     update(change);
+    saveDraft();
   };
+  const saveDraft = () => {
+    const { state: s, user: u, cart } = latest.current;
+    if (!cart || s.done) return;
+    checkoutStore.saveDraft({
+      userId: u ? u.id : GUEST_ID,
+      slug: cart.restaurantSlug,
+      address: s.address,
+      lat: s.lat,
+      lng: s.lng,
+      notes: s.notes,
+      orderType: s.wantedType,
+      method: s.wantedMethod,
+      guestName: s.guestName,
+      guestPhone: s.guestPhone,
+    });
+  };
+
+  /**
+   * What the restaurant takes, and where the money goes: DorfSys's answer now, past every cache, because
+   * money goes there. The fees too: the amount to transfer is worked out from them. Resolves to null once
+   * it answered, else to why it didn't.
+   */
+  const loadPayments = async (slug: string): Promise<string | null> => {
+    try {
+      const loaded = await restaurant(slug, true);
+      if (loaded.offline) return S.networkError;
+      // A retry must send the same order, whatever the restaurant changed since.
+      if (!alive.current || latest.current.state.locked) return null;
+      cartStore.updateRestaurant(loaded.data);
+      update({ payments: loaded.data.payment_methods, restaurantPhone: loaded.data.contact_phone });
+      return null;
+    } catch (e) {
+      return (e instanceof Error && e.message) || S.genericError;
+    }
+  };
+  const slug = liveCart?.restaurantSlug;
+  useEffect(() => {
+    // A failure is said when the user places the order, which asks again.
+    if (slug && configured) loadPayments(slug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, configured]);
 
   const onResult = (
     result: PlaceOrderResult,
@@ -176,8 +255,11 @@ export function useCheckout(events: CheckoutEvents) {
     type: FoodOrderType,
     address: string,
     s: CheckoutState,
+    method: FoodPaymentMethod | undefined,
   ) => {
     const ev = latest.current.events;
+    // The money may be on its way already.
+    const transfer = isTransfer(method);
     switch (result.kind) {
       case "placed":
         update({ placing: false, locked: false, done: true });
@@ -196,6 +278,7 @@ export function useCheckout(events: CheckoutEvents) {
           });
         }
         checkoutStore.clearPending();
+        checkoutStore.clearDraft();
         // Pickup has no address: the last one stays for the next delivery.
         if (type === DELIVERY) checkoutStore.saveAddress(userId, { address, lat: s.lat, lng: s.lng });
         if (cart.orderTypes) checkoutStore.saveType(userId, type);
@@ -215,7 +298,8 @@ export function useCheckout(events: CheckoutEvents) {
           });
           return;
         }
-        update({ placing: false, error: result.message });
+        // With a code, our backend said no (ordering was switched off, say).
+        update({ placing: false, error: result.message, moneyHelp: transfer && result.code != null });
         return;
       }
       case "ambiguous":
@@ -231,6 +315,7 @@ export function useCheckout(events: CheckoutEvents) {
         // No order was made: the next attempt is a new one.
         checkoutStore.clearPending();
         key.current = newIdempotencyKey();
+        if (result.code === PAYMENT_UNAVAILABLE) loadPayments(cart.restaurantSlug);
         const toCart = result.code != null && TO_CART.includes(result.code);
         const badPhone = result.code === "invalid_request" && result.fields.includes(PHONE_FIELD);
         const isGuest = userId === GUEST_ID;
@@ -244,20 +329,24 @@ export function useCheckout(events: CheckoutEvents) {
         if (toCart) cartStore.flag(result.itemIds);
         if (isGuest && badPhone) {
           // A guest's phone is typed here, not in a profile: shown on the field.
-          update({ placing: false, locked: false, guestPhoneError: result.message });
+          update({ placing: false, locked: false, guestPhoneError: result.message, moneyHelp: transfer });
           return;
         }
         update({
           placing: false,
           locked: false,
           // Shown as is, a refused address or account phone included (DorfSys names the field).
-          error: toCart ? null : waiting ? S.foodGuestWaiting : result.message,
+          error: toCart && !transfer ? null : waiting ? S.foodGuestWaiting : result.message,
           retryAfterSeconds: result.code === "rate_limited" && !waiting ? result.retryAfterSeconds : null,
+          moneyHelp: transfer,
+          reviewCart: toCart && transfer,
         });
         if (!alive.current) return;
-        if (toCart) ev.onBackToCart();
-        else if (badPhone) {
-          keepError(userId, result.message);
+        if (toCart) {
+          // A transfer order stays here, to say what to do about the money first.
+          if (!transfer) ev.onBackToCart();
+        } else if (badPhone) {
+          keepError(userId, transfer ? `${result.message} ${S.foodTransferRefused}` : result.message);
           ev.onEditPhone();
         }
       }
@@ -294,10 +383,31 @@ export function useCheckout(events: CheckoutEvents) {
     }
     // The guest DorfSys token is asked for what is saved here (lib/food/token.ts).
     if (contact) checkoutStore.saveGuestContact(contact);
-    const body = orderBody(cart, s, type, address);
     busy.current = true;
-    update({ placing: true, error: null, retryAfterSeconds: null });
+    update({
+      placing: true,
+      error: null,
+      retryAfterSeconds: null,
+      choosePayment: false,
+      moneyHelp: false,
+      reviewCart: false,
+    });
     try {
+      if (s.payments === undefined) {
+        const error = await loadPayments(cart.restaurantSlug);
+        // Methods the user hasn't seen: they choose first, and tap again.
+        if (error || latest.current.state.payments) {
+          update({ placing: false, error, choosePayment: !error });
+          return;
+        }
+      }
+      const { payments, wantedMethod } = latest.current.state;
+      if (payments?.length === 0) {
+        update({ placing: false }); // The screen says why.
+        return;
+      }
+      const method = pickPayment(payments, wantedMethod)?.method;
+      const body = orderBody(cart, s, type, address, method);
       // The same order already sent without an answer: same key, so DorfSys can't make it twice.
       const pending = checkoutStore.pending(ownerId);
       if (pending && pending.slug === cart.restaurantSlug && sameBody(pending.body, body)) {
@@ -305,19 +415,27 @@ export function useCheckout(events: CheckoutEvents) {
       }
       checkoutStore.savePending({ userId: ownerId, slug: cart.restaurantSlug, idempotencyKey: key.current, body });
       const result = await sendOrder(cart.restaurantSlug, body, key.current);
-      onResult(result, cart, ownerId, type, address, s);
+      onResult(result, cart, ownerId, type, address, s, method);
     } finally {
       busy.current = false;
     }
   }
 
   const cart = state.done ? placedCart : liveCart;
+  const orderType = pickType(cart?.orderTypes, state.wantedType);
+  // The driver takes the delivery fee in cash, so the transfer is the total without it.
+  const deliveryCashCents = cart && orderType === DELIVERY ? cart.deliveryFeeCents : 0;
   return {
     state,
     user,
     guest,
     cart,
-    orderType: pickType(cart?.orderTypes, state.wantedType),
+    orderType,
+    payment: pickPayment(state.payments, state.wantedMethod),
+    transferCents: cart ? totalCents(cart, orderType) - deliveryCashCents : 0,
+    deliveryCashCents,
+    setPaymentMethod: (wantedMethod: FoodPaymentMethod) => edit({ wantedMethod, choosePayment: false }),
+    reviewCart: () => latest.current.events.onBackToCart(),
     setOrderType: (wantedType: FoodOrderType) => edit({ wantedType, addressError: null }),
     setAddress: (address: string) => edit({ address, addressError: null }),
     setNotes: (notes: string) => edit({ notes }),

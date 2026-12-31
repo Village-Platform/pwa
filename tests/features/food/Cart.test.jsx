@@ -123,6 +123,7 @@ const serve = (order) =>
     if (u.includes("/dorfsys/token"))
       return json(201, { data: { token: "jwt", expires_at: new Date(Date.now() + 9e5).toISOString() } });
     if (u.startsWith("https://api.dorfsys.test/aghour/restaurants/pizza/orders")) return order();
+    if (u === "https://api.dorfsys.test/aghour/restaurants") return json(200, { restaurants: [restaurant()] });
     throw new TypeError("offline");
   });
 

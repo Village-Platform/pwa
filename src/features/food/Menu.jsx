@@ -20,6 +20,7 @@ import {
   isSimpleItem,
   itemPriceText,
   restaurantCanOrder,
+  restaurantSupported,
   restaurantName,
   restaurantOpen,
 } from "../../lib/food/model";
@@ -162,7 +163,7 @@ function MenuContent({ restaurant, menu, offline, orderingOn, canOrder, inCart, 
   // Browsing only: "ordering soon" in place of "closed", which would promise an order later today.
   const note = !orderingOn
     ? S.foodOrderingSoonNote
-    : offered(restaurant.order_types).length === 0
+    : !restaurantSupported(restaurant)
       ? S.foodNoKnownType
       : !restaurantOpen(restaurant)
         ? S.foodClosedNote

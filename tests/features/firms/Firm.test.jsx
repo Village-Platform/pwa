@@ -6,6 +6,7 @@ import MyFirms from "@/features/firms/MyFirms.jsx";
 import { track } from "@/lib/analytics";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { session } from "@/lib/session";
+import { shareUrl } from "@/lib/shareTexts";
 import { S } from "@/lib/strings";
 import { json, testUser } from "../../helpers";
 import { setFood } from "../food/fixtures";
@@ -124,15 +125,14 @@ describe("firm location", () => {
     expect(screen.queryByRole("button", { name: PLACED.name })).not.toBeInTheDocument();
   });
 
-  it("shares name, category, address, phone and a map link", async () => {
+  it("shares name, category, address, phone and the place's own link only", async () => {
     const share = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "share", { value: share, configurable: true });
     openFirm(PLACED);
     fireEvent.click(await screen.findByRole("button", { name: S.share }));
-    expect(share.mock.calls[0][0].text).toMatch(
-      /^صيدلية النور\nصيدليات\nشارع المحطة\n01012345678\nhttps:\/\/maps\.google\.com\/\?q=30\.3601,31\.2173\n\n/,
-    );
+    expect(share.mock.calls[0][0].text).toMatch(/^صيدلية النور\nصيدليات\nشارع المحطة\n01012345678\n\n/);
     expect(share.mock.calls[0][0].text).toContain(S.shareSignature);
+    expect(share.mock.calls[0][0].text.match(/https?:\/\/\S+/g)).toEqual([shareUrl(`firms/${PLACED.id}`)]);
     delete navigator.share;
   });
 });

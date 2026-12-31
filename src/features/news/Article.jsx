@@ -9,7 +9,7 @@ import { useSession } from "../../lib/session";
 import { useEngagementActions } from "../../lib/useEngagementActions";
 import { displayTitle, formatDate } from "../../lib/format";
 import { S } from "../../lib/strings";
-import { articleShareText, deepLink, shareSignature } from "../../lib/shareTexts";
+import { articleShareText, shareSignature, shareUrl } from "../../lib/shareTexts";
 import Icon from "../../components/Icon.jsx";
 import LinkifiedText from "../../components/LinkifiedText";
 import ReviewControls from "../../components/ReviewControls.jsx";
@@ -67,7 +67,7 @@ export default function Article() {
   const share = () =>
     shareArticle({
       title: a.title || undefined,
-      text: articleShareText(a.title ?? "", a.body ?? "", shareSignature(deepLink(`news/${a.id}`))),
+      text: articleShareText(a.title ?? "", a.body ?? "", shareSignature(shareUrl(`news/${a.id}`))),
       contentType: "article",
       id: a.id,
     });

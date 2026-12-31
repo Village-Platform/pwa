@@ -24,6 +24,8 @@ export const canonicalBody = (b: FoodOrderRequest): FoodOrderRequest => ({
     delivery_lng: b.delivery_lng ?? null,
   }),
   notes: b.notes,
+  // Left out for a restaurant that sends no payment methods.
+  ...(b.payment_method && { payment_method: b.payment_method }),
   items: b.items.map((i) => ({
     menu_item_id: i.menu_item_id,
     quantity: i.quantity,
