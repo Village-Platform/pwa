@@ -174,7 +174,7 @@ export interface ShareOptions {
   /** A link to share beside the text. Left out when `text` is given, since the text carries the link. */
   url?: string;
   /** For analytics: what is shared. */
-  contentType?: "article" | "firm";
+  contentType?: "article" | "firm" | "listing";
   id?: number | string;
 }
 

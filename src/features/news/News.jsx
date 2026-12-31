@@ -6,7 +6,7 @@ import { useEngagement, withEngagement } from "../../lib/engagement";
 import { displayTitle } from "../../lib/format";
 import { usePaged, useShare } from "../../lib/hooks";
 import { useSession } from "../../lib/session";
-import { articleShareText, deepLink, shareSignature } from "../../lib/shareTexts";
+import { articleShareText, shareSignature, shareUrl } from "../../lib/shareTexts";
 import { S } from "../../lib/strings";
 import { recordPositive } from "../../lib/supportPrompt";
 import { useEngagementActions } from "../../lib/useEngagementActions";
@@ -100,7 +100,7 @@ function FeedItem({ article, onDeleted }) {
           text: articleShareText(
             article.title ?? "",
             article.body ?? "",
-            shareSignature(deepLink(`news/${article.id}`)),
+            shareSignature(shareUrl(`news/${article.id}`)),
           ),
           contentType: "article",
           id: article.id,
