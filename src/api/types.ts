@@ -721,18 +721,6 @@ export type ListingPhotoPart = number | Blob;
 // DorfSys is another company's server: no { data } envelope, each route answers its own object.
 // Money is in piasters (cents). lib/food/dorfsys.ts fills the defaults Android's DTOs have.
 
-/** One opening period of a day, in Cairo time ("HH:MM"). A close earlier than the open runs past midnight. */
-export interface FoodTimeRange {
-  open: string;
-  close: string;
-}
-
-/** A weekday (sat, sun, mon, tue, wed, thu, fri) to its periods. A missing or empty day is closed. */
-export type FoodOpeningHours = Record<string, FoodTimeRange[] | null | undefined>;
-
-/** How the customer gets the order. DorfSys may add more later: lib/food/orderType.ts drops those. */
-export type FoodOrderType = "delivery" | "pickup";
-
 /** A restaurant's public food average of the last 90 days (dorfsys#418), from 5 ratings. */
 export interface FoodRestaurantRating {
   average: number;
@@ -747,6 +735,18 @@ export interface FoodRating {
   tags: string[];
   comment: string;
 }
+
+/** One opening period of a day, in Cairo time ("HH:MM"). A close earlier than the open runs past midnight. */
+export interface FoodTimeRange {
+  open: string;
+  close: string;
+}
+
+/** A weekday (sat, sun, mon, tue, wed, thu, fri) to its periods. A missing or empty day is closed. */
+export type FoodOpeningHours = Record<string, FoodTimeRange[] | null | undefined>;
+
+/** How the customer gets the order. DorfSys may add more later: lib/food/orderType.ts drops those. */
+export type FoodOrderType = "delivery" | "pickup";
 
 /** GET aghour/restaurants (each item). */
 export interface FoodRestaurant {
