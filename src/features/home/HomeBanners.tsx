@@ -40,6 +40,7 @@ function useDocumentVisible() {
  * on it. With reduced motion it never moves on its own and videos never start by themselves.
  * `leading` is an app-made slide shown first, in the same frame (food ordering's slide): it counts in
  * the auto-slide and the dots, and the carousel shows even with no dashboard banners when it is set.
+ * A supporter's banner (`sponsored`) carries «إعلان» on its corner.
  * Android: ui/home/HomeBanners.kt, ui/home/BannerVideo.kt.
  */
 export default function HomeBanners({ banners, leading = null }: { banners: HomeBanner[]; leading?: ReactNode }) {
@@ -170,7 +171,7 @@ export default function HomeBanners({ banners, leading = null }: { banners: Home
         )}
         {banners.map((b, i) => {
           const description = bannerDescription(b.description);
-          const label = [b.title, description].filter(Boolean).join("، ");
+          const label = [b.sponsored && S.adTag, b.title, description].filter(Boolean).join("، ");
           const target = bannerTarget(b.destination);
           const tappable = !!target && (target.kind === "web" || bannerPath(target, foodOn) !== null);
           const hasVideo = !!b.video_url?.trim();
@@ -200,6 +201,12 @@ export default function HomeBanners({ banners, leading = null }: { banners: Home
                 // Text over a photo: fixed white on a dark fade, whatever the theme.
                 <span className="block absolute inset-x-0 bottom-0 px-3.5 pt-5.5 pb-2.5 text-start text-white font-semibold text-sm line-clamp-2 bg-linear-to-b from-transparent to-black/65">
                   {description}
+                </span>
+              )}
+              {b.sponsored && (
+                // The corner across from the play button. White on dark, whatever the photo and the theme.
+                <span className="absolute top-2.5 end-2.5 rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  {S.adTag}
                 </span>
               )}
             </>

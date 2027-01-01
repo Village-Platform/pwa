@@ -3,7 +3,7 @@ import Icon from "../../components/Icon.jsx";
 import { SurfaceCard } from "../../components/ui.jsx";
 
 /**
- * «ادعم أجهور الكبرى»: opens the support screen (Android ui/support/SupportCard.kt). On Home it has a
+ * «ادعم أجهور الكبرى»: opens the supporter plans (Android ui/support/SupportCard.kt). On Home it has a
  * close X (`onClose`), on the profile a chevron. Callers show it only while support is offered.
  */
 export default function SupportCard({ onOpen, onClose, className = "" }) {

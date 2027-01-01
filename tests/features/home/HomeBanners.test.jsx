@@ -68,6 +68,12 @@ describe("HomeBanners", () => {
     expect(screen.queryAllByTestId("banner-dot")).toHaveLength(0);
   });
 
+  it("tags a supporter's banner as an ad, and only that one", () => {
+    show([banner({ id: 1, title: "افتتاح", sponsored: true }), banner({ id: 2, sponsored: false }), banner({ id: 3 })]);
+    expect(screen.getAllByText("إعلان")).toHaveLength(1);
+    expect(screen.getByRole("img", { name: "إعلان، افتتاح" })).toHaveTextContent("إعلان");
+  });
+
   it("opens a category banner in Explore", () => {
     show([banner({ destination: "category:3" })]);
     fireEvent.click(screen.getByRole("button", { name: "عرض" }));

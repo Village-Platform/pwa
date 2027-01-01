@@ -1,4 +1,7 @@
+import { useEffect } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import type { SupporterPlan } from "../../api/types";
+import { track } from "../../lib/analytics";
 import { arabicNumber, longDate } from "../../lib/format";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
@@ -7,12 +10,26 @@ import { CheckLine, ErrorBanner, GoldButton, ScreenTitle, SkeletonRows } from ".
 import { BottomBar, DeadEnd } from "./parts";
 import { useSupporterPlans } from "./useSupporterPlans";
 
+/** What the plan allows at the same time. A maximum of 0, or one an older server does not send, is left out. */
+const maximums = (plan: SupporterPlan) =>
+  (
+    [
+      [plan.max_promotions, S.supporter.maxPromotions],
+      [plan.max_home_banners, S.supporter.maxHomeBanners],
+      [plan.max_firm_banners, S.supporter.maxFirmBanners],
+    ] as const
+  ).flatMap(([max, text]) => (max ? [text(arabicNumber(max))] : []));
+
 /** «ادعم أجهور الكبرى»: what a supporter can do, and the plans. The choice is kept in the address. */
 export default function SupporterPlans() {
   const nav = useNavigate();
   const { user } = useSession();
   const [params, setParams] = useSearchParams();
   const { data, error, reload, methods } = useSupporterPlans();
+  const shown = !!data && !data.open;
+  useEffect(() => {
+    if (shown) track("support_opened");
+  }, [shown]);
   // One open request at a time: show it instead.
   if (data?.open) return <Navigate to="/support/status" replace />;
 
@@ -37,6 +54,9 @@ export default function SupporterPlans() {
             <section className="space-y-2">
               <h2 className="font-bold">{S.supporter.can}</h2>
               <CheckLine>{S.supporter.canPromote}</CheckLine>
+              {plans.some((p) => p.max_home_banners || p.max_firm_banners) && (
+                <CheckLine>{S.supporter.canBanners}</CheckLine>
+              )}
               <CheckLine>{S.supporter.canPost}</CheckLine>
             </section>
             <fieldset className="space-y-2.5">
@@ -51,6 +71,11 @@ export default function SupporterPlans() {
                   <span className="min-w-0 flex-1">
                     <span className="block font-bold">{plan.name}</span>
                     <span className="block text-xs text-muted">{daysText(plan.days)}</span>
+                    {maximums(plan).map((text) => (
+                      <span key={text} className="mt-0.5 block text-xs text-muted">
+                        {text}
+                      </span>
+                    ))}
                   </span>
                   <span className="text-[22px] font-black">
                     {arabicNumber(plan.price)}{" "}

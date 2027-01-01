@@ -50,7 +50,7 @@ describe("route registry", () => {
     expect(paths.filter((p) => /^\/(plans|pay)/.test(p))).toEqual([]);
   });
 
-  it("asks for an account before the supporter screens, but not for a donation", () => {
+  it("asks for an account before the supporter screens, and leaves old /support links to them", () => {
     for (const path of ["/support/plans", "/support/pay", "/support/status"])
       expect(routes.find((r) => r.path === path).guards).toEqual(["user"]);
     expect(routes.find((r) => r.path === "/support").guards).toBeUndefined();

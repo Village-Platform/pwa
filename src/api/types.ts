@@ -79,6 +79,10 @@ export interface SupporterPlan {
   name: string;
   price: number;
   days: number;
+  /** How many the supporter may have at the same time; 0 = not in the plan, missing on older API versions. */
+  max_promotions?: number;
+  max_home_banners?: number;
+  max_firm_banners?: number;
 }
 
 export type SupportMethod = "instapay" | "vodafone_cash";
@@ -188,6 +192,8 @@ export interface HomeBanner {
   /** https://… link, or firm:12 / article:5 / listing:7 / category:3 / food / food:<slug>; null = not tappable. */
   destination: string | null;
   position?: number;
+  /** A supporter's banner, shown with «إعلان». Missing on older API versions. */
+  sponsored?: boolean;
 }
 
 /** GET /home (backend Home::Feed): every Home section in one call. */

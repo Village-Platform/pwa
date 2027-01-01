@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { guarded, routes } from "@/routes.jsx";
 import type { SupportConfig, SupporterPlan, SupporterRequest, User } from "@/api/types";
 import { __setAppConfigForTest } from "@/lib/appConfig";
+import { track } from "@/lib/analytics";
 import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
 import { FakeXhr, json, sent, testUser } from "../../helpers";
@@ -15,6 +16,7 @@ globalThis.IntersectionObserver ??= class {
 URL.createObjectURL ??= () => "blob:x";
 URL.revokeObjectURL ??= () => {};
 
+vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 // jsdom cannot decode or draw pictures: every picked file "decodes" to a small WebP.
 vi.mock("@/lib/images", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/images")>()),
@@ -117,7 +119,48 @@ async function send(text = "١٢٣٤٥٦") {
   return FakeXhr.last!;
 }
 
+describe("the old support link", () => {
+  it("opens the plans, after a guest signs in", async () => {
+    const { unmount } = open("/support");
+    expect(where()).toBe("/support/plans");
+    expect(await screen.findByRole("radio", { name: /^شهر/ })).toBeInTheDocument();
+    unmount();
+    session.clear();
+    open("/support");
+    expect(where()).toBe("/login from /support/plans");
+  });
+
+  it("opens a supporter's own status", async () => {
+    me = testUser({ supporter: SUPPORTER });
+    session.signIn({ token: "t", user: me });
+    open("/support");
+    expect(where()).toBe("/support/status");
+    expect(await screen.findByText(S.supporter.active)).toBeInTheDocument();
+  });
+});
+
 describe("choosing a plan", () => {
+  it("says what each plan allows, without what is not in it", async () => {
+    plans = [
+      { ...PLANS[0], max_promotions: 1, max_home_banners: 0, max_firm_banners: 2 },
+      { ...PLANS[1], max_promotions: 4, max_home_banners: 3, max_firm_banners: 2 },
+    ];
+    open("/support/plans");
+    const month = (await screen.findByRole("radio", { name: /^شهر/ })).closest("label")!;
+    expect(month).toHaveTextContent(S.supporter.maxPromotions("١"));
+    expect(month).toHaveTextContent(S.supporter.maxFirmBanners("٢"));
+    expect(month).not.toHaveTextContent("بانرات في الرئيسية");
+    expect(screen.getByText(S.supporter.maxHomeBanners("٣"))).toBeInTheDocument();
+    expect(screen.getByText(S.supporter.canBanners)).toBeInTheDocument();
+    expect(track).toHaveBeenCalledWith("support_opened");
+  });
+
+  it("says nothing about maximums an older server does not send", async () => {
+    open("/support/plans");
+    await screen.findByRole("radio", { name: /^شهر/ });
+    expect(screen.queryByText(/في نفس الوقت|بانر/)).toBeNull();
+  });
+
   it("sends a guest to sign in, then back", () => {
     session.clear();
     open("/support/plans");
