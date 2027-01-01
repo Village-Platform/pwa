@@ -8,16 +8,16 @@ import { S } from "../lib/strings";
  * Full screen shown in place of a form once a new firm, post or listing is sent and waits for review
  * (Android `SubmissionSentScreen`), so the user sees what happened instead of a toast. `highlight` is
  * the part of `body` painted gold (the "under review" words). Ways out: `onPrimary` (open what was
- * sent), `onSecondary` (another one), «الرجوع للرئيسية», and ✕ (`onClose`).
+ * sent), `onSecondary` (another one, optional), «الرجوع للرئيسية», and ✕ (`onClose`).
  */
 export default function SubmissionSent({
   title,
   body,
-  highlight,
+  highlight = "",
   primaryLabel,
   onPrimary,
-  secondaryLabel,
-  onSecondary,
+  secondaryLabel = "",
+  onSecondary = undefined,
   onClose,
 }) {
   const nav = useNavigate();
@@ -53,9 +53,11 @@ export default function SubmissionSent({
         <GoldButton className="w-full" onClick={onPrimary}>
           {primaryLabel}
         </GoldButton>
-        <GhostButton className="w-full" onClick={onSecondary}>
-          {secondaryLabel}
-        </GhostButton>
+        {secondaryLabel && (
+          <GhostButton className="w-full" onClick={onSecondary}>
+            {secondaryLabel}
+          </GhostButton>
+        )}
         <button
           onClick={() => nav("/", { replace: true })}
           className="flex items-center gap-1.5 h-12 px-4 rounded-xl text-brand font-semibold active:bg-surface2"

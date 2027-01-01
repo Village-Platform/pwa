@@ -1,14 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { track } from "../../lib/analytics";
 import { supportAvailable, useAppConfig, useRefreshFeatures } from "../../lib/appConfig";
+import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
+import { isSupporter } from "../../lib/supporter";
+import CopyButton from "../../components/CopyButton";
 import Icon from "../../components/Icon.jsx";
+import { PalmMark } from "../../components/UserName";
 import { MessageBox, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 
 /**
  * ادعمنا: the InstaPay and Vodafone Cash accounts set in the dashboard, each with a copy button,
- * and the thank-you message (Android ui/support/SupportScreen.kt). Nothing in the app depends on
- * it. Entry points show only while support is available; a link opened after it was switched off
+ * the way to the supporter plans, and the thank-you message (Android ui/support/SupportScreen.kt). Entry points show only while support is available; a link opened after it was switched off
  * shows a message. While the config is unknown the screen waits (only a known "off" closes it).
  */
 export default function Support() {
@@ -35,6 +39,7 @@ export default function Support() {
           <h2 className="text-xl font-black text-center">{S.supportHeadline}</h2>
           {support.message && <p className="text-center text-lg">{support.message}</p>}
           <p className="text-center text-muted">{S.supportOptional}</p>
+          <SupporterCard />
           {support.instapay && (
             <AccountCard icon="wallet" title={S.supportInstapay} account={support.instapay} method="instapay">
               {support.instapay_link && (
@@ -65,22 +70,8 @@ export default function Support() {
   );
 }
 
-/** One account: its value isolated left-to-right, and «انسخ», which reads «اتنسخ ✓» for 2 s after a tap. */
+/** One account: its value isolated left-to-right, and a copy button. */
 function AccountCard({ icon, title, account, method, children }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(t);
-  }, [copied]);
-
-  const copy = () => {
-    // Inside the click handler, so it counts as a user gesture (needed on iOS).
-    navigator.clipboard?.writeText(account).catch(() => {});
-    track("support_action", { method, action: "copy" });
-    setCopied(true);
-  };
-
   return (
     <SurfaceCard className="p-4">
       <div className="flex items-center gap-2.5">
@@ -91,15 +82,31 @@ function AccountCard({ icon, title, account, method, children }) {
             <bdi dir="ltr">{account}</bdi>
           </p>
         </div>
-        <button
-          onClick={copy}
-          className="flex items-center gap-1 px-2 py-2 rounded-lg text-brand font-semibold active:bg-surface2"
-        >
-          <Icon name="contentCopy" size={18} />
-          {copied ? S.supportCopied : S.supportCopyAccount}
-        </button>
+        <CopyButton text={account} onCopy={() => track("support_action", { method, action: "copy" })} />
       </div>
       {children}
+    </SurfaceCard>
+  );
+}
+
+/** Being a supporter is its own thing: a plan and a proof of payment. A plain transfer to the accounts is a gift. */
+function SupporterCard() {
+  const nav = useNavigate();
+  const mine = isSupporter(useSession().user);
+  return (
+    <SurfaceCard className="p-4 flex items-center gap-3">
+      <PalmMark className="size-8 shrink-0 text-dates" />
+      <div className="flex-1 min-w-0">
+        <p className="font-bold">{mine ? S.supporter.active : S.supporter.joinTitle}</p>
+        {!mine && <p className="text-sm text-muted">{S.supporter.joinBody}</p>}
+      </div>
+      <button
+        type="button"
+        onClick={() => nav(mine ? "/support/status" : "/support/plans")}
+        className="shrink-0 rounded-lg px-2 py-2 font-semibold text-brand active:bg-surface2"
+      >
+        {mine ? S.supporter.mineAction : S.supporter.joinAction}
+      </button>
     </SurfaceCard>
   );
 }

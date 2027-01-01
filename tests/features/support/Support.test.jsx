@@ -4,7 +4,9 @@ import { MemoryRouter } from "react-router-dom";
 import Support from "@/features/support/Support.jsx";
 import { __setAppConfigForTest } from "@/lib/appConfig";
 import { track } from "@/lib/analytics";
+import { session } from "@/lib/session";
 import { S } from "@/lib/strings";
+import { testUser } from "../../helpers";
 
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 // The screen re-reads the config on open; keep that request pending so the test's config stays.
@@ -47,6 +49,19 @@ describe("Support", () => {
     fireEvent.click(link);
     expect(track).toHaveBeenCalledWith("support_action", { method: "instapay", action: "open" });
     expect(track).toHaveBeenCalledWith("support_opened");
+  });
+
+  it("leads to the supporter plans, or a supporter to their status", () => {
+    session.clear();
+    const { unmount } = open(SUPPORT);
+    expect(screen.getByText(S.supportOptional)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.supporter.joinAction })).toBeInTheDocument();
+    unmount();
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    session.signIn({ token: "t", user: testUser({ supporter: { since: until, until, hidden: false } }) });
+    open(SUPPORT);
+    expect(screen.getByRole("button", { name: S.supporter.mineAction })).toBeInTheDocument();
+    session.clear();
   });
 
   it("copies an account and says so for 2 seconds", () => {

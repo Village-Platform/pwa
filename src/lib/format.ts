@@ -103,6 +103,13 @@ export function clockTime(iso: string | null | undefined) {
   return d.toDateString() === new Date().toDateString() ? clock : `${d.getDate()} ${MONTHS[d.getMonth()]} ${clock}`;
 }
 
+/** "٣١ مارس ٢٠٢٧". */
+export function longDate(iso: string | null | undefined) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return "";
+  return arabicDigits(`${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`);
+}
+
 /** Egyptian local numbers (01xxxxxxxxx) become international (201xxxxxxxxx) for wa.me links. */
 export function whatsappUrl(number: string) {
   const digits = String(number).replace(/\D/g, "");
@@ -168,6 +175,7 @@ export const kindLabel = (k: string) => (k === "deaths" ? S.kind.deaths : S.kind
 
 /** Icon name for a notification row, from the server's kind (Common.kt notificationIcon). */
 export function notificationIcon(kind = "") {
+  if (kind.startsWith("supporter")) return "volunteerActivism";
   if (kind.includes("wanted_request")) return "campaign";
   if (kind.includes("saved_search")) return "bell";
   if (kind.includes("listing")) return "shoppingBag";
@@ -187,6 +195,8 @@ export function notificationAction(
   n: AppNotification,
   { foodOrderingOn = null }: { foodOrderingOn?: boolean | null } = {},
 ) {
+  // A supporter's request or plan: the server sends no screen, so that Android opens its inbox.
+  if (n.data?.type === "supporter_status") return "/support/status";
   const screen = n.data?.screen;
   const id = n.data?.id;
   let to: string | null = "/notifications";
