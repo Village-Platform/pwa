@@ -543,17 +543,13 @@ export const S = {
   },
   underReview: "تحت المراجعة",
 
-  // Optional support and contact us (values from GET app_config)
-  supportTitle: "ادعمنا",
+  // Support and contact us (values from GET app_config)
   supportMenu: "ادعم التطبيق",
-  supportHeadline: "التطبيق مجاني وهيفضل مجاني",
-  supportOptional: "الدعم اختياري. استخدام التطبيق والنشر العادي مجاني للكل.",
   supportInstapay: "إنستاباي",
   supportVodafoneCash: "فودافون كاش",
   supportOpenInstapay: "افتح إنستاباي",
   supportCopyAccount: "انسخ",
   supportCopied: "اتنسخ ✓",
-  supportThanks: "شكرًا من قلبنا ❤️",
   sectionSupport: "الدعم والتواصل",
   contactFacebook: "صفحتنا على فيسبوك",
   contactWhatsapp: "كلمنا واتساب",
@@ -575,19 +571,18 @@ export const S = {
     explainTitle: (name: string) => `${name} من داعمي التطبيق`,
     explainBody:
       "بيساعد أجهور الكبرى تكمّل وتفضل مجانية لكل أهل البلد.\nالعلامة دي للدعم بس، ومش معناها إن الحساب موثّق.",
-    // The card on the donation page
-    joinTitle: "ابقى داعم",
-    joinBody: "اختار مدة، حوّل، وابعت صورة التحويل.",
-    joinAction: "شوف الخطط",
-    mineAction: "تفاصيل الدعم",
     // Choosing a plan
     plansTitle: "ادعم أجهور الكبرى",
     can: "الداعم يقدر",
     canPromote: "يروّج لحاجته في الرئيسية من تطبيق الأندرويد",
+    canBanners: "يعمل بانر في الرئيسية وبانر لمنشأته من تطبيق الأندرويد",
     canPost: "ينشر على طول من غير مراجعة",
     pickPlan: "اختار المدة",
     days: (n: number, text: string) =>
       n === 1 ? "يوم واحد" : n === 2 ? "يومين" : n <= 10 ? `${text} أيام` : `${text} يوم`,
+    maxPromotions: (n: string) => `ترويجات في نفس الوقت: ${n}`,
+    maxHomeBanners: (n: string) => `بانرات في الرئيسية: ${n}`,
+    maxFirmBanners: (n: string) => `بانرات للمنشآت: ${n}`,
     pounds: (n: string) => `${n} جنيه`,
     pound: "جنيه",
     renewNote: (date: string) => `دعمك شغّال لحد ${date}. الأيام الجديدة هتتزوّد بعدها.`,

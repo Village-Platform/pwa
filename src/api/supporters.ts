@@ -9,8 +9,7 @@ export interface SupporterRequestInput {
   screenshot: Blob;
 }
 
-// Supporting the app with a paid plan (backend docs/supporters-api.md). Website only: the Android app
-// never calls these.
+// Supporting the app with a paid plan (backend docs/supporters-api.md).
 export const supporters = {
   /** The plans on offer, in the dashboard's order. */
   supporterPlans: () => api<Page<SupporterPlan>>("supporter_plans", { query: { per_page: 50 } }),

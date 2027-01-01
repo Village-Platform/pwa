@@ -90,9 +90,9 @@ https://village-platform.github.io/pwa/
   edit profile, shortcuts on the profile to my orders, my listings and favorites, and Settings (`/settings`:
   change password, notifications, appearance, about, contact, logout, delete account).
 - **Also signed in:** My articles with review status, unread filter.
-- **Supporting with a paid plan (aghour#450, website only):** choose a plan, pay by InstaPay or Vodafone Cash, send the
+- **Supporting with a paid plan (aghour#450):** choose a plan, pay by InstaPay or Vodafone Cash, send the
   proof, follow the request and hide the supporter look (`/support/plans`, `/support/pay`, `/support/status`).
-  The plain donation page stays at `/support`.
+  Every support button and old links go to `/support`, which opens the plans, or a supporter's status.
 - **Reviewers (`admin`, `super_admin`):** the review queue (`/review`), and approve / reject with a
   reason on a firm or article page. The queue opens from the profile. The buttons show only when
   the server's `can.review` says so.
@@ -189,12 +189,12 @@ reports, and import converted modules without an extension.
   «جديد» and a missing `rating` shows nothing. A reason code this version doesn't know is not shown, nor
   sent again when the rating is edited. A guest's «طلباتي» asks for each delivered, unrated order to learn
   whether it can be rated.
-- **Supporters (aghour#450, backend `docs/supporters-api.md`):** the Android app may not sell a plan (Google Play), so the
-  plans and the payment are only here. A person has one open request at a time: while it is under review, the plan and
-  payment screens show it instead. Any name with a badge is drawn by `src/components/UserName.tsx`: the date colour
+- **Supporters (aghour#450, backend `docs/supporters-api.md`):** a plan is paid for here or in the Android
+  app. Each plan says how many promotions and banners it allows at the same time. A person has one open request at a
+  time: while it is under review, the plan and payment screens show it instead. Any name with a badge is drawn by `src/components/UserName.tsx`: the date colour
   and the palm come from the public `supporter` field and are separate from the verified badge. A supporter's post
   forms say the post goes live at once; what is shown after sending follows the status in the answer. Promoting
-  («ترويج») is done in the Android app.
+  («ترويج») and asking for a banner are done in the Android app.
 - **Auth:** bearer JWT in `localStorage` (guest token when signed out, like Android's `AuthInterceptor`;
   a 401 on the user token signs out). Trade-off: readable by any script on the origin (XSS), unlike an
   httpOnly cookie. Cookie auth (same-site `app.`/`api.` subdomains, or a Vercel `/api` rewrite) needs
