@@ -113,6 +113,7 @@ const TONES = {
   red: "text-bad bg-bad/10",
   gray: "text-muted bg-surface2",
 };
+/** @param {{ children?: import("react").ReactNode, tone?: string, icon?: string }} props */
 export function Badge({ children, tone = "green", icon }) {
   return (
     <span
@@ -174,6 +175,7 @@ export function AdBadge() {
   );
 }
 
+/** @param {{ error: unknown, onRetry?: () => void }} props */
 export function ErrorBanner({ error, onRetry }) {
   const action = errorAction(error);
   // Hide an action whose screen is behind a flag that is known to be off.

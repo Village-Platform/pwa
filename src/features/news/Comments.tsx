@@ -6,9 +6,10 @@ import type { Comment } from "../../api/types";
 import Icon from "../../components/Icon.jsx";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
+import UserName from "../../components/UserName";
 import LinkifiedText from "../../components/LinkifiedText";
 import { toast } from "../../components/Toast.jsx";
-import { GhostButton, GoldButton, LetterAvatar, Modal, VerifiedBadge } from "../../components/ui.jsx";
+import { GhostButton, GoldButton, LetterAvatar, Modal } from "../../components/ui.jsx";
 import { engagement } from "../../lib/engagement";
 import { relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
@@ -261,7 +262,7 @@ function CommentCard({
             className="min-w-0 flex-1 flex items-center gap-2 text-start"
           >
             <UserAvatar user={author} size={36} round />
-            <CommentByline name={name} verified={author.verified} badge={author.badge} comment={comment} />
+            <CommentByline name={name} author={author} comment={comment} />
           </button>
         ) : (
           // A removed account: no picture and nothing to open.
@@ -269,7 +270,7 @@ function CommentCard({
             <span className="shrink-0 overflow-hidden rounded-full" aria-hidden="true">
               <LetterAvatar name={name} size={36} />
             </span>
-            <CommentByline name={name} verified={false} comment={comment} />
+            <CommentByline name={name} author={null} comment={comment} />
           </div>
         )}
         <div className="self-start">
@@ -288,24 +289,11 @@ function CommentCard({
   );
 }
 
-/** The author's name with the check, then the time (and «متعدّل»). */
-function CommentByline({
-  name,
-  verified,
-  badge,
-  comment,
-}: {
-  name: string;
-  verified?: boolean;
-  badge?: string | null;
-  comment: Comment;
-}) {
+/** The author's name with its marks, then the time (and «متعدّل»). */
+function CommentByline({ name, author, comment }: { name: string; author: Comment["author"]; comment: Comment }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="flex items-center gap-1">
-        <span className="truncate text-sm font-bold">{name}</span>
-        <VerifiedBadge verified={verified} badge={badge} />
-      </span>
+      <UserName user={author} name={name} className="text-sm font-bold" />
       <span className="block text-[11px] text-muted">
         {relativeTime(comment.created_at)}
         {comment.edited && <span className="ms-1.5">{S.commentEdited}</span>}

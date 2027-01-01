@@ -10,7 +10,8 @@ import { useWideScreen } from "../../lib/useWideScreen";
 import Icon from "../Icon.jsx";
 import PagedList from "../PagedList.jsx";
 import UserAvatar from "../UserAvatar.jsx";
-import { Modal, VerifiedBadge } from "../ui.jsx";
+import UserName from "../UserName";
+import { Modal } from "../ui.jsx";
 
 interface Tab {
   kind: ReactionKind | undefined;
@@ -149,11 +150,8 @@ export default function ReactionsSheet({
               className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start active:bg-surface2"
             >
               <UserAvatar user={user} size={40} round />
-              <span className="flex flex-1 min-w-0 items-center gap-1">
-                <span dir="auto" className="truncate font-semibold">
-                  {user.name}
-                </span>
-                <VerifiedBadge verified={user.verified} badge={user.badge} />
+              <span className="flex flex-1 min-w-0">
+                <UserName user={user} className="font-semibold" />
               </span>
               <span
                 role="img"

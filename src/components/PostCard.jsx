@@ -1,7 +1,8 @@
 import { useState } from "react";
 import Icon from "./Icon.jsx";
 import UserAvatar from "./UserAvatar.jsx";
-import { BrandMark, SurfaceCard, VerifiedBadge } from "./ui.jsx";
+import UserName from "./UserName";
+import { BrandMark, SurfaceCard } from "./ui.jsx";
 import { assetUrl } from "../api/client";
 import { useEngagement, withEngagement } from "../lib/engagement";
 import { arabicDigits, arabicNumber, collapseWhitespace, relativeTime } from "../lib/format";
@@ -28,10 +29,7 @@ export default function PostCard({ post, onClick, onAuthor }) {
       <span className="shrink-0 me-2">
         <UserAvatar user={author} size={32} round />
       </span>
-      <span className="min-w-0 truncate text-sm font-bold text-ink">{author.name}</span>
-      <span className="ms-1">
-        <VerifiedBadge verified={author.verified} badge={author.badge} size={16} />
-      </span>
+      <UserName user={author} className="text-sm font-bold" />
       <span className="w-1.5 shrink-0" />
     </>
   );

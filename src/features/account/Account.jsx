@@ -7,10 +7,11 @@ import { track } from "../../lib/analytics";
 import { useSupport } from "../../lib/appConfig";
 import { useLoad } from "../../lib/hooks";
 import { firmStatusLabel, firmStatusTone, relativeTime } from "../../lib/format";
-import { session, useSession } from "../../lib/session";
+import { useSession } from "../../lib/session";
 import { useFoodFlags } from "../../lib/food/flags";
 import { MY_LISTINGS_PATH } from "../../lib/market";
 import { S } from "../../lib/strings";
+import { refreshMe, shownSupporter } from "../../lib/supporter";
 import { openAddSheet } from "../../components/AddSheet.jsx";
 import FirmTile from "../../components/FirmTile.jsx";
 import Icon from "../../components/Icon.jsx";
@@ -21,6 +22,7 @@ import { isReviewer } from "../../components/RequireReviewer.jsx";
 import ProfileCover from "../../components/ProfileCover.jsx";
 import { ProfileStat, ProfileTab } from "../../components/ProfileParts.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
+import UserName, { supporterRing, SupporterTag } from "../../components/UserName";
 import { useToRateDot } from "../food/useToRateDot";
 import SupportCard from "../support/SupportCard.jsx";
 import {
@@ -34,7 +36,6 @@ import {
   ScreenTitle,
   SkeletonRows,
   SurfaceCard,
-  VerifiedBadge,
 } from "../../components/ui.jsx";
 
 /** The tabs preview the newest items; «إدارة» opens the full, paged list (Android PROFILE_PREVIEW). */
@@ -120,6 +121,7 @@ function Profile({ user }) {
   const nav = useNavigate();
   const foodOrderingOn = useFoodFlags().ordering === true;
   const toRate = useToRateDot(foodOrderingOn, user.id);
+  const supportOn = !!useSupport();
   const [tab, setTab] = useState("firms");
   const [viewing, setViewing] = useState(false);
   const back = () => (history.length > 1 ? nav(-1) : nav("/"));
@@ -127,10 +129,7 @@ function Profile({ user }) {
   // Each time the profile is shown: role, picture and counts may have changed on the server. Each list
   // that fails shows as empty; only when all three fail is there a retry instead of zeros.
   const profile = useLoad(async () => {
-    Api.me()
-      // An answer that comes after signing out must not bring the user back.
-      .then((r) => session.get().user && session.setUser(r.data))
-      .catch(() => {});
+    refreshMe().catch(() => {});
     const results = await Promise.all([
       settle(Api.myFirms({ perPage: 50 })),
       settle(Api.myArticles({ perPage: 50 })),
@@ -156,6 +155,7 @@ function Profile({ user }) {
     <>
       <ProfileCover
         height={170}
+        supporter={!!shownSupporter(user)}
         onBack={back}
         actions={
           <button
@@ -172,7 +172,7 @@ function Profile({ user }) {
       <div className="px-4 -mt-[50px] relative">
         <div className="relative inline-block">
           {/* A circle in a 4 px ring of the page colour (Android AccountScreen). */}
-          <div className="bg-page p-1 rounded-full">
+          <div className={`bg-page p-1 rounded-full ${supporterRing(user)}`}>
             <button
               type="button"
               // With a picture it opens full screen; without one, Edit profile (where it is set).
@@ -192,10 +192,10 @@ function Profile({ user }) {
             <Icon name="camera" size={16} />
           </button>
         </div>
-        <div className="flex items-center gap-1.5 mt-2 min-w-0">
-          <h1 className="text-2xl font-extrabold truncate">{user.name}</h1>
+        <div className="mt-2">
           {/* From GET /me (refreshed above). */}
-          <VerifiedBadge verified={user.verified} badge={user.badge} size={22} />
+          <UserName user={user} as="h1" size={22} explain className="text-2xl font-extrabold" />
+          <SupporterTag user={user} />
         </div>
         <p className="text-sm text-muted">
           <span dir="ltr" style={{ unicodeBidi: "isolate" }}>
@@ -250,6 +250,9 @@ function Profile({ user }) {
           )}
           <MenuRow icon="shoppingBag" label={S.marketMyListings} onClick={() => nav(MY_LISTINGS_PATH)} />
           <MenuRow icon="favoriteBorder" label={S.favoritesTitle} onClick={() => nav("/favorites")} />
+          {(supportOn || user.supporter) && (
+            <MenuRow icon="volunteerActivism" label={S.supporter.statusTitle} onClick={() => nav("/support/status")} />
+          )}
           {isReviewer(user) && <MenuRow icon="verifiedOutline" label={S.reviewQueue} onClick={() => nav("/review")} />}
         </SurfaceCard>
         <ProfileSupportCard />

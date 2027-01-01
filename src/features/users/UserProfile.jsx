@@ -5,21 +5,15 @@ import { ApiError } from "../../api/client";
 import { useLoad, usePaged } from "../../lib/hooks";
 import { arabicNumber, formatDate, relativeTime } from "../../lib/format";
 import { S } from "../../lib/strings";
+import { shownSupporter } from "../../lib/supporter";
 import ImageViewer from "../../components/ImageViewer";
 import PagedList from "../../components/PagedList.jsx";
 import ProfileCover from "../../components/ProfileCover.jsx";
 import FirmTile from "../../components/FirmTile.jsx";
 import { ProfileStat as Stat, ProfileTab as Tab } from "../../components/ProfileParts.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
-import {
-  ErrorBanner,
-  MessageBox,
-  NewsRow,
-  ScreenTitle,
-  SkeletonRows,
-  SurfaceCard,
-  VerifiedBadge,
-} from "../../components/ui.jsx";
+import UserName, { supporterRing, SupporterTag } from "../../components/UserName";
+import { ErrorBanner, MessageBox, NewsRow, ScreenTitle, SkeletonRows, SurfaceCard } from "../../components/ui.jsx";
 import ListingCard, { gridSkeleton, LISTING_GRID } from "../market/ListingCard.jsx";
 
 const AVATAR = 96;
@@ -96,10 +90,10 @@ function ProfileBody({ profile, onBack }) {
 
   return (
     <div className="pb-6">
-      <ProfileCover onBack={onBack} />
+      <ProfileCover onBack={onBack} supporter={!!shownSupporter(profile)} />
       <div className="px-4 -mt-12 relative">
         {/* A circle in a 4 px ring of the page colour (Android ProfileHeader). */}
-        <div className="inline-block bg-page p-1 rounded-full">
+        <div className={`inline-block bg-page p-1 rounded-full ${supporterRing(profile)}`}>
           <UserAvatar
             user={profile}
             size={AVATAR - 8}
@@ -107,11 +101,9 @@ function ProfileBody({ profile, onBack }) {
             onClick={profile.avatar_url ? () => setViewing(true) : undefined}
           />
         </div>
-        <div className="flex items-center gap-1.5 mt-2 min-w-0">
-          <h1 dir="auto" className="text-2xl font-extrabold truncate">
-            {profile.name}
-          </h1>
-          <VerifiedBadge verified={profile.verified} badge={profile.badge} />
+        <div className="mt-2">
+          <UserName user={profile} as="h1" size={22} explain className="text-2xl font-extrabold" />
+          <SupporterTag user={profile} />
         </div>
         {profile.joined_at && <p className="text-sm text-muted">{S.joinedOn(formatDate(profile.joined_at))}</p>}
         {tabs.length > 0 && (
