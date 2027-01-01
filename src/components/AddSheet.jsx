@@ -6,6 +6,7 @@ import { useSession } from "../lib/session";
 import { showAddStoryEntry } from "../lib/stories/logic";
 import { useStories } from "../lib/stories/store";
 import { S } from "../lib/strings";
+import { isSupporter } from "../lib/supporter";
 
 // "What do you want to add?" (Android AddSheet), opened by the tab bar's + from anywhere: openAddSheet().
 let push = () => {};
@@ -13,7 +14,8 @@ export const openAddSheet = () => push(true);
 
 /**
  * Each option opens its form. Every form needs an account: the `user` route guard sends a guest to
- * Login first, then on to the form they picked. Everything added here goes to review.
+ * Login first, then on to the form they picked. Everything added here goes to review,
+ * except a supporter's firms, posts and listings.
  */
 export const ADD_OPTIONS = [
   { to: "/firms/new", icon: "storefront", title: S.addFirm, hint: S.addOptionFirmHint },
@@ -59,7 +61,9 @@ function AddSheet({ onClose }) {
             <h3 id={titleId} className="text-2xl font-black">
               {S.addSheetTitle}
             </h3>
-            <p className="text-sm text-muted">{S.addSheetSubtitle}</p>
+            <p className="text-sm text-muted">
+              {isSupporter(user) ? S.supporter.addSheetSubtitle : S.addSheetSubtitle}
+            </p>
           </div>
           <button
             type="button"

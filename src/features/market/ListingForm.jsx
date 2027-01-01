@@ -8,9 +8,11 @@ import { encodeImage, LISTING_PHOTO_PX, loadImage } from "../../lib/images";
 import { arabicNumber } from "../../lib/format";
 import { MY_LISTINGS_PATH, REAL_ESTATE_KEY } from "../../lib/market";
 import { S } from "../../lib/strings";
+import { useIsSupporter } from "../../lib/supporter";
 import { recordPositive } from "../../lib/supportPrompt";
 import Icon from "../../components/Icon.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
+import SupporterPostNote from "../../components/SupporterPostNote";
 import { toast } from "../../components/Toast.jsx";
 import {
   AlertBox,
@@ -121,13 +123,14 @@ let photoSeq = 0;
 
 /**
  * Add (/market/new) or edit (/market/:id/edit) a listing (Android ListingFormScreen). A new listing
- * ends on the "sent for review" screen; an edit goes back with a short notice. Leaving with unsaved
- * changes asks first (the title bar's back; a reload or a closed tab gets the browser's own question).
+ * ends on the "sent for review" screen (a supporter's: "it is live"); an edit goes back with a short
+ * notice. Leaving with unsaved changes asks first (the title bar's back; a reload or a closed tab gets the browser's own question).
  */
 export default function ListingForm() {
   const { id } = useParams();
   const listingId = id ? Number(id) : null;
   const nav = useNavigate();
+  const supporter = useIsSupporter();
 
   const load = useLoad(async () => {
     const [categories, listing] = await Promise.all([
@@ -148,7 +151,7 @@ export default function ListingForm() {
   const [limitError, setLimitError] = useState(null);
   const [photoError, setPhotoError] = useState(null);
   const [photoBusy, setPhotoBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(null); // a new listing's status once it is saved
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmReview, setConfirmReview] = useState(false);
 
@@ -280,7 +283,7 @@ export default function ListingForm() {
         recordPositive();
         forgetDraft();
         release(draft.photos);
-        setSent(true);
+        setSent(res.data.status ?? "pending");
       } else {
         // The photos are sent only when they changed, so a text edit never uploads them again.
         const photos = photosChanged(draft.photos, original.photos) ? photoParts(draft.photos) : null;
@@ -308,14 +311,14 @@ export default function ListingForm() {
   const startOver = () => {
     setDraft(EMPTY_DRAFT);
     setOriginal(EMPTY_DRAFT);
-    setSent(false);
+    setSent(null);
   };
 
   if (sent) {
     return (
       <SubmissionSent
-        title={S.listingFormDoneTitle}
-        body={S.listingFormDoneBody(S.submissionPending)}
+        title={sent === "active" ? S.listingFormLiveTitle : S.listingFormDoneTitle}
+        body={sent === "active" ? S.listingFormLiveBody : S.listingFormDoneBody(S.submissionPending)}
         highlight={S.submissionPending}
         primaryLabel={S.listingFormViewMine}
         onPrimary={() => nav(MY_LISTINGS_PATH, { replace: true })}
@@ -353,7 +356,9 @@ export default function ListingForm() {
   const complete = isComplete(draft, completeness);
   const priceError = errors.price || errors.price_type;
   const onSave = () =>
-    listing?.status === "active" && changesReviewedFields(draft, original) ? setConfirmReview(true) : submit();
+    !supporter && listing?.status === "active" && changesReviewedFields(draft, original)
+      ? setConfirmReview(true)
+      : submit();
 
   return (
     <div className="min-h-dvh flex flex-col">
@@ -528,10 +533,14 @@ export default function ListingForm() {
             error={errors.location_note}
           />
 
-          <p className="flex items-start gap-2.5 rounded-2xl bg-primary/10 border border-primary/35 p-3 text-[13px] leading-[22px]">
-            <Icon name="info" size={20} className="text-brand" />
-            {S.listingFormInfo}
-          </p>
+          {supporter && (!listingId || listing?.status === "active") ? (
+            <SupporterPostNote>{S.supporter.listingNote}</SupporterPostNote>
+          ) : (
+            <p className="flex items-start gap-2.5 rounded-2xl bg-primary/10 border border-primary/35 p-3 text-[13px] leading-[22px]">
+              <Icon name="info" size={20} className="text-brand" />
+              {S.listingFormInfo}
+            </p>
+          )}
           <ErrorBanner error={error} />
         </div>
 
@@ -561,7 +570,9 @@ export default function ListingForm() {
                   ? S.listingFormIncomplete
                   : listingId
                     ? S.listingFormSave
-                    : S.listingFormSubmit}
+                    : supporter
+                      ? S.supporter.publish
+                      : S.listingFormSubmit}
             </GoldButton>
           </div>
         </div>

@@ -10,12 +10,14 @@ import { recordPositive } from "../../lib/supportPrompt";
 import { useForm } from "../../lib/useForm";
 import { useSession } from "../../lib/session";
 import { S } from "../../lib/strings";
+import { useIsSupporter } from "../../lib/supporter";
 import LocationPicker from "./LocationPicker";
 import HoursEditor from "./HoursEditor.jsx";
 import { draftFromFirm, emptyHoursDraft, hoursBody } from "../../lib/firmHours";
 import AttachmentsEditor from "../../components/AttachmentsEditor";
 import { toast } from "../../components/Toast.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
+import SupporterPostNote from "../../components/SupporterPostNote";
 import {
   AlertBox,
   CategoryImage,
@@ -47,6 +49,7 @@ export default function FirmForm() {
   const firmId = id ? Number(id) : null;
   const nav = useNavigate();
   const { user } = useSession();
+  const supporter = useIsSupporter();
   const canSetStatus = user?.role === "super_admin";
 
   const [reviewDialog, setReviewDialog] = useState(null); // saved firm id (an edit sent for review)
@@ -123,7 +126,7 @@ export default function FirmForm() {
       // A new firm waiting for review gets the "sent" screen; an edit keeps the short notice.
       if (res.data.status === "pending") (firmId ? setReviewDialog : setSentId)(res.data.id);
       else {
-        toast(S.firmSaved);
+        toast(firmId || res.data.status !== "active" ? S.firmSaved : S.firmLive);
         done(res.data.id);
       }
     },
@@ -188,6 +191,7 @@ export default function FirmForm() {
         error={form.error}
         submitting={form.busy}
         onSave={form.save}
+        saveLabel={supporter && !firmId && !canSetStatus ? S.supporter.publish : S.save}
         busyLabel={progress == null ? S.loading : S.listingFormUploading(arabicNumber(Math.round(progress * 100)))}
       >
         <FormField
@@ -222,8 +226,12 @@ export default function FirmForm() {
             />
           </div>
         ) : !firmId ? (
-          <p className="text-xs text-muted">{S.firmReviewNote}</p>
-        ) : f.status === "active" ? (
+          supporter ? (
+            <SupporterPostNote>{S.supporter.firmNote}</SupporterPostNote>
+          ) : (
+            <p className="text-xs text-muted">{S.firmReviewNote}</p>
+          )
+        ) : !supporter && f.status === "active" ? (
           <p className="text-xs text-muted">{S.firmEditReviewNote}</p>
         ) : null}
 

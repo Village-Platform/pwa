@@ -8,9 +8,11 @@ import { track } from "../../lib/analytics";
 import { recordPositive } from "../../lib/supportPrompt";
 import { useForm } from "../../lib/useForm";
 import { S } from "../../lib/strings";
+import { useIsSupporter } from "../../lib/supporter";
 import AttachmentsEditor from "../../components/AttachmentsEditor";
 import { toast } from "../../components/Toast.jsx";
 import SubmissionSent from "../../components/SubmissionSent.jsx";
+import SupporterPostNote from "../../components/SupporterPostNote";
 import { AlertBox, FieldLabel, FormField, FormPage, Segmented, TextArea } from "../../components/ui.jsx";
 
 const KINDS = ["news", "deaths"];
@@ -22,6 +24,7 @@ export default function ArticleForm() {
   const { id } = useParams();
   const articleId = id ? Number(id) : null;
   const nav = useNavigate();
+  const supporter = useIsSupporter();
   const [params] = useSearchParams();
   const [reviewDialog, setReviewDialog] = useState(null); // saved id: an edit sent for review
   const [sentId, setSentId] = useState(null); // a new article sent for review: the "sent" screen
@@ -79,7 +82,7 @@ export default function ArticleForm() {
       if (!articleId && res.data.review_status === "pending") setSentId(res.data.id);
       else if (res.data.review_status === "pending") setReviewDialog(res.data.id);
       else {
-        toast(S.saved);
+        toast(articleId || res.data.review_status !== "approved" ? S.saved : S.articleLive);
         done(res.data.id);
       }
     },
@@ -136,6 +139,7 @@ export default function ArticleForm() {
         error={form.error}
         submitting={form.busy}
         onSave={form.save}
+        saveLabel={supporter && !articleId ? S.supporter.publish : S.save}
         busyLabel={progress == null ? S.loading : S.listingFormUploading(arabicNumber(Math.round(progress * 100)))}
       >
         <FormField
@@ -153,9 +157,14 @@ export default function ArticleForm() {
           />
         </div>
         {!articleId ? (
-          <p className="text-xs text-muted">{S.articleReviewNote}</p>
-        ) : f.reviewStatus === "approved" && f.publishedAt ? (
-          // The server sends an author's edit of a published article back for review (Articles::Update).
+          supporter ? (
+            <SupporterPostNote>{S.supporter.articleNote}</SupporterPostNote>
+          ) : (
+            <p className="text-xs text-muted">{S.articleReviewNote}</p>
+          )
+        ) : !supporter && f.reviewStatus === "approved" && f.publishedAt ? (
+          // The server sends an author's edit of a published article back for review (Articles::Update),
+          // a supporter's stays live.
           <p className="text-xs text-muted">{S.articleEditReviewNote}</p>
         ) : null}
         <TextArea

@@ -87,6 +87,55 @@ describe("ArticleForm", () => {
     expect(kindButton(S.kind.deaths)).toHaveAttribute("aria-pressed", "true");
   });
 
+  describe("for a supporter", () => {
+    const supporter = (until) => testUser({ supporter: { since: "2026-12-01T00:00:00Z", until, hidden: false } });
+    const LATER = new Date(Date.now() + 86_400_000).toISOString();
+    const publish = () => {
+      fireEvent.change(screen.getByLabelText(S.articleBody), { target: { value: "تفاصيل" } });
+      fireEvent.click(screen.getByRole("button", { name: S.supporter.publish }));
+    };
+
+    it("says it goes live at once instead of the review note", async () => {
+      session.setUser(supporter(LATER));
+      open("/articles/new");
+      expect(screen.getByText(S.supporter.articleNote)).toBeInTheDocument();
+      expect(screen.queryByText(S.articleReviewNote)).not.toBeInTheDocument();
+      publish();
+      expect(await screen.findByText("article page")).toBeInTheDocument();
+    });
+
+    it("still says it waits when the server sent it to review", async () => {
+      session.setUser(supporter(LATER));
+      spy.mockImplementation(async () => json(201, { data: { ...ARTICLE, id: 9, review_status: "pending" } }));
+      open("/articles/new");
+      publish();
+      expect(await screen.findByRole("heading", { name: S.articleSentTitle })).toBeInTheDocument();
+    });
+
+    it("shows the daily limit and keeps the text", async () => {
+      const message = "وصلت للحد الأقصى ٥ في اليوم. جرّب تاني بكرة.";
+      session.setUser(supporter(LATER));
+      spy.mockImplementation(async () => json(403, { error: { code: "supporter_daily_limit", message } }));
+      open("/articles/new");
+      publish();
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(screen.getByLabelText(S.articleBody)).toHaveValue("تفاصيل");
+    });
+
+    it("reads a plan that has started or ended since from the server", async () => {
+      spy.mockImplementation(async () => json(200, { data: supporter(LATER) }));
+      open("/articles/new");
+      expect(screen.getByText(S.articleReviewNote)).toBeInTheDocument();
+      expect(await screen.findByText(S.supporter.articleNote)).toBeInTheDocument();
+    });
+
+    it("shows the review note once the plan is over", () => {
+      session.setUser(supporter("2026-12-02T00:00:00Z"));
+      open("/articles/new");
+      expect(screen.getByText(S.articleReviewNote)).toBeInTheDocument();
+    });
+  });
+
   it("no longer offers delete in the form (the article page menu does)", async () => {
     open("/articles/5/edit");
     await waitFor(() => expect(screen.getByLabelText(S.articleTitle)).toHaveValue(ARTICLE.title));

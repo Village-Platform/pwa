@@ -133,6 +133,22 @@ describe("ListingForm", () => {
     expect(submitButton()).toBeEnabled();
   });
 
+  it("tells a supporter it goes live at once, and says so once the server did", async () => {
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    session.signIn({ token: "t", user: testUser({ supporter: { since: until, until, hidden: true } }) });
+    mockApi();
+    open();
+    await screen.findByRole("radio", { name: "أجهزة" });
+    expect(screen.getByText(S.supporter.listingNote)).toBeInTheDocument();
+    expect(screen.queryByText(S.listingFormInfo)).not.toBeInTheDocument();
+    await fillNew();
+    fireEvent.click(screen.getByRole("button", { name: S.supporter.publish }));
+    await waitFor(() => expect(FakeXhr.last).toBeDefined());
+    FakeXhr.last.respond(201, { data: { id: 9, status: "active", category: { id: 2 } } });
+    expect(await screen.findByText(S.listingFormLiveTitle)).toBeInTheDocument();
+    expect(screen.queryByText(S.listingFormDoneTitle)).not.toBeInTheDocument();
+  });
+
   it("sends the listing with its photo and shows the sent screen", async () => {
     mockApi();
     open();

@@ -94,6 +94,19 @@ describe("FirmForm", () => {
     expect(JSON.parse(post[1].body).firm).toMatchObject({ name: "صيدلية النور", category_id: 7, phone: null });
   });
 
+  it("lets a supporter publish at once, and follows what the server did", async () => {
+    const until = new Date(Date.now() + 86_400_000).toISOString();
+    session.setUser({ id: 1, role: "user", supporter: { since: until, until, hidden: false } });
+    mockApi(json(201, { data: { id: 42, status: "pending" } }));
+    open();
+    fireEvent.change(await screen.findByLabelText(new RegExp(S.firmName)), { target: { value: "صيدلية النور" } });
+    expect(screen.getByText(S.supporter.firmNote)).toBeInTheDocument();
+    expect(screen.queryByText(S.firmReviewNote)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "صيدليات" }));
+    fireEvent.click(screen.getByRole("button", { name: S.supporter.publish }));
+    expect(await screen.findByRole("heading", { name: S.firmSentTitle })).toBeInTheDocument();
+  });
+
   it("offers my firms when too many firms are pending", async () => {
     mockApi(json(422, { error: { code: "too_many_pending", message: "عندك أنشطة تحت المراجعة" } }));
     open();
