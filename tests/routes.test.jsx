@@ -45,9 +45,15 @@ describe("route registry", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/explore?category=12");
   });
 
-  it("no longer ships plans or payments screens", () => {
+  it("no longer ships the old plans and payments screens", () => {
     const paths = routes.map((r) => r.path);
-    expect(paths.filter((p) => /plans|pay/.test(p))).toEqual([]);
+    expect(paths.filter((p) => /^\/(plans|pay)/.test(p))).toEqual([]);
+  });
+
+  it("asks for an account before the supporter screens, but not for a donation", () => {
+    for (const path of ["/support/plans", "/support/pay", "/support/status"])
+      expect(routes.find((r) => r.path === path).guards).toEqual(["user"]);
+    expect(routes.find((r) => r.path === "/support").guards).toBeUndefined();
   });
 
   it("routes the emergency directory, public and without the tab bar", () => {

@@ -28,9 +28,9 @@ import {
   ScreenTitle,
   SkeletonRows,
   SurfaceCard,
-  VerifiedBadge,
 } from "../../components/ui.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
+import UserName from "../../components/UserName";
 import ImageViewer from "../../components/ImageViewer";
 import { WHATSAPP_GREEN } from "../../components/FirmCard.jsx";
 import MapPreview from "../../components/map/MapPreview";
@@ -331,10 +331,7 @@ function OwnerCard({ owner, onClick }) {
         <SurfaceCard className="flex items-center gap-3 p-3 active:bg-surface2">
           <UserAvatar user={owner} size={46} round />
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <p className="font-bold truncate">{owner.name}</p>
-              <VerifiedBadge verified={owner.verified} badge={owner.badge} />
-            </div>
+            <UserName user={owner} className="font-bold" />
             <p className="text-sm text-brand">{S.viewProfile}</p>
           </div>
           <Icon name="chevron" className="text-muted" />

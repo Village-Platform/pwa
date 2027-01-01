@@ -146,6 +146,12 @@ describe("notificationAction", () => {
     data,
   });
 
+  it("opens the supporter's status page", () => {
+    const row = n({ screen: "none", type: "supporter_status" }, "supporter_approved");
+    expect(notificationAction(row)).toBe("/support/status");
+    expect(notificationIcon(row.kind)).toBe("volunteerActivism");
+  });
+
   it("routes known screens", () => {
     expect(notificationAction(n({ screen: "firm", id: "12" }))).toBe("/firms/12");
     expect(notificationAction(n({ screen: "article", id: "5" }))).toBe("/news/5");

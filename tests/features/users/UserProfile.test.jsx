@@ -61,6 +61,11 @@ function serve({ profile = json(200, { data: PROFILE }), firms = [], articles = 
   });
 }
 
+const openProfile = (over) => {
+  serve({ profile: json(200, { data: { ...PROFILE, ...over } }) });
+  return open();
+};
+
 const open = () =>
   render(
     <MemoryRouter initialEntries={["/users/7"]}>
@@ -186,5 +191,17 @@ describe("UserProfile", () => {
     serve({ profile: json(404, { error: { code: "not_found", message: "العنصر غير موجود." } }) });
     open();
     expect(await screen.findByText(S.profileUnavailable)).toBeInTheDocument();
+  });
+
+  it("gives a supporter their own cover and tag, and nobody else", async () => {
+    const { unmount } = openProfile({ supporter: { since: "2026-12-31" } });
+    expect(await screen.findByText(S.supporter.tag)).toBeInTheDocument();
+    expect(screen.getByTestId("supporter-cover")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: S.supporter.label })).toBeInTheDocument();
+    unmount();
+    openProfile({ supporter: null });
+    expect(await screen.findByRole("heading", { name: PROFILE.name })).toBeInTheDocument();
+    expect(screen.queryByText(S.supporter.tag)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("supporter-cover")).not.toBeInTheDocument();
   });
 });

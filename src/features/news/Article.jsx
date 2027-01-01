@@ -14,6 +14,7 @@ import Icon from "../../components/Icon.jsx";
 import LinkifiedText from "../../components/LinkifiedText";
 import ReviewControls from "../../components/ReviewControls.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
+import UserName from "../../components/UserName";
 import ImageViewer from "../../components/ImageViewer";
 import PostImages from "../../components/engagement/PostImages.jsx";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
@@ -24,7 +25,7 @@ import EngagementCounts from "../../components/engagement/EngagementCounts";
 import PostActionBar from "../../components/engagement/PostActionBar";
 import ReactionsSheet from "../../components/engagement/ReactionsSheet";
 import { CommentInputBar, CommentsSection, useComments } from "./Comments";
-import { Badge, ErrorBanner, ScreenTitle, SkeletonRows, VerifiedBadge } from "../../components/ui.jsx";
+import { Badge, ErrorBanner, ScreenTitle, SkeletonRows } from "../../components/ui.jsx";
 
 export default function Article() {
   const { id } = useParams();
@@ -127,10 +128,7 @@ export default function Article() {
               >
                 <UserAvatar user={a.author} size={44} round />
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-bold truncate">{a.author.name}</span>
-                    <VerifiedBadge verified={a.author.verified} badge={a.author.badge} />
-                  </span>
+                  <UserName user={a.author} className="font-bold" />
                   <span className="block text-xs text-muted">{formatDate(a.published_at)}</span>
                 </span>
               </button>

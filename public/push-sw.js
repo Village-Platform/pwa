@@ -6,13 +6,15 @@
 // Payload (docs/architecture/integrations.md): a `notification` block (title, body) and string `data`
 // with `screen` (none, article, firm, category, my_listing, my_wanted_request, saved_search, food_order; any
 // other screen opens the inbox),
-// `id` (for food_order, the order's tracking token) and, on newer servers, `kind`.
+// `id` (for food_order, the order's tracking token) and, on newer servers, `kind`. `type: supporter_status`
+// (its screen is none) opens the supporter's status page.
 
 const scope = new URL(self.registration.scope); // e.g. https://village-platform.github.io/pwa/
 const base = scope.pathname; // "/pwa/"
 
 /** Same table as notificationAction() in src/lib/format.ts. Unknown screens open the inbox. */
 function pathFor(data) {
+  if (data && data.type === "supporter_status") return "support/status";
   const screen = data && data.screen;
   const id = data && data.id;
   switch (screen) {

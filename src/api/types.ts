@@ -51,6 +51,8 @@ export interface User {
   badge?: string | null;
   /** The profile picture, relative to the API host (`assetUrl`). Null without one. */
   avatar_url?: string | null;
+  /** Their own supporter plan; null with none running, missing on older API versions. */
+  supporter?: { since: string; until: string; hidden: boolean } | null;
 }
 
 /** Someone else's public card (`PublicUserSerializer.summary`): a firm's owner or an article's author. */
@@ -62,6 +64,38 @@ export interface PublicUser {
   verified?: boolean;
   /** Which badge: "staff" or "verified"; null without one, missing on older API versions. */
   badge?: string | null;
+  /** Supports the app with a paid plan. Separate from `badge`: it does not mean verified. */
+  supporter?: PublicSupporter | null;
+}
+
+/** Null for everyone who is not a supporter, or hides it. `since` is a date (2026-12-31). */
+export interface PublicSupporter {
+  since: string;
+}
+
+/** `GET /supporter_plans`. `price` is in whole pounds. */
+export interface SupporterPlan {
+  id: number;
+  name: string;
+  price: number;
+  days: number;
+}
+
+export type SupportMethod = "instapay" | "vodafone_cash";
+
+/** One payment request (backend docs/supporters-api.md). `plan` is a copy from when it was sent. */
+export interface SupporterRequest {
+  id: number;
+  status: "pending" | "approved" | "rejected";
+  plan: SupporterPlan;
+  payment_method: SupportMethod;
+  transaction_number: string;
+  rejection_reason: string | null;
+  reviewed_at: string | null;
+  /** Set when a super admin ended the plan early. */
+  ended_at: string | null;
+  end_reason: string | null;
+  created_at: string;
 }
 
 /** One person on `GET /articles/:id/reactions`, newest first. */
@@ -128,6 +162,8 @@ export interface UserUpdate {
   password_confirmation?: string;
   /** Required only when the phone changes. */
   current_password?: string;
+  /** True hides the supporter look; every other benefit stays. */
+  supporter_hidden?: boolean;
 }
 
 export interface Category {
@@ -566,6 +602,7 @@ export interface ListingDetails extends Listing {
     first_name: string | null;
     verified: boolean;
     badge?: string | null;
+    supporter?: PublicSupporter | null;
     member_since: string | null;
     active_listings_count: number;
   } | null;

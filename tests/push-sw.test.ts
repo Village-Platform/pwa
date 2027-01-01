@@ -75,6 +75,7 @@ describe("push service worker", () => {
     [{ screen: "saved_search" }, "https://example.test/pwa/market/wanted?tab=alerts"],
     [{ screen: "food_order", id: "trk 1" }, "https://example.test/pwa/food/orders/trk%201"],
     [{ screen: "food_order" }, "https://example.test/pwa/notifications"],
+    [{ screen: "none", type: "supporter_status" }, "https://example.test/pwa/support/status"],
     [{ screen: "none" }, "https://example.test/pwa/notifications"],
     [{ screen: "something_new", id: "1" }, "https://example.test/pwa/notifications"],
   ])("a tap on %o opens %s", async (data, url) => {

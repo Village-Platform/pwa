@@ -27,6 +27,7 @@ import ImageViewer from "../../components/ImageViewer";
 import LinkifiedText from "../../components/LinkifiedText";
 import OwnerItemMenu from "../../components/OwnerItemMenu.jsx";
 import { toast } from "../../components/Toast.jsx";
+import UserName from "../../components/UserName";
 import {
   Badge,
   ErrorBanner,
@@ -35,7 +36,6 @@ import {
   ScreenTitle,
   SkeletonRows,
   SurfaceCard,
-  VerifiedBadge,
 } from "../../components/ui.jsx";
 import ReportSheet from "./ReportSheet.jsx";
 
@@ -337,12 +337,7 @@ function SellerCard({ seller, onClick }) {
       <SurfaceCard className="flex items-center gap-3 p-3.5 rounded-2xl active:bg-surface2">
         <LetterAvatar name={seller.first_name} size={48} />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1 min-w-0">
-            <p dir="auto" className="font-bold truncate">
-              {seller.first_name}
-            </p>
-            <VerifiedBadge verified={seller.verified} badge={seller.badge} />
-          </div>
+          <UserName user={seller} name={seller.first_name} className="font-bold" />
           <p className="text-[13px] text-muted">{details}</p>
           <p className="text-sm text-brand">{S.viewProfile}</p>
         </div>

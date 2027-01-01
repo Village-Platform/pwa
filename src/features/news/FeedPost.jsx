@@ -2,12 +2,12 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ImageViewer from "../../components/ImageViewer";
 import UserAvatar from "../../components/UserAvatar.jsx";
+import UserName from "../../components/UserName";
 import EngagementCounts from "../../components/engagement/EngagementCounts";
 import ExpandableText from "../../components/engagement/ExpandableText.jsx";
 import PostActionBar from "../../components/engagement/PostActionBar";
 import PostImages from "../../components/engagement/PostImages.jsx";
 import ReactionsSheet from "../../components/engagement/ReactionsSheet";
-import { VerifiedBadge } from "../../components/ui.jsx";
 import { relativeTime } from "../../lib/format";
 
 /**
@@ -47,10 +47,7 @@ export default function FeedPost({ post, onOpen, onAuthor, onReact, onComment, o
           >
             <UserAvatar user={author} size={42} round />
             <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1 min-w-0">
-                <span className="truncate text-sm font-bold text-ink">{author?.name}</span>
-                <VerifiedBadge verified={author?.verified} badge={author?.badge} />
-              </span>
+              <UserName user={author} className="text-sm font-bold" />
               <span className="block text-xs text-muted">{relativeTime(post.published_at || post.created_at)}</span>
             </span>
           </button>

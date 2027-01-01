@@ -7,6 +7,7 @@ import Icon from "../../components/Icon.jsx";
 import { StoryFrame } from "../../components/stories/StoryFrame";
 import { toast } from "../../components/Toast.jsx";
 import UserAvatar from "../../components/UserAvatar.jsx";
+import UserName from "../../components/UserName";
 import { Dialog, Modal } from "../../components/ui.jsx";
 import { track } from "../../lib/analytics";
 import { backOr } from "../../lib/backOr";
@@ -449,8 +450,9 @@ export default function StoryViewer() {
                   >
                     <UserAvatar user={group.author} size={36} round />
                     <span className="min-w-0">
-                      <span dir="auto" className="block truncate text-sm font-bold">
-                        {name}
+                      {/* The dark theme's colours: the bar is black in both themes. */}
+                      <span className="dark block">
+                        <UserName user={group.author} className="text-sm font-bold" />
                       </span>
                       <span className="block text-xs text-white/70">{relativeTime(story.created_at)}</span>
                     </span>

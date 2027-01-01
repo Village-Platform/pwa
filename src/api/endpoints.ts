@@ -12,6 +12,7 @@ import { market } from "./market";
 import { food } from "./food";
 import { realEstate } from "./realEstate";
 import { stories } from "./stories";
+import { supporters } from "./supporters";
 
 // Every call the web app makes, one module per domain. Same endpoints, params and bodies as the
 // Android AghourApi.kt and its repositories: nothing new on the server, so the shipped Android app
@@ -33,4 +34,5 @@ export const Api = {
   ...food,
   ...realEstate,
   ...stories,
+  ...supporters,
 };
